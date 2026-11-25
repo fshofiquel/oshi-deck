@@ -765,7 +765,8 @@ function renderSettings(p) {
 			chk("notify", "Enable notifications") + chk("notify_youtube", "YouTube channels") + chk("notify_twitch", "Twitch channels") +
 			chk("notify_upcoming", "Notify shortly before scheduled streams start", "\"... is about to go live\" - not when they get scheduled") +
 			`<div>${numInput("notify_soon_minutes", 1, 120)} minutes before it starts</div>
-			<div>No "is live" notification for streams live longer than ${numInput("notify_max_age_days", 1, 30)} day(s)</div>`)}
+			<div>No "is live" notification for streams live longer than ${numInput("notify_max_age_days", 1, 30)} day(s)</div>` +
+			chk("notify_dates", "Birthdays and debut anniversaries", "A notification on the day, once per talent (from their profile: official site or VTuber wiki)"))}
 			${row("fa-mouse-pointer", "Click action", "What happens when you click a notification.",
 			radios("notify_click", [["launch", "Launch stream"], ["browser", "Open in browser"], ["window", "Show the application window"]]))}
 			${row("fa-clock-o", "Interval", "Check followed channels every ... minutes. New streams and premieres are discovered through each channel's RSS feed every 5 minutes; live status is checked every interval.",

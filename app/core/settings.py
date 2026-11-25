@@ -111,6 +111,7 @@ def _defaults():
         "notify_upcoming": False,     # notify shortly before scheduled streams start
         "notify_soon_minutes": 10,    # ...this many minutes before
         "notify_max_age_days": 1,     # no "is live" notification for streams live longer than this
+        "notify_dates": True,         # birthdays / debut anniversaries of followed talents (once a day each)
         "notify_click": "launch",     # launch | browser | window
         "upcoming_hours": 24,
         # gui

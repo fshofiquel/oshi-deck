@@ -28,7 +28,7 @@ from core.player import Progress, find_mpv  # noqa: E402
 from core.settings import APP_DIR, DATA_DIR, Follows, Settings  # noqa: E402
 from core.streaming import CREATE_NO_WINDOW, QUALITIES, StreamManager  # noqa: E402
 
-VERSION = "1.16.0"            # what changed: ui/CHANGELOG.md (Settings > About)
+VERSION = "1.17.0"            # what changed: ui/CHANGELOG.md (Settings > About)
 UI_INDEX = os.path.join(APP_DIR, "ui", "index.html")
 LIVESTREAM_MONITOR_FILE = r"livestreams.json"
 ACCOUNT_COOKIES = os.path.join(DATA_DIR, "youtube-cookies.txt")
@@ -66,6 +66,10 @@ def write_netscape_cookies(cookies, path):
     return n
 
 
+def _ordinal(n):
+    return f"{n}{'th' if 10 <= n % 100 <= 20 else {1: 'st', 2: 'nd', 3: 'rd'}.get(n % 10, 'th')}"
+
+
 class App:
     def __init__(self):
         self.settings = Settings()
@@ -89,9 +93,17 @@ class App:
         from core.updates import UpdateWatch
         self.updates = UpdateWatch(self.emit, self.log)       # daily component update check
         from core.vtwiki import VTWiki
-        self.vtwiki = VTWiki(self.log, lambda info: self.emit("wiki", info))      # oshi marks
+        # oshi marks; a newly matched wiki page also lets its talent's profile be looked up
+        self.vtwiki = VTWiki(self.log, lambda info: (self.emit("wiki", info), self.profiles.poke()))
         self.vtwiki.on_activity = lambda a: self.emit("wiki-activity", a)
-        self.monitor = Monitor(self.settings, self.follows, self._on_monitor, self._on_went_live, self.log)
+        from core.profiles import Profiles
+        # talent profiles (official site, else the VTuber wiki): profile page, calendar dates, birthday notifications
+        self.profiles = Profiles(self.settings, self.log, lambda: self.emit("profiles", self.profiles_index()), self.vtwiki)
+        self.profiles.on_activity = lambda a: self.emit("profiles-activity", a)
+        from core.history import History
+        self.history = History()      # past streams for the calendar (data/history.json)
+        self.monitor = Monitor(self.settings, self.follows, self._on_monitor, self._on_went_live, self.log,
+                               history=self.history)
         # Holodex's sweep finds your Holodex channels' streams, so their RSS is only an hourly backup
         self.holodex.on_streams = self.monitor.add_candidates
         self.monitor.covered_fn = self.holodex.covers
@@ -296,6 +308,12 @@ class App:
 
     def _on_monitor(self, state):
         self.emit("monitor", self.ui_state(state))
+        if time.time() - getattr(self, "_dates_checked", 0) > 600:      # birthdays etc.: every 10 min at most
+            self._dates_checked = time.time()
+            try:
+                self._check_dates()
+            except Exception:
+                self.log("notify", "warning", "Date check failed: " + traceback.format_exc(limit=1))
         self.holodex.poke()           # new live streams may need a topic (rate-limited inside)
         self._prune_ended(state)
 
@@ -386,6 +404,107 @@ class App:
             os.replace(tmp, os.path.join(DATA_DIR, "notified.json"))
         except OSError:
             pass
+
+    # ---------------------------------------------------- calendar
+    def calendar(self, start, end):
+        """Everything for the calendar between two epoch times: streams (past from the history, live,
+        upcoming incl. the ones beyond the Upcoming window) and talent dates (birthdays, debut
+        anniversaries from the profiles)."""
+        start, end = float(start), float(end)
+        blocked = self.monitor.blocked_keys()
+        now_list = self.monitor.calendar_streams()
+        current = {s.get("key") for s in now_list}
+
+        def when(s):
+            return s.get("started_at") or s.get("scheduled_at") or 0
+        streams = [s for s in now_list if start <= when(s) < end]
+        for h in self.history.range(start, end):
+            if h.get("key") in current or h.get("channel_key") in blocked:
+                continue
+            streams.append(dict(h, status="ended"))
+        return {"streams": self.flagged(streams), "dates": self.talent_dates(start, end)}
+
+    def profiles_index(self):
+        """{key: True} for channels with a profile (the UI opens their profile page on a click)."""
+        keys = (f"{f['provider']}:{f['id']}" for f in self.follows.all())
+        return {k: True for k in keys if self.profiles.get(k)}
+
+    def channel_history(self, key, days=60):
+        """A channel's past streams (newest first) for its profile page."""
+        now = time.time()
+        past = [dict(h, status="ended") for h in self.history.range(now - days * 86400, now) if h.get("channel_key") == key]
+        return self.flagged(sorted(past, key=lambda h: h.get("started_at") or 0, reverse=True)[:30])
+
+    def talent_dates(self, start, end):
+        """[{key, name, kind: birthday|anniversary|debut, date: "YYYY-MM-DD", years}] in [start, end)."""
+        import datetime
+        profiles = getattr(self, "profiles", None)
+        if not profiles:
+            return []
+        followed = {f"{f['provider']}:{f['id']}": f for f in self.follows.all()}
+        blocked = self.monitor.blocked_keys()
+        d0 = datetime.date.fromtimestamp(start)
+        d1 = datetime.date.fromtimestamp(max(start, end - 1))
+        out = []
+        for key, p in (profiles.dates() or {}).items():
+            if key not in followed or key in blocked:
+                continue
+            name = p.get("name") or followed[key].get("name") or key
+            debut = None
+            try:
+                if (p.get("debut") or {}).get("date"):
+                    debut = datetime.date.fromisoformat(p["debut"]["date"])
+            except ValueError:
+                pass
+            for year in range(d0.year, d1.year + 1):
+                b = p.get("birthday") or {}
+                if b.get("month") and b.get("day"):
+                    try:
+                        d = datetime.date(year, int(b["month"]), int(b["day"]))
+                    except ValueError:              # 29 Feb in a normal year: 28 Feb
+                        d = datetime.date(year, 2, 28)
+                    if d0 <= d <= d1:
+                        out.append({"key": key, "name": name, "kind": "birthday", "date": d.isoformat()})
+                if debut and year >= debut.year:
+                    try:
+                        d = debut.replace(year=year)
+                    except ValueError:
+                        d = datetime.date(year, 2, 28)
+                    if d0 <= d <= d1:
+                        n = year - debut.year
+                        out.append({"key": key, "name": name, "kind": "anniversary" if n else "debut",
+                                    "date": d.isoformat(), "years": n})
+        return sorted(out, key=lambda x: (x["date"], x["name"].lower()))
+
+    def _check_dates(self):
+        """Birthday / debut-anniversary notifications: once per talent and day (Settings toggle)."""
+        import datetime
+        if not self.settings.get("notify") or not self.settings.get("notify_dates", True):
+            return
+        today = datetime.date.today()
+        start = time.mktime(today.timetuple())
+        end = time.mktime((today + datetime.timedelta(days=1)).timetuple())     # 23 / 25 h on DST days
+        due = [d for d in self.talent_dates(start, end) if f"date:{d['key']}:{d['kind']}:{d['date']}" not in self._notified]
+        if not due:
+            return
+        def line(d):
+            if d["kind"] == "birthday":
+                return f"{d['name']}'s birthday"
+            if d["kind"] == "debut":
+                return f"{d['name']} debuts today"
+            return f"{d['name']}'s {_ordinal(d['years'])} debut anniversary"
+        if len(due) == 1:
+            title, text = "Today: " + line(due[0]), "🎂" if due[0]["kind"] == "birthday" else "🎉"
+        else:
+            title, text = f"{len(due)} talent dates today", ", ".join(line(d) for d in due[:4]) + (" ..." if len(due) > 4 else "")
+        icon = None
+        try:
+            f = next((x for x in self.follows.all() if f"{x['provider']}:{x['id']}" == due[0]["key"]), None)
+            icon = system.cache_avatar(f.get("avatar"), due[0]["key"]) if f else None
+        except Exception:
+            pass
+        system.notify(title, text, icon, f"{system.PROTOCOL}://open/calendar")
+        self._mark_notified(f"date:{d['key']}:{d['kind']}:{d['date']}" for d in due)
 
     def _notifiable(self, streams):
         """Followed / not blocked / provider switched on."""
@@ -513,7 +632,7 @@ class App:
             # grouped notification: show the app on that page
             route = text.split("/open/", 1)[1].strip("/")
             self.show_window()
-            if route in ("user.followedStreams", "user.followedUpcoming"):
+            if route in ("user.followedStreams", "user.followedUpcoming", "calendar"):
                 self.emit("goto", route)
         else:
             self.show_window()
@@ -607,6 +726,10 @@ class App:
     def quit(self):
         self.quitting = True
         self.monitor.stop()
+        try:
+            self.history.flush()
+        except Exception:
+            pass
         if self.tray:
             self.tray.stop()
         if self.window:
@@ -838,6 +961,8 @@ class Api:
     def follow(self, entry):
         self._app.follows.add_many([entry])
         self._app.monitor.refresh()
+        if entry.get("provider") and entry.get("id"):
+            self._app.profiles.poke(f"{entry['provider']}:{entry['id']}")      # its profile right away
         return self._app.follows.all()
 
     def unfollow(self, provider, cid):
@@ -1223,6 +1348,22 @@ class Api:
     def twemoji(self, names):
         return self._app.vtwiki.twemoji(names)
 
+    # ---- calendar / talent profiles (js/calendar.js)
+    def calendar(self, start, end):
+        return self._app.calendar(start, end)
+
+    def profile(self, key):
+        return self._app.profiles.get(key)
+
+    def profiles_index(self):
+        return self._app.profiles_index()
+
+    def channel_history(self, key):
+        return self._app.channel_history(key)
+
+    def profiles_activity(self):
+        return self._app.profiles.activity()
+
     def group_logos(self):
         """Your own group / generation logos: image files in data/group-logos named after the group,
         as the card shows it or as Holodex names it (e.g. "Gen 1.png", "holoro.webp").
@@ -1458,6 +1599,7 @@ def main():
         app.holodex.start(app.follows.all, lambda: app.monitor.state()["streams"])
         if app.settings.get("org_frames", True):
             app.vtwiki.start(app.follows.all, lambda: app.monitor.state()["streams"])
+        app.profiles.start(app.follows.all, lambda: app.monitor.state()["streams"])
 
         def account_startup():
             try:

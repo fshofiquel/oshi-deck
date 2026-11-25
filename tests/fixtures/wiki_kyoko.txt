@@ -1,0 +1,25 @@
+{{Name_order|Japanese|local|Hyakuto}}
+{{Tabs|Kyoko|Gallery|Discography|options=draw_line}}
+{{Character
+|title1             = Hyakuto Kyoko
+|image1             = Hyakuto Kyoko Portrait.png
+|caption1           = 
+|original_name      = 百灯キョーコ
+|nick_name          = 
+|debut_date         = YouTube: 2026/09/25
+|retirement_date    = 
+|character_designer = Illustration: [https://x.com/shogo_matsuo Shogo Matsuo]<br>Live2D: [[Ilie Tou]]
+|affiliation        = [[hololive]]
+|channel            = [https://www.youtube.com/@HyakutoKyoko YouTube]
+|social_media       = [https://x.com/hyakuto_kyoko Twitter]
+|official_website   = [https://hololive.hololivepro.com/en/talents/hyakuto-kyoko/ hololive.hololivepro.com]
+|gender             = Female
+|age                = 28 years old<ref name="collab1"/>
+|birthday           = 8 May
+|height             = 162 cm (5'4")<br>({{Height|cm=167}} in shoes)
+|weight             = 
+|blood_type         = 
+|zodiac_sign        = {{Zodiac|8 May}}
+|fan_name           = Hyakuto Ikka
+|emoji              = 👮📢
+}}

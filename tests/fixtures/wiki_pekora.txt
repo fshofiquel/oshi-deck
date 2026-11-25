@@ -1,0 +1,25 @@
+{{Name_order|Japanese|local|Usada}}
+{{Tabs|Pekora|Gallery|Discography|options=draw_line}}
+{{Character
+|title1             = Usada Pekora
+|image1             = Usada Pekora - Portrait.png
+|caption1           = Kon Peko, Kon Peko, Kon Peko!
+|original_name      = 兎田ぺこら
+|nick_name          = Peko-chan (by Houshou Marine and AZKi)<br>Ushida Bekora (male persona)<br>Shachou (by Moona Hoshinova)<br>Pessi (soccer name)<br>The Data Scientist (''Death Stranding 2: On the Beach'')
+|debut_date         = YouTube: 2019/07/17
+|retirement_date    = 
+|character_designer = Illustration:<br>[https://twitter.com/yuukihagure Yuuki Hagure] (Main)<br> [https://twitter.com/hikosan333 Hikosan] (Fifth/Eighth/Ninth Costumes/Peko-mami 1 April 2026 Costume/7th Anniversary 3D Costume/Tenth Costume)<ref>{{Link|url=https://twitter.com/hikosan333/status/1604108784191750145|title=兎田ぺこら(@usadapekora)様の新衣装『フリフリバニードレス』をお仕立てさせて頂きました！|author=Hikosan|account=@hikosan333|date=2022, December 17|type=Tweet|site=Twitter}}</ref><br>[[Saeki Yahiro]] (Princess)<ref>{{Link|url=https://twitter.com/saekiyahiro/status/1613525920090034184|title=ぺこらんどのプリンセスドレスです👗✨|author=Saeki, Y.|account=@saekiyahiro|date=2023, January 12|type=Tweet|site=Twitter}}</ref><br>Live2D:<br>[https://twitter.com/rariemonn765 rariemonn] (Original/base)<ref>{{Link|url=https://youtu.be/i8gf-tM13ao?t=22m13s|title=【#兎田ぺこら初配信】はじめまして、兎田ぺこらです！！【ホロライブ/新人Vtuber】|author=Usada, P.|account=Pekora Ch. 兎田ぺこら|date=2019, July 17|type=Tweet|site=Twitter}}</ref><br>[[Ilie Tou]] (Prison)<ref>{{Link|url=https://twitter.com/tou_ilie/status/1377635303200972801|title=ホロライブ3期生、兎田ぺこらさん(@usadapekora)の囚人服のLive2Dを担当させて頂きました！|author=Ilie, T.|account=@tou_ilie|date=2021, April 1|type=Tweet|site=Twitter}}</ref><br>[https://twitter.com/MegaJujube Jujube] (Fourth Costume)<ref>{{Link|url=https://twitter.com/MegaJujube/status/1472556912395063300|title=ホロライブ3期生、兎田ぺこらさんの新衣装Live2Dを担当させていただきました！|author=Jujube|account=@MegaJujube|date=2021, December 19|type=Tweet|site=Twitter}}</ref><br>[https://twitter.com/natumegu Natsumegu] (Fifth Costume/Tenth Costume)<ref>{{Link|url=https://twitter.com/natumegu/status/1604108959022841856|title=ホロライブ3期生、兎田ぺこらさん|author=Natsumegu|account=@natumegu|date=2022, December 17|type=Tweet|site=Twitter}}</ref><br>[https://twitter.com/noka_nodoka Noka Nodoka] (Sixth Costume)<ref>{{Link|url=https://twitter.com/noka_nodoka/status/1819607478361116732|title=ホロライブ3期生　兎田ぺこらさん(#usadapekora)の新衣装Live2Dを担当させていただきました！|author=Noka, N.|account=@Noka_Nodoka|date=2024, August 2|type=Tweet|site=Twitter}}</ref><br>Accessories: Natsumegu (Swords/water guns/hamburguers/rabbit knit hoodie and short twintails)<ref>{{Link|url=https://twitter.com/natumegu/status/1548326873025122304|title=ホロライブ3期生、兎田ぺこらさん（@usadapekora）周年記念アクセサリーのLive2Dモデリングを担当させていただきました！|author=Natsumegu|account=@natumegu|date=2022, July 16|type=Tweet|site=Twitter}}</ref><br>3D Model: [https://twitter.com/yatsurugi_3dcg Yatsurugi]
+|affiliation        = [[hololive]]
+|channel            = [https://www.youtube.com/@usadapekora YouTube]<br>[https://www.twitch.tv/usadapekora_hololive Twitch]
+|social_media       = [https://twitter.com/usadapekora Twitter]<br>[https://twitter.com/uraakapeko Twitter] (secondary)<br>[https://space.bilibili.com/443305053/ bilibili]
+|official_website   = [https://hololive.hololivepro.com/en/talents/usada-pekora/ hololive.hololivepro.com]
+|gender             = Female
+|age                = 111 years old
+|birthday           = 12 January
+|height             = {{Height|cm=153}} not including the ears
+|weight             = 3 carrots<ref>{{Link|url=https://youtu.be/HHm61WP5cNM?t=1558|title=【起きる】早起きチャレンジぺこ！【ホロライブ/兎田ぺこら】|author=Usada, P.|account=Pekora Ch. 兎田ぺこら|date=2020, July 8|type=Video|site=YouTube}} </ref>
+|blood_type         = 
+|zodiac_sign        = Capricorn
+|fan_name           = The Rabbit Alliance (Nousagi)
+|emoji              = 👯
+}}

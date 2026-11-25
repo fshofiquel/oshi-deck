@@ -7,7 +7,7 @@
 <script>
 // load the app's files with a version stamp so WebView2 never runs stale cached copies after an update
 window.__v = (location.search.match(/[?&]v=(\w+)/) || [, String(Date.now())])[1];
-for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css", "css/collab.css", "css/tags.css", "css/cards.css"]) {
+for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css", "css/collab.css", "css/tags.css", "css/cards.css", "css/calendar.css"]) {
 	document.write('<link rel="stylesheet" href="' + href + '?v=' + window.__v + '">');
 }
 </script>
@@ -65,6 +65,7 @@ for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css
 				<li><a data-route="user.followedStreams">Streams<span class="count" id="count-live"></span></a></li>
 				<li><a data-route="user.followedUpcoming">Upcoming<span class="count" id="count-upcoming"></span></a></li>
 				<li><a data-route="user.followedChannels">Channels<span class="count" id="count-channels"></span></a></li>
+				<li><a data-route="calendar">Calendar</a></li>
 			</ul>
 			<h3>Misc</h3>
 			<ul>
@@ -85,7 +86,7 @@ for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css
 <div class="resize bottomleft" data-resize="bottomleft"></div>
 <div class="resize bottomright" data-resize="bottomright"></div>
 <script>
-for (const src of ["js/app.js", "js/frontend.js", "js/tags.js", "js/orgs.js", "js/updates.js", "js/collab.js"]) {
+for (const src of ["js/app.js", "js/frontend.js", "js/tags.js", "js/orgs.js", "js/updates.js", "js/collab.js", "js/calendar.js"]) {
 	document.write('<script src="' + src + '?v=' + window.__v + '"><\/script>');
 }
 </script>

@@ -21,6 +21,7 @@ DISCOVERY_SECONDS = 5 * 60
 FEED_BACKUP_SECONDS = 60 * 60       # RSS of channels Holodex already covers: hourly backup only
 SWEEP_SECONDS = 2 * 3600
 NEW_VIDEO_DAYS = 30
+SCHEDULE_DAYS = 31                  # upcoming streams beyond the Upcoming window: kept for the calendar
 
 
 def _iso_to_epoch(s):
@@ -46,13 +47,16 @@ def _online():
 
 
 class Monitor:
-    def __init__(self, settings, follows, on_update, on_went_live, log):
+    def __init__(self, settings, follows, on_update, on_went_live, log, history=None):
         self.settings = settings
         self.follows = follows
         self.on_update = on_update          # fn(state)
         self.on_went_live = on_went_live    # fn([streams]) - everything new in one check
         self.log = log
         self.streams = {}                   # key -> stream dict
+        self.schedule = {}                  # key -> upcoming stream beyond the Upcoming window (calendar)
+        self.history = history              # core.history.History (past streams) or None = off
+        self._hist_live = None              # keys recorded as live at the last check
         self.channel_status = {}            # provider:id -> live|upcoming|offline|gone|error
         self.last_check = 0
         self.checking = False
@@ -195,6 +199,20 @@ class Monitor:
                 self._last_asked.pop(vid, None)
                 self._sched.pop(vid, None)
 
+    def calendar_streams(self):
+        """Live + upcoming (as in state()) + upcoming beyond the Upcoming window ("far": True)."""
+        with self._lock:
+            streams = list(self.streams.values())
+            far = [s for k, s in self.schedule.items() if k not in self.streams]
+        horizon = time.time() + float(self.settings.get("upcoming_hours") or 24) * 3600
+        out = [dict(s, far=False) for s in streams]
+        out += [dict(s, far=True) for s in far]
+        # Holodex extras aren't cut at the Upcoming window by the monitor (the page does that)
+        out += [dict(x, far=x.get("status") == "upcoming" and (x.get("scheduled_at") or 0) > horizon)
+                for x in self.extra_streams(streams + far)]
+        blocked = self.blocked_keys()
+        return [s for s in out if s.get("channel_key") not in blocked] if blocked else out
+
     def blocked_keys(self):
         return {b.get("key") for b in (self.settings.get("blocked_channels") or []) if isinstance(b, dict)}
 
@@ -247,6 +265,10 @@ class Monitor:
         horizon = time.time() + float(self.settings.get("upcoming_hours") or 24) * 3600
         return bool(sched) and time.time() - 12 * 3600 < sched <= horizon
 
+    def _far_ok(self, sched):
+        """Beyond the Upcoming window, but within SCHEDULE_DAYS: kept in self.schedule (calendar)."""
+        return bool(sched) and not self._horizon_ok(sched) and time.time() < sched <= time.time() + SCHEDULE_DAYS * 86400
+
     # ---------------------------------------------------------------- check
     def _check(self):
         follows = self.follows.all()
@@ -288,6 +310,7 @@ class Monitor:
         self._begin_steps(steps)
         self._emit()
         new_streams, status, errors = {}, {}, []
+        new_schedule = {}
 
         # ---- Twitch
         if tw:
@@ -316,6 +339,13 @@ class Monitor:
             with self._lock:
                 carried = {v: self.streams[f"youtube:{v}"] for v in cands
                            if v not in due and f"youtube:{v}" in self.streams}
+                for v in cands:
+                    old = self.schedule.get(f"youtube:{v}")
+                    if v not in due and v not in carried and old:
+                        if self._horizon_ok(old.get("scheduled_at")):
+                            carried[v] = old                    # its time came into the Upcoming window
+                        elif self._far_ok(old.get("scheduled_at")):
+                            new_schedule[old["key"]] = old
             self._start_step("status", len(due))
             results = self._status(due, key, errors)
             for vid, r in results.items():
@@ -340,7 +370,8 @@ class Monitor:
                 f = by_id.get(cid)
                 if not f:
                     continue
-                if r["status"] == "upcoming" and not self._horizon_ok(r.get("scheduled_at")):
+                far = r["status"] == "upcoming" and not self._horizon_ok(r.get("scheduled_at"))
+                if far and not self._far_ok(r.get("scheduled_at")):
                     continue
                 ck = f"youtube:{cid}"
                 s = {
@@ -354,6 +385,9 @@ class Monitor:
                     "thumbnail": youtube.live_thumb(vid, r["status"] == "live"), "game": "",
                     "url": youtube.watch_url(vid),
                 }
+                if far:
+                    new_schedule[s["key"]] = s          # calendar only, not the Upcoming page
+                    continue
                 new_streams[s["key"]] = s
                 if r["status"] == "live" or status.get(ck) != "live":
                     status[ck] = r["status"]
@@ -374,10 +408,10 @@ class Monitor:
 
         # karaoke / unarchived / members-only from the titles (+ what the Live tab said)
         from .streamflags import flags
-        for s in new_streams.values():
+        for s in list(new_streams.values()) + list(new_schedule.values()):
             s.update(flags(s.get("title"), members=s.get("video_id") in self._members))
         self._finish_steps()
-        self._commit(new_streams, status, errors, len(follows), time.time() - started, discovery)
+        self._commit(new_streams, status, errors, len(follows), time.time() - started, discovery, new_schedule)
 
     def _due_for_check(self, vid, now):
         """Upcoming streams are looked up less the further away their start time is (only to catch a
@@ -598,7 +632,7 @@ class Monitor:
                                                " (a YouTube API key avoids this)")
             with ThreadPoolExecutor(8) as pool:
                 for vid, (kind, viewers) in pool.map(second, unknown):
-                    prev = self.streams.get(f"youtube:{vid}") or {}
+                    prev = self.streams.get(f"youtube:{vid}") or self.schedule.get(f"youtube:{vid}") or {}
                     if kind == "live":
                         out[vid] = {"status": "live", "title": prev.get("title") or self._titles.get(vid, ""),
                                     "viewers": viewers, "started_at": prev.get("started_at"),
@@ -612,7 +646,7 @@ class Monitor:
         return out
 
     # --------------------------------------------------------------- commit
-    def _commit(self, new_streams, status, errors, nfollows, took, discovery):
+    def _commit(self, new_streams, status, errors, nfollows, took, discovery, schedule=None):
         went_live = []
         with self._lock:
             old_live = {k for k, v in self.streams.items() if v["status"] == "live"}
@@ -628,6 +662,8 @@ class Monitor:
                     status[ck] = "gone"
             self.streams = new_streams
             self.channel_status = status
+            if schedule is not None:
+                self.schedule = schedule
         self.last_check = int(time.time())
         self.checking = False
         for e in errors[:10]:
@@ -640,6 +676,8 @@ class Monitor:
                  f"{'RSS %d/%d + ' % getattr(self, '_feeds_fetched', (0, 0)) if discovery else ''}"
                  f"{'YouTube API' if self.mode == 'api' else 'light check'}, {len(self._cands)} candidate videos): "
                  f"{nlive} live, {len(new_streams) - nlive} upcoming")
+        if self.history is not None:
+            self._record_history(new_streams)
         self._emit()
         if self._first_done and went_live:
             try:
@@ -648,3 +686,26 @@ class Monitor:
             except Exception:
                 self.log("monitor", "error", traceback.format_exc())
         self._first_done = True
+
+    def _record_history(self, new_streams):
+        """Past streams for the calendar: everything live now (incl. Holodex extras) is recorded,
+        what was live at the last check and isn't any more has ended."""
+        try:
+            live = {k: v for k, v in new_streams.items() if v.get("status") == "live"}
+            for x in self.extra_streams(list(new_streams.values())):
+                if x.get("status") == "live" and x.get("key"):
+                    live.setdefault(x["key"], x)
+            for s in live.values():
+                self.history.seen_live(s)
+            now = time.time()
+            if self._hist_live is None:
+                # first check: streams still open from the last run that aren't live now ended
+                # when they were last seen
+                for k in set(self.history.open_keys()) - set(live):
+                    self.history.ended(k)
+            else:
+                for k in self._hist_live - set(live):
+                    self.history.ended(k, now)
+            self._hist_live = set(live)
+        except Exception:
+            self.log("monitor", "error", traceback.format_exc())

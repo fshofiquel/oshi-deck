@@ -4,6 +4,12 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.17.0 - 2026-11-25
+- Calendar (Followed > Calendar): a month grid with every day's streams - scheduled (also further ahead than the Upcoming page shows, up to a month), live and past ones - plus birthdays and debut anniversaries of the talents you follow. Click a day for its list; big events and karaoke stand out. Past streams are recorded from this version on (data\history.json, kept a year).
+- Talent profiles: clicking a talent's name opens their profile - official art, introduction, birthday, debut (and the next anniversary), group, languages, fan name, hashtags, illustrator, links, and their recent and upcoming streams. Read from the official website (hololive, HOLOSTARS) or else the Virtual YouTuber wiki, each fact marked with its source; looked up slowly in the background for everyone you follow and refreshed monthly, new follows right away.
+- Notifications for birthdays and debut anniversaries on the day (Settings > Notifications).
+- Fixed: an empty field on a talent's wiki page could take the next line's value (e.g. a wrong company).
+
 ## 1.16.0 - 2026-11-25
 - Generation logos: the company label on stream cards now reads company logo | generation | oshi mark. 12 hololive groups have their unit logo (Fantasy, GAMERS, holoX, Myth, Promise, Advent, Justice, ReGLOSS, FLOW GLOW, UPROAR!!, TEMPUS, ARMIS); the others show their name. Your own logos: put an image named after the group into data\group-logos (e.g. "Gen 1.png").
 - Stream languages: the app learns which language(s) each channel streams in from its recent titles (tags like 【EN】, else the writing). A stream in a language the talent doesn't usually use gets a language pill on its card (e.g. Hyakuto Kyoko's English streams).

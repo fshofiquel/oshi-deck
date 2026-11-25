@@ -53,7 +53,8 @@ def _clean_name(name):
 
 
 def _field(wikitext, name):
-    m = re.search(r"^\|\s*" + name + r"\s*=\s*(.*)$", wikitext, re.M)
+    # [ \t]* - not \s*: an empty field must not take the next line as its value
+    m = re.search(r"^\|[ \t]*" + name + r"[ \t]*=[ \t]*(.*)$", wikitext, re.M)
     return m.group(1).strip() if m else ""
 
 
