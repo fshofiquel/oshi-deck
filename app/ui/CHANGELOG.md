@@ -1,0 +1,123 @@
+# Changelog
+
+Versions: the last number = fixes and small tweaks, the middle number = a batch of new features,
+the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
+numbers at the time and numbered afterwards from the project history.
+
+## 1.14.3 - 2026-11-25
+- Your followed-channels list is backed up once a day to the data\backups folder (the last 14 days are kept).
+- Safety check: the app won't save a much shorter followed-channels list over a long one (e.g. if the list couldn't be read at startup), so a glitch can't wipe your channels. If the list file can't be opened at startup, nothing is saved over it; if it's damaged, a copy is kept in data\backups first.
+
+## 1.14.2 - 2026-11-25
+- Settings > About shows the player you actually use (e.g. "Streamlink 8.6.3 + mpv (build 2026-11-11)") instead of "your player".
+- Fixed: names containing $ characters (channels, orgs, tags, guests) could come out garbled on stream cards.
+- Fixed: a channel check could fail when Holodex added a stream at the same moment.
+- Fixed: a failed update check (offline / GitHub down) counted as done, so the next one waited a whole day.
+- Fixed: a Holodex server error during a channel's monthly refresh wiped that channel's tags.
+- Fixed: a warning printed by yt-dlp could be read as its version (the update check would then never be satisfied).
+- Fixed: if a chat-extension update couldn't be moved into place, the previous copy is put back instead of being lost.
+- Fixed: importing channels stopped at an entry without an id.
+
+## 1.14.1 - 2026-11-25
+- Fixed: mpv updates didn't install anything. mpv's updater was on its "weekly" channel, which reads SourceForge, and SourceForge refuses its requests. Before updating, the app now fills in the updater's unset choices (channel "daily" = the GitHub builds the check uses, your build type, delete the download, no extra ffmpeg).
+- New: "Restart app" button - in the Updates dialog after updating the chat extensions, and in Settings > About.
+- The Updates popup also lists optional updates (deno), unticked.
+
+## 1.14.0 - 2026-11-25
+- Updates icon in the title bar (with a count) and a popup on the first start of the day; pick what to update, "Later" or "Skip this version". Checked once a day.
+- Notifications reworked: upcoming streams notify 10 minutes before they start ("is about to go live") instead of when they're scheduled; each stream notifies only once, also across restarts; nothing for streams live longer than a day (both adjustable).
+- Fixed: guest-appearance / event notifications repeated at every start.
+- Upcoming streams are looked up less the further away their start time is.
+- Holodex channels' new streams come from Holodex (every 5 minutes); their RSS feeds are only an hourly backup - about 75% fewer requests.
+- Version number and this changelog in Settings > About; the version is also in the exe's file properties.
+
+## 1.13.0 - 2026-11-24
+- "yt-dlp needs an update" error with an "Update yt-dlp and restart" button when YouTube changes its player.
+- Settings > Streaming > Updates: checks for yt-dlp, Streamlink, deno, mpv, LiveTL and uBlock Origin Lite. yt-dlp updates itself (with a backup), deno via winget, mpv with its own updater (your scripts are checked to be untouched), the chat extensions are downloaded with the app's patch re-applied; Streamlink opens its release page.
+
+## 1.12.2 - 2026-11-24
+- Fixed: opening the app from the taskbar / tray un-maximized it.
+- Fixed: right-click "Launch in <quality>" still asked for the quality.
+- Fixed: a short internet outage emptied the stream list for up to 2 hours (the list is now kept, and the app retries every 30 seconds).
+
+## 1.12.1 - 2026-11-23
+- Event tags checked against 1,661 real stream titles: mentions no longer count ("5周年を迎える週", "デビューから2ヶ月"), more wording recognised (爆誕, 誕生祭, 一周年, 公演, Chinese titles). Merch-sale frames get no tag.
+- Tags are computed in one place; Holodex's topic is the tie-breaker when there is one. Test file: tests/test_streamflags.py.
+
+## 1.12.0 - 2026-11-23
+- Removed the in-app YouTube video page: the app is for monitoring and streaming; past videos play in mpv (resume + mark-as-watched).
+- Browser cache capped at 64 MB and cleared when streams end; a stream's cached data is dropped when it ends.
+- Temp files and caches stay in the app's folder - nothing is written to C:.
+
+## 1.11.1 - 2026-11-23
+- Lower memory: low-memory mode while hidden / minimized, the yt-dlp library is loaded only when needed.
+- Fixed: the window could freeze when the app updated its UI from the window's own thread.
+
+## 1.11.0 - 2026-11-23
+- Big-event pills with their own colour and glow: graduation, debut, 3D, concert, birthday, anniversary, milestone, new outfit, announcement, endurance - filter, pinned to the top, own notification.
+- Code clean-up: duplicate Holodex requests merged, stylesheets reorganised, 26 MB smaller app.
+
+## 1.10.0 - 2026-11-23
+- Holodex events, streams on other platforms (TwitCasting, niconico, bilibili, X Spaces, Kick, SOOP, OPENREC, SHOWROOM - with their icons and colours) and announced streams.
+- X sign-in for X Spaces; niconico and X Spaces play through yt-dlp.
+- Your talents' guest appearances on channels you don't follow ("WITH ..." pill).
+- Collabs: COLLAB pill, POVs of one collab linked by colour and grouped, "N POVs" button for Multi-stream.
+- Block channels (right-click a card; unblock in Settings > Channels).
+
+## 1.9.0 - 2026-11-23
+- The label moved to a band between the channel name and the thumbnail (nothing covers the thumbnail); channel names use the full width.
+- "Members only" pill; KARAOKE and UNARCHIVED pills with a glow, a filter, pinned to the top and their own notification.
+
+## 1.8.0 - 2026-11-23
+- Stream cards show the talent's company: a strip in the company's colours with its logo.
+- Oshi marks next to the logo (Twemoji, as on Twitter / X); indies and Twitch channels get their own picture + oshi mark (from the Virtual YouTuber wiki).
+
+## 1.7.1 - 2026-11-23
+- Fixed: LiveTL / HyperChat settings windows were blank.
+- Fixed: LiveTL / uBlock were removed and reinstalled at every start (fixed extension ids; their settings are kept).
+
+## 1.7.0 - 2026-11-23
+- Progress bar while checking channels, with an Activity panel showing each step (and the Holodex lookups).
+- Multi-stream (was "Collab"): option to keep the windows separate instead of glued together.
+- Native window behaviour behind the app's own title bar: drag to the top to maximize, snapping, Win+arrows.
+
+## 1.6.1 - 2026-11-23
+- Holodex tags: live channels are looked up first, clean group names (no "ZZ").
+
+## 1.6.0 - 2026-11-23
+- Holodex tags (topic, company, group) for channels Holodex tracks, with your own API key; tag filter.
+- Removed the YouTube sidebar section (Home, Subscriptions, History).
+- Collab: choose which streams have sound, volume per stream, "sound follows the clicked window".
+
+## 1.5.1 - 2026-11-22
+- Fixed: the Watching menu after closing a stream, resizing in collab mode, the docked chat switching sides, blank docked chat / chat stuck behind mpv.
+
+## 1.5.0 - 2026-11-22
+- Chat docked to the left of the mpv window, following it.
+- Collab mode: several streams in their own players, stuck together in layouts.
+- Always-visible toolbar with big buttons; browse, search and channel pages.
+
+## 1.4.0 - 2026-11-21
+- Choose and confirm the quality before a stream starts.
+- Expand to the work area (taskbar stays visible); start with Windows, minimized to the tray.
+- Several streams starting at once get one grouped notification.
+
+## 1.3.1 - 2026-11-21
+- Fixed: the chat window opened when the app started.
+
+## 1.3.0 - 2026-11-21
+- Chat in its own window with LiveTL + HyperChat.
+
+## 1.2.1 - 2026-11-21
+- Fixed: the quality dialog popped up over and over and the stream opened in the highest quality.
+
+## 1.2.0 - 2026-11-21
+- Sign in to YouTube inside the app (its cookies are used for members-only streams and mark-as-watched).
+- Minimize to the tray.
+- Monitoring like Livestream Monitor: RSS feeds for new videos, the YouTube API (with your free key) for live status.
+
+## 1.1.0 - 2026-11-21
+- Streamlink Twitch GUI look and behaviour; runs as an exe.
+
+## 1.0.0 - 2026-11-21
+- First version: a Streamlink GUI for YouTube, using the yt-dlp handover from the yt-dlp handover for members-only streams.

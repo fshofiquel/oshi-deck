@@ -1,0 +1,70 @@
+/* Holodex tag chips + the tag filter, and the Activity panel (check progress + what runs in the background) */
+
+/* tag chips (tags.js) */
+.tag-row { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
+.tag-chip {
+	display: inline-block; padding: .05rem .5rem; font-size: .78rem; line-height: 1.5; border-radius: 1rem;
+	background: #333; color: var(--text-alt); cursor: pointer; white-space: nowrap;
+}
+.tag-chip:hover { background: var(--accent); color: #fff; }
+.tag-chip.tag-topic { background: #2d3a4a; }
+.tag-chip.tag-org { background: #3a2d4a; }
+.tag-chip.tag-group { background: #2d4a3a; }
+#hover-card .tag-row { margin: -.2rem 0 .55rem; }
+.channel-item > .text > .tag-row { margin: 0 0 .2rem; overflow: visible; }
+.tag-select {
+	height: 2.7rem; padding: 0 .5rem; font: inherit; font-size: .95rem;
+	color: var(--text-alt); background: var(--input-bg); border: 1px solid var(--input-border);
+}
+
+/* Activity panel (app.js activityPanel) */
+.check-progress { margin-bottom: 1rem; padding: .6rem .8rem; background: #262626; border-left: 3px solid var(--accent); }
+.check-progress .cp-head { display: flex; align-items: center; gap: .6em; color: var(--text-hint); }
+.check-progress .cp-head b { color: var(--text-alt); font-weight: 500; }
+.check-progress .cp-step { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.check-progress .cp-pct { color: var(--text-alt); font-variant-numeric: tabular-nums; }
+.check-progress .cp-toggle { height: 1.9rem; font-size: .85rem; padding: 0 .7rem; }
+.check-progress .cp-toggle i.fa { margin-left: .35em; font-size: .8em; }
+.check-progress .cp-bar { margin-top: .5rem; height: 6px; background: #3a3a3a; border-radius: 3px; overflow: hidden; }
+.check-progress .cp-bar > div { height: 100%; background: var(--accent); transition: width .25s ease-out; }
+.act-steps { list-style: none; margin: .7rem 0 0; padding: 0; display: grid; gap: .45rem; }
+.act-steps li { display: flex; gap: .6rem; align-items: flex-start; }
+.act-steps li > .spinner, .act-steps li > i.fa { flex-shrink: 0; width: 1em; margin-top: .2em; text-align: center; }
+.act-steps li > div { min-width: 0; flex: 1; }
+.act-steps b { color: var(--text-alt); font-weight: 500; }
+.act-steps li.act-waiting b { color: var(--text-hint); }
+.act-steps .act-count { margin-left: .6em; color: var(--text-hint); font-variant-numeric: tabular-nums; }
+.act-steps p { margin: .1rem 0 0; font-size: .85em; color: var(--text-hint); line-height: 1.4; }
+.act-done { color: var(--c-success); }
+.act-wait { color: #555; }
+.act-err { color: var(--c-danger, #e55); }
+
+/* Settings > Streaming > Updates */
+.updates-list { display: grid; gap: .45rem; }
+.update-row { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+.update-row > b { width: 9.5rem; color: var(--text-alt); font-weight: 500; }
+.update-row > .result { flex: 1; min-width: 12rem; }
+.update-row small { color: var(--text-hint); }
+
+/* updates dialog (updates.js) */
+.updates-dialog { width: 44rem; }
+.upd-list { list-style: none; margin: .5rem 0; padding: 0; display: grid; gap: .55rem; }
+.upd-item { display: flex; align-items: flex-start; gap: .7rem; }
+.upd-item > .check-box { margin-top: .15em; }
+.upd-item .upd-pagemark { width: 1.1em; margin-top: .3em; color: var(--text-hint); }
+.upd-item .upd-text { flex: 1; min-width: 0; }
+.upd-item .upd-text b { color: var(--text-alt); font-weight: 500; }
+.upd-item .upd-text small, .upd-item .upd-text .upd-status { display: block; color: var(--text-hint); font-size: .85em; }
+.upd-item .upd-status.ok { color: var(--c-success); }
+.upd-item .upd-status.err { color: var(--c-danger, #e55); }
+.upd-item .upd-skip { font-size: .8em; color: var(--text-hint); cursor: pointer; white-space: nowrap; margin-top: .25em; }
+.upd-item .upd-skip:hover { color: var(--text-alt); text-decoration: underline; }
+
+/* Settings > About: What's new (ui/CHANGELOG.md) */
+.content-about .changelog { margin-top: 1.5rem; max-width: 60rem; color: var(--text-alt); }
+.content-about .changelog h2 { font-size: 1.3em; margin: 0 0 .6rem; }
+.content-about .changelog h3 { font-size: 1.1em; margin: 1.2rem 0 .3rem; color: var(--text-alt); }
+.content-about .changelog h4 { font-size: .95em; margin: .7rem 0 .2rem; color: var(--text-hint); text-transform: uppercase; letter-spacing: .04em; }
+.content-about .changelog ul { margin: 0; padding-left: 1.2rem; }
+.content-about .changelog li { margin: .15rem 0; line-height: 1.4; color: var(--text-hint); }
+.upd-item .upd-optional { color: var(--text-hint); font-size: .85em; }

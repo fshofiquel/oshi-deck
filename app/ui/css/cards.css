@@ -1,0 +1,80 @@
+/* Stream cards (orgs.js): the band between the channel name and the thumbnail (company / platform
+ * colours, label with logo + oshi mark, pills), big-event glows, platform icons, blocked channels. */
+
+.stream-item > header > .spacer { flex: 0 0 1.333em; }     /* fixed: only the name grows */
+.stream-item > header > img.platform-icon { width: 1.15em; height: 1.15em; margin: 0 .09em; border-radius: .2em; object-fit: contain; flex-shrink: 0; }
+
+/* band */
+.stream-item .org-band {
+	display: flex; align-items: center; gap: .35em; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; scrollbar-width: none;
+	height: 2.1em; padding: 0 .3em 0 0; background: var(--org-grad); font-size: .85em;
+}
+.stream-item .org-band::-webkit-scrollbar { display: none; }
+.stream-item .org-band.neutral { padding-left: .3em; }
+
+/* label: company logo / own logo or picture + oshi mark */
+.stream-item .org-band > .org-badge {
+	display: flex; align-items: center; gap: .35em; flex-shrink: 0; box-sizing: border-box;
+	height: 100%; padding: .25em .5em; background: #fff;
+}
+.stream-item .org-band > .org-badge img { height: 100%; width: auto; max-width: 7.5em; object-fit: contain; display: block; }
+.stream-item .org-band > .org-badge img.avatar { border-radius: 50%; aspect-ratio: 1; }
+.stream-item .org-band > .org-badge.square { padding: .15em .3em; }
+.stream-item .org-band > .org-badge.dark { background: #111; }
+.stream-item .org-band > .org-badge.indie,
+.stream-item .org-band > .org-badge.plain { background: rgba(20, 20, 20, .88); color: #fff; padding: .2em .45em .2em .2em; }
+.stream-item .org-band > .org-badge.plain { padding: .2em; }
+.stream-item .org-band > .org-badge.indie b { font-weight: 600; font-size: .9em; white-space: nowrap; }
+.stream-item .org-band > .org-badge.text { height: 1.9em; background: var(--accent); color: #fff; font-size: .78em; font-weight: 600; letter-spacing: .02em; }
+.stream-item .org-band > .org-badge.text i.fa { color: #fff; }
+
+/* oshi mark (Twemoji images) */
+.stream-item .org-band > .org-badge .oshi-mark {
+	display: inline-flex; align-items: center; gap: .12em; height: 100%; line-height: 1; white-space: nowrap;
+	padding-left: .35em; margin-left: .05em; border-left: 1px solid rgba(0, 0, 0, .18);
+}
+.stream-item .org-band > .org-badge.dark .oshi-mark,
+.stream-item .org-band > .org-badge.indie .oshi-mark { border-left-color: rgba(255, 255, 255, .25); }
+.stream-item .org-band > .org-badge .oshi-mark img.twemoji { height: 1.15em; width: 1.15em; max-width: none; display: block; }
+.stream-item .org-band > .org-badge .oshi-mark .emoji-fallback { font-size: 1em; line-height: 1; }
+
+/* pills */
+.flag-pill {
+	display: inline-flex; align-items: center; gap: .3em; flex-shrink: 0; height: 1.55em; padding: 0 .5em;
+	border-radius: .3em; font-size: .82em; font-weight: 700; letter-spacing: .03em; color: #fff; white-space: nowrap;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, .45);
+}
+.flag-pill i.fa { color: #fff; font-size: 1.05em; }
+.flag-pill .short { display: none; }
+.flag-pill.members { background: #2ba640; }
+.flag-pill.karaoke { background: #d6337f; }
+.flag-pill.unarchived { background: #d91e18; }
+.flag-pill.event { background: #e8603c; }
+.flag-pill.announced { background: #3b7dd8; }
+.flag-pill.likely { background: #6b6b6b; }
+.flag-pill.guest { background: #2a9d8f; }
+.flag-pill.collab { background: #5a5a5a; }
+button.flag-pill.btn-pov { border: 0; background: #212121; cursor: pointer; font-family: inherit; }
+button.flag-pill.btn-pov:hover { background: var(--accent); }
+/* small cards / crowded band: icon-only event pills, "Members" instead of "Members only" */
+body.cards-small .flag-pill.karaoke .long,
+body.cards-small .flag-pill.unarchived .long,
+body.cards-small .flag-pill.big .long,
+body.cards-small .flag-pill.members .long,
+.stream-item .org-band:has(.flag-pill.karaoke, .flag-pill.big) .flag-pill.members .long { display: none; }
+body.cards-small .flag-pill.members .short,
+.stream-item .org-band:has(.flag-pill.karaoke, .flag-pill.big) .flag-pill.members .short { display: inline; }
+
+/* big events + karaoke: glow in the event's colour (--event-color); unarchived pulses red */
+.stream-item.big-event > .preview { box-shadow: 0 0 0 2px var(--event-color), 0 0 16px 3px color-mix(in srgb, var(--event-color) 60%, transparent); }
+.stream-item.big-event.unarchived > .preview { animation: unarchivedPulse 1.6s ease-in-out infinite; }
+@keyframes unarchivedPulse {
+	0%, 100% { box-shadow: 0 0 0 2px #d91e18, 0 0 10px 2px rgba(217, 30, 24, .45); }
+	50% { box-shadow: 0 0 0 2px #ff3b30, 0 0 22px 6px rgba(255, 59, 48, .75); }
+}
+
+/* blocked channels (Settings > Channels) */
+.blocked-list { list-style: none; margin: 0; padding: 0; display: grid; gap: .3rem; }
+.blocked-list li { display: flex; align-items: center; gap: .6rem; }
+.blocked-list li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-alt); }
+.blocked-list li small { color: var(--text-hint); }

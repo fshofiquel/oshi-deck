@@ -1,0 +1,59 @@
+/* Multi-stream ("collab" in the code): picking streams, bottom bar, dialog, Watching page header.
+ * Also the always-visible page toolbar. */
+
+/* picking streams */
+.stream-item.collab-pick { position: relative; }
+.stream-item.collab-pick > .pick-mark {
+	position: absolute; z-index: 4; top: 2.2em; right: .45em; width: 1.7em; height: 1.7em; border-radius: 50%;
+	display: flex; align-items: center; justify-content: center;
+	background: rgba(0, 0, 0, .55); border: 2px solid #fff; pointer-events: none;
+}
+.stream-item.collab-pick > .pick-mark i.fa { color: transparent; font-size: .9em; }
+.stream-item.collab-pick.picked > .pick-mark { background: var(--accent); border-color: var(--accent); }
+.stream-item.collab-pick.picked > .pick-mark i.fa { color: #fff; }
+.stream-item.collab-pick.picked > .preview { outline: 3px solid var(--accent); outline-offset: -3px; }
+
+#collab-bar {
+	position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 9000;
+	display: flex; align-items: center; gap: 1rem; padding: .6rem 1rem;
+	background: #2a2a2a; border: 1px solid #444; box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+	color: var(--text-alt); animation: animFadeIn .2s ease-out;
+}
+
+/* dialog */
+.collab-dialog { width: 48rem; }
+.collab-dialog .radio-buttons.horizontal { flex-wrap: wrap; gap: .3rem; }
+.collab-dialog .radio-buttons.horizontal > .btn { border-left-width: 1px !important; }
+.collab-dialog .check-box { margin-top: .2rem; }
+.collab-list { margin: 0 0 .6rem; padding: 0; list-style: none; }
+.collab-list li { display: flex; align-items: center; gap: .6rem; padding: .3rem .5rem; cursor: pointer; border: 1px solid transparent; }
+.collab-list li:hover { background: var(--select-hover); }
+.collab-list li.audio { border-color: var(--c-success); }
+.collab-list li b { flex-shrink: 0; color: var(--text-alt); font-weight: 500; }
+.collab-list li span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-hint); }
+.collab-list li i.fa { width: 1.2em; }
+.collab-list li.audio i.fa { color: var(--c-success); }
+.launch-label { margin: .8rem 0 .35rem; font-size: .85em; text-transform: uppercase; letter-spacing: .05em; color: var(--text-hint); }
+
+/* Watching page: one header per multi-stream group */
+.collab-head {
+	display: flex; align-items: center; flex-wrap: wrap; gap: .8rem; margin-bottom: 1rem; padding: .6rem .8rem;
+	background: #262626; border-left: 3px solid var(--accent);
+}
+.collab-head > span { flex: 1; min-width: 12rem; color: var(--text-alt); }
+.collab-head .check-box { color: var(--text-alt); }
+.collab-head .btn { height: 2.5rem; min-width: 2.5rem; font-size: .95rem; }
+.collab-head .btn > i.fa { font-size: 1.2em; }
+.collab-head .radio-buttons.horizontal > .btn { min-width: 2.25em; }
+.collab-volume { width: 6.5rem; accent-color: var(--accent); align-self: center; }
+
+/* always-visible page toolbar (replaces Twitch GUI's collapsed "..." quick bar), big buttons */
+main.content > header { align-items: center; }
+.page-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: .4rem; flex-shrink: 0; margin-left: 1rem; }
+.page-toolbar .btn { font-size: 1rem; height: 2.7rem; min-width: 2.7rem; padding: 0 .6rem; }
+.page-toolbar .btn > i.fa { font-size: 1.3em; color: rgba(255, 255, 255, .7); }
+.page-toolbar .btn.active > i.fa, .page-toolbar .btn:hover > i.fa { color: #fff; }
+.page-toolbar .btn-default.active { --b: #4a4a4a; }
+.page-toolbar .btn.icon-and-text { padding: 0 1rem 0 .8rem; }
+.page-toolbar .btn.icon-and-text > i.fa { margin-right: .5em; }
+.page-toolbar .toolbar-gap { width: .9rem; }

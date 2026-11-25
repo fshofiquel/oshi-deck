@@ -1,0 +1,6 @@
+pywebview>=6.0
+yt-dlp
+requests
+pystray
+Pillow
+winotify

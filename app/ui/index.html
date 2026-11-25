@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Streamlink YouTube GUI</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+// load the app's files with a version stamp so WebView2 never runs stale cached copies after an update
+window.__v = (location.search.match(/[?&]v=(\w+)/) || [, String(Date.now())])[1];
+for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css", "css/collab.css", "css/tags.css", "css/cards.css"]) {
+	document.write('<link rel="stylesheet" href="' + href + '?v=' + window.__v + '">');
+}
+</script>
+</head>
+<body class="accent-purple">
+<div id="app">
+	<header class="title-bar" id="titlebar">
+		<h1>Streamlink YouTube GUI</h1>
+		<div class="logo" data-action="home" title="Followed Streams">
+			<svg viewBox="0 0 280 92" xmlns="http://www.w3.org/2000/svg" aria-label="YouTube">
+				<text x="6" y="68" font-family="Roboto, Arial Black, sans-serif" font-weight="700" font-size="66"
+				      letter-spacing="-2" fill="var(--accent)" stroke="#000" stroke-opacity=".35" stroke-width="3"
+				      paint-order="stroke">YouTube</text>
+			</svg>
+		</div>
+		<div class="search-bar" id="searchbar">
+			<button type="button" class="btn-nav fa fa-chevron-left" data-action="back" title="Back"></button>
+			<button type="button" class="btn-nav fa fa-chevron-right" data-action="forward" title="Forward"></button>
+			<button type="button" class="btn-nav fa fa-refresh" data-action="refresh" title="Refresh"></button>
+			<input type="search" id="search-input" placeholder="Search" required spellcheck="false" autocomplete="off">
+			<button type="button" class="btn-small btn-context-valid fa fa-times" data-action="search-clear"></button>
+			<button type="button" class="btn-small btn-context-valid fa fa-search" data-action="search-submit"></button>
+			<button type="button" class="btn-small btn-dropdown fa fa-chevron-down" data-action="search-dropdown"></button>
+			<div class="searchbar-dropdown hidden" id="search-dropdown"></div>
+		</div>
+		<nav class="buttons buttons-main">
+			<button type="button" class="btn-user btn-no-user btn-indicator fa fa-user" id="btn-user" data-action="goto" data-route="user">
+				<span class="indicator fa fa-bullhorn" id="user-indicator"></span>
+			</button>
+			<button type="button" class="btn-watching btn-indicator btn-hidden fa fa-desktop" id="btn-watching" data-action="goto" data-route="watching" title="You're watching">
+				<span class="indicator" id="watching-count">0</span>
+			</button>
+			<button type="button" class="btn-updates btn-indicator btn-hidden fa fa-arrow-circle-up" id="btn-updates" data-action="updates-open" title="Updates available">
+				<span class="indicator" id="updates-count">0</span>
+			</button>
+			<button type="button" class="btn-settings fa fa-cog" data-action="goto" data-route="settings" title="Settings"></button>
+		</nav>
+		<nav class="buttons buttons-window" id="window-buttons">
+			<div style="display:flex">
+				<button type="button" class="btn-min fa fa-minus" data-action="win-min"></button>
+				<button type="button" class="btn-max fa fa-plus" data-action="win-max"></button>
+				<button type="button" class="btn-close fa fa-times" data-action="win-close"></button>
+			</div>
+		</nav>
+	</header>
+	<div class="wrapper horizontal">
+		<nav class="main-menu" id="main-menu">
+			<h3>Browse</h3>
+			<ul>
+				<li><a data-route="browse.streams">Streams</a></li>
+				<li><a data-route="browse.games">Games</a></li>
+			</ul>
+			<h3>Followed</h3>
+			<ul>
+				<li><a data-route="user.followedStreams">Streams<span class="count" id="count-live"></span></a></li>
+				<li><a data-route="user.followedUpcoming">Upcoming<span class="count" id="count-upcoming"></span></a></li>
+				<li><a data-route="user.followedChannels">Channels<span class="count" id="count-channels"></span></a></li>
+			</ul>
+			<h3>Misc</h3>
+			<ul>
+				<li><a data-route="settings">Settings</a></li>
+				<li><a data-route="log">Log</a></li>
+			</ul>
+		</nav>
+		<main class="content" id="content"></main>
+	</div>
+	<div class="modal-service" id="modal-service"></div>
+</div>
+<div class="resize top" data-resize="top"></div>
+<div class="resize bottom" data-resize="bottom"></div>
+<div class="resize left" data-resize="left"></div>
+<div class="resize right" data-resize="right"></div>
+<div class="resize topleft" data-resize="topleft"></div>
+<div class="resize topright" data-resize="topright"></div>
+<div class="resize bottomleft" data-resize="bottomleft"></div>
+<div class="resize bottomright" data-resize="bottomright"></div>
+<script>
+for (const src of ["js/app.js", "js/frontend.js", "js/tags.js", "js/orgs.js", "js/updates.js", "js/collab.js"]) {
+	document.write('<script src="' + src + '?v=' + window.__v + '"><\/script>');
+}
+</script>
+</body>
+</html>

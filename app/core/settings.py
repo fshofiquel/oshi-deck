@@ -1,0 +1,360 @@
+"""Settings and followed-channel storage (JSON files in <project>/data)."""
+import json
+import os
+import shutil
+import threading
+
+import sys
+
+if getattr(sys, "frozen", False):
+    # packaged .exe: bundled files live in _MEIPASS; data stays next to the project
+    APP_DIR = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
+    _exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+    PROJECT_DIR = _exe_dir
+    if not os.path.isdir(os.path.join(_exe_dir, "data")) and os.path.isdir(os.path.join(_exe_dir, "..", "data")):
+        PROJECT_DIR = os.path.abspath(os.path.join(_exe_dir, ".."))
+else:
+    APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    PROJECT_DIR = os.path.dirname(APP_DIR)
+DATA_DIR = os.path.join(PROJECT_DIR, "data")
+SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
+FOLLOWS_FILE = os.path.join(DATA_DIR, "follows.json")
+TMP_DIR = os.path.join(DATA_DIR, "tmp")
+
+CACHE_DIR = os.path.join(DATA_DIR, "cache")
+
+os.makedirs(DATA_DIR, exist_ok=True)
+os.makedirs(TMP_DIR, exist_ok=True)
+os.makedirs(CACHE_DIR, exist_ok=True)
+
+# Everything stays on the app's own drive, nothing piles up on C:. Temp files of the app and of
+# every program it starts (the WebView2 browser, Streamlink, yt-dlp, mpv - they inherit this
+# environment) go to data/tmp; yt-dlp's cache (XDG_CACHE_HOME) to data/cache.
+os.environ["TEMP"] = os.environ["TMP"] = TMP_DIR
+os.environ["XDG_CACHE_HOME"] = CACHE_DIR
+import tempfile  # noqa: E402
+tempfile.tempdir = TMP_DIR
+
+
+def clean_tmp(max_age=86400):
+    """Leftovers in data/tmp older than a day (files still in use are skipped)."""
+    import shutil
+    import time
+    now = time.time()
+    for name in os.listdir(TMP_DIR):
+        p = os.path.join(TMP_DIR, name)
+        try:
+            if now - os.path.getmtime(p) < max_age:
+                continue
+            if os.path.isdir(p):
+                shutil.rmtree(p)
+            else:
+                os.remove(p)
+        except OSError:
+            pass
+
+_OLD_SETUP = r"C:\tools\streamlink"
+
+
+def _first_existing(*paths):
+    for p in paths:
+        if p and os.path.isfile(p):
+            return p
+    return ""
+
+
+def _defaults():
+    return {
+        # streaming (mirrors Streamlink Twitch GUI's Streaming / Player settings)
+        "streamlink_path": _first_existing(shutil.which("streamlink") or "", r"C:\Program Files\Streamlink\bin\streamlink.exe"),
+        "quality": "best",            # best | 2160p | 1440p | 1080p | 720p | 480p | 360p | worst | audio
+        "confirm_quality": True,      # pick the quality in the launch dialog before the stream starts
+        "player_path": "",            # empty = "Default" player (the one from streamlink's config)
+        "player_args": "",
+        "player_input": "stdin",      # stdin | fifo | http | passthrough
+        "player_no_close": False,
+        "advanced": False,
+        "custom_params": "",
+        "hls_live_edge": 3,
+        "stream_segment_threads": 1,
+        "retry_open": 1,
+        "retry_streams": 1,
+        "chat_on_launch": False,
+        "chat_mode": "window",        # window | browser
+        "chat_on_top": False,
+        "chat_docked": True,          # dock the chat to the left of the stream's player window
+        "chat_dock": {"width": 380},
+        "collab_layout": "side",      # side | grid | main_stack | main_row | free
+        "collab_chat": "none",        # none | separate | docked (main stream only)
+        "collab_follow_click": False, # clicking a collab window gives it the sound
+        "collab_glued": True,         # multi-stream windows move / resize together
+        "chat_window": {"width": 400, "height": 700},
+        "chat_livetl": True,          # LiveTL (+ its built-in HyperChat) in the chat window
+        "adblock": True,              # uBlock Origin Lite in the app's windows
+        "video_window": {"width": 1280, "height": 800},
+        "show_modal": True,
+        # YouTube handover (from the yt-dlp handover): yt-dlp + cookies -> direct HLS URL -> streamlink.
+        # Needed for members-only streams; also marks the video as watched.
+        "ytdlp_handover": True,
+        "ytdlp_path": _first_existing(os.path.join(_OLD_SETUP, "yt-dlp.exe"), shutil.which("yt-dlp") or ""),
+        "mark_watched": True,
+        # %USERPROFILE%\cookies.txt is the one used with the yt-dlp handover; the copy in _OLD_SETUP is stale
+        "cookies_path": _first_existing(os.path.join(os.path.expanduser("~"), "cookies.txt"),
+                                        os.path.join(_OLD_SETUP, "cookies.txt")),
+        # monitoring / notifications
+        "check_interval": 2,          # minutes
+        "youtube_api_key": "",
+        "holodex_key": "",            # optional Holodex API key: tags for channels Holodex tracks        # optional YouTube Data API v3 key (like Livestream Monitor)
+        "notify": True,
+        "notify_youtube": True,
+        "notify_twitch": True,
+        "notify_upcoming": False,     # notify shortly before scheduled streams start
+        "notify_soon_minutes": 10,    # ...this many minutes before
+        "notify_max_age_days": 1,     # no "is live" notification for streams live longer than this
+        "notify_click": "launch",     # launch | browser | window
+        "upcoming_hours": 24,
+        # gui
+        "close_to_tray": True,
+        "start_minimized": False,
+        "run_at_startup": False,      # start with Windows, minimized to the tray
+        "accent": "purple",           # purple | red
+        "homepage": "user.followedStreams",
+        "show_info": "title",         # title | none
+        "card_size": "medium",        # small | medium | large | xlarge
+        "hover_card": True,
+        "blocked_channels": [],       # [{key: "youtube:UC..." | "twitch:123", name}] never shown / notified
+        "org_frames": True,           # company colour strip + logo on stream cards (Holodex org)
+        "twitch_click": "browser",    # browser | streamlink
+        "sort": "viewers",            # viewers | uptime | name
+        "window": {"width": 1200, "height": 720, "maximized": False},
+    }
+
+
+def _merge(base, over):
+    out = dict(base)
+    for k, v in (over or {}).items():
+        if k in out and isinstance(out[k], dict) and isinstance(v, dict):
+            out[k] = _merge(out[k], v)
+        else:
+            out[k] = v
+    return out
+
+
+def _load_json(path, default):
+    try:
+        with open(path, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def _save_json(path, data):
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(data, f, ensure_ascii=False, indent=2)
+    os.replace(tmp, path)
+
+
+class Settings:
+    def __init__(self):
+        self._lock = threading.Lock()
+        self.data = _merge(_defaults(), _load_json(SETTINGS_FILE, {}))
+        # quality presets were renamed from Source/High/Medium/Low to resolutions
+        legacy = {"source": "best", "high": "720p", "medium": "480p", "low": "360p"}
+        self.data["quality"] = legacy.get(self.data.get("quality"), self.data.get("quality") or "best")
+        self.data.pop("qualities", None)
+        # presets got separate 60fps/30fps variants; plain "720p" used to allow 60fps, so keep that meaning
+        if not self.data.get("quality_fps_v2"):
+            q = self.data.get("quality") or ""
+            if q in ("2160p", "1440p", "1080p", "720p"):
+                self.data["quality"] = q + "60"
+            self.data["quality_fps_v2"] = True
+        self.save()
+
+    def get(self, key, default=None):
+        return self.data.get(key, default)
+
+    def update(self, values):
+        with self._lock:
+            self.data = _merge(self.data, values or {})
+            _save_json(SETTINGS_FILE, self.data)
+        return self.data
+
+    def save(self):
+        with self._lock:
+            _save_json(SETTINGS_FILE, self.data)
+
+
+BACKUP_DIR = os.path.join(DATA_DIR, "backups")
+BACKUP_KEEP = 14          # daily copies of follows.json kept in data/backups
+GUARD_MIN = 10            # the size guard only matters for lists at least this long
+
+
+def _count(path):
+    """Number of entries in a JSON list file, or None if it can't be read."""
+    d = _load_json(path, None)
+    return len(d) if isinstance(d, list) else None
+
+
+def _shrunk(new, old):
+    """True if a list of `new` entries would replace a much longer one (`old`)."""
+    return old is not None and old >= GUARD_MIN and new < old / 2
+
+
+def _days_ago(today, n):
+    """'YYYYMMDD' n days before the 'YYYYMMDD' date `today`."""
+    import datetime
+    d = datetime.datetime.strptime(today, "%Y%m%d") - datetime.timedelta(days=n)
+    return d.strftime("%Y%m%d")
+
+
+def backup_follows(today=None):
+    """Once a day: copy follows.json to data/backups/follows-YYYYMMDD.json, keep the newest
+    BACKUP_KEEP. Skipped when the file is much smaller than the newest backup (then the newest
+    good copy stays the newest). Returns the backup path or None."""
+    import re
+    import time
+    try:
+        if not os.path.isfile(FOLLOWS_FILE):
+            return None
+        today = today or time.strftime("%Y%m%d")
+        os.makedirs(BACKUP_DIR, exist_ok=True)
+        dated = sorted(n for n in os.listdir(BACKUP_DIR) if re.fullmatch(r"follows-\d{8}\.json", n))
+        dst = os.path.join(BACKUP_DIR, f"follows-{today}.json")
+        if os.path.basename(dst) in dated:
+            return None
+        cur = _count(FOLLOWS_FILE)
+        if cur is None:
+            return None
+        # a much smaller list than the newest backup is held back for a few days (a glitch shouldn't
+        # push good copies out); if it's still that small after that, it was meant - back it up
+        newest = os.path.join(BACKUP_DIR, dated[-1]) if dated else ""
+        if newest and _shrunk(cur, _count(newest)) and dated[-1][8:16] >= _days_ago(today, 3):
+            return None
+        shutil.copy2(FOLLOWS_FILE, dst)
+        dated.append(os.path.basename(dst))
+        for old in sorted(dated)[:-BACKUP_KEEP]:
+            try:
+                os.remove(os.path.join(BACKUP_DIR, old))
+            except OSError:
+                pass
+        return dst
+    except OSError:
+        return None
+
+
+class Follows:
+    """Followed channels. Each entry:
+    {provider: youtube|twitch, id, name, handle, avatar, added}
+    YouTube id = UC... channel id, Twitch id = numeric user id (login kept in handle).
+    """
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self.items = []
+        self._read_only = False   # the file exists but couldn't be read: never write over it
+        if os.path.isfile(FOLLOWS_FILE):
+            import time
+            data = err = None
+            for _ in range(3):          # e.g. a virus scanner holding the file for a moment
+                try:
+                    with open(FOLLOWS_FILE, "r", encoding="utf-8") as f:
+                        data, err = json.load(f), None
+                    break
+                except OSError as e:
+                    err = e
+                    time.sleep(0.5)
+                except ValueError as e:
+                    err = e
+                    break
+            if isinstance(data, list):
+                self.items = data
+            elif isinstance(err, OSError):
+                self._read_only = True
+                print(f"[follows] could not read {FOLLOWS_FILE}: {err} - changes won't be saved", file=sys.stderr)
+            else:
+                # damaged / not a list: keep a copy in backups, then start from an empty list
+                try:
+                    os.makedirs(BACKUP_DIR, exist_ok=True)
+                    shutil.copy2(FOLLOWS_FILE, os.path.join(
+                        BACKUP_DIR, time.strftime("follows-unreadable-%Y%m%d-%H%M%S.json")))
+                except OSError:
+                    self._read_only = True
+        backup_follows()
+
+    def _save(self):
+        """Writes follows.json (lock held). Refuses to replace a long list with a much shorter one,
+        and to write at all when the file couldn't be read at startup."""
+        if self._read_only:
+            return False
+        on_disk = _count(FOLLOWS_FILE)
+        if _shrunk(len(self.items), on_disk):
+            print(f"[follows] not saved: {len(self.items)} channels would replace {on_disk}", file=sys.stderr)
+            return False
+        backup_follows()
+        try:
+            _save_json(FOLLOWS_FILE, self.items)
+        except OSError as e:
+            print(f"[follows] not saved: {e}", file=sys.stderr)
+            return False
+        return True
+
+    @staticmethod
+    def key(provider, cid):
+        return f"{provider}:{cid}"
+
+    def all(self):
+        with self._lock:
+            return [dict(x) for x in self.items]
+
+    def has(self, provider, cid):
+        with self._lock:
+            return any(x["provider"] == provider and x["id"] == cid for x in self.items)
+
+    def add_many(self, entries):
+        """Adds entries that are not followed yet. Returns number added."""
+        import time
+        added = 0
+        with self._lock:
+            known = {self.key(x["provider"], x["id"]) for x in self.items}
+            for e in entries:
+                if not e.get("provider") or not e.get("id"):
+                    continue
+                k = self.key(e["provider"], e["id"])
+                if k in known:
+                    continue
+                known.add(k)
+                self.items.append({
+                    "provider": e["provider"],
+                    "id": e["id"],
+                    "name": e.get("name") or e.get("handle") or e["id"],
+                    "handle": e.get("handle") or "",
+                    "avatar": e.get("avatar") or "",
+                    "added": e.get("added") or int(time.time()),
+                })
+                added += 1
+            if added:
+                self._save()
+        return added
+
+    def remove(self, provider, cid):
+        with self._lock:
+            n = len(self.items)
+            self.items = [x for x in self.items if not (x["provider"] == provider and x["id"] == cid)]
+            if len(self.items) != n:
+                self._save()
+                return True
+        return False
+
+    def update_meta(self, provider, cid, **meta):
+        changed = False
+        with self._lock:
+            for x in self.items:
+                if x["provider"] == provider and x["id"] == cid:
+                    for k, v in meta.items():
+                        if v and x.get(k) != v:
+                            x[k] = v
+                            changed = True
+            if changed:
+                self._save()
+        return changed

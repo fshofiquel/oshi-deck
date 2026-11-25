@@ -1,0 +1,26 @@
+# user data: settings, followed channels, cache, browser profile, backups
+/data/
+/backups/
+*.bak
+
+# secrets
+cookies*.txt
+*.key
+*.pem
+.env
+
+# build output
+/Streamlink YouTube GUI.exe
+*.exe
+/_internal/
+/build-tmp/
+/build/
+/dist/
+*.spec
+
+# runtime / python leftovers
+__pycache__/
+*.py[cod]
+*.tmp
+*.log
+/logs/
