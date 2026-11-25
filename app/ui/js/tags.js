@@ -43,11 +43,57 @@ function groupTag(cid) {
 	const g = channelGroup(cid);
 	return g && { kind: "group", value: g.key, label: g.label, full: g.value, org: g.org };
 }
+// languages (core/langs.py): a stream's from its title, a channel's from its recent titles
+const LANG_LABELS = { ja: "JP", en: "EN", id: "ID", ko: "KR" };
+const LANG_NAMES = { ja: "Japanese", en: "English", id: "Indonesian", ko: "Korean" };
+function langTag(code) {
+	return code && LANG_LABELS[code] ? { kind: "lang", value: code, label: LANG_LABELS[code], full: LANG_NAMES[code] } : null;
+}
+function channelLangs(key) {
+	const p = key && (S.monitor.channel_langs || {})[key];
+	return p && p.langs ? p : null;
+}
+
+// bundled group logos (ui/img/groups, sources in its README) by Holodex org + group name;
+// dark: a white logo that needs a dark backing on the white company label
+const GROUP_LOGOS = {
+	Hololive: {
+		"GAMERS": { file: "gamers.png" }, "3rd Generation (Fantasy)": { file: "fantasy.png" },
+		"6th Generation -holoX-": { file: "holox.png" },
+		"English -Myth-": { file: "myth.png", dark: true }, "English -Promise-": { file: "promise.png" },
+		"English -Advent-": { file: "advent.png" }, "English -Justice-": { file: "justice.png" },
+		"DEV_IS ReGLOSS": { file: "regloss.png" }, "DEV_IS FLOW GLOW": { file: "flowglow.png" },
+		"HOLOSTARS UPROAR!!": { file: "uproar.png" }, "HOLOSTARS English -TEMPUS- HQ": { file: "tempus.png" },
+		"HOLOSTARS English -TEMPUS- Vanguard": { file: "tempus.png" }, "HOLOSTARS English -ARMIS-": { file: "armis.png" },
+	},
+};
+// your own logos (data/group-logos, by the shown or the Holodex name) win over the bundled ones
+S.groupLogos = {};
+function loadGroupLogos() {
+	try {
+		api().group_logos().then(got => {
+			const before = JSON.stringify(Object.keys(S.groupLogos));
+			S.groupLogos = got || {};
+			if (JSON.stringify(Object.keys(S.groupLogos)) !== before) render(false);
+		}).catch(() => {});
+	} catch (e) { /* backend not ready yet: the next tags update loads them */ }
+}
+function groupLogo(g) {
+	if (!g) return null;
+	const own = S.groupLogos[g.label.toLowerCase()] || S.groupLogos[g.value.toLowerCase()];
+	if (own) return { src: own, dark: false };
+	const b = (GROUP_LOGOS[g.org] || {})[g.value];
+	return b ? { src: "img/groups/" + b.file, dark: !!b.dark } : null;
+}
+
 function streamTags(s) {
-	// org + group also for a talent's streams on other platforms (their YouTube channel's)
-	const cid = s && ytIdOf(s);
-	if (!cid) return [];
+	if (!s) return [];
 	const out = [];
+	const lt = langTag(s.lang);
+	if (lt) out.push(lt);
+	// org + group also for a talent's streams on other platforms (their YouTube channel's)
+	const cid = ytIdOf(s);
+	if (!cid) return out;
 	const topic = s.provider === "youtube" && s.video_id && S.tags.videos[s.video_id];
 	if (topic) out.push({ kind: "topic", value: topic, label: prettyTag(topic) });
 	const ch = S.tags.channels[cid];
@@ -57,9 +103,11 @@ function streamTags(s) {
 	return out;
 }
 function channelTags(c) {
+	const p = c && channelLangs(followKey(c));
+	const langs = p ? p.langs.map(langTag).filter(Boolean) : [];
 	const ch = c && c.provider === "youtube" && S.tags.channels[c.id];
-	if (!ch) return [];
-	return [ch.org && { kind: "org", value: ch.org, label: ch.org }, groupTag(c.id)].filter(Boolean);
+	if (!ch) return langs;
+	return [ch.org && { kind: "org", value: ch.org, label: ch.org }, groupTag(c.id), ...langs].filter(Boolean);
 }
 function tagChips(tags) {
 	if (!tags.length) return "";
@@ -75,7 +123,7 @@ const _streamItemNoTags = streamItem;
 streamItem = function (s) {
 	const html = _streamItemNoTags(s);
 	// the group is on the card's company band (orgs.js) when that's shown
-	const chips = tagChips(streamTags(s).filter(t => t.kind !== "group" || S.settings.org_frames === false || !orgFrame(s)));
+	const chips = tagChips(streamTags(s).filter(t => t.kind !== "lang" && (t.kind !== "group" || S.settings.org_frames === false || !orgFrame(s))));
 	return chips ? html.replace(/<\/li>\s*$/, () => chips + "</li>") : html;       // a function: tag names with $ stay as they are
 };
 const _channelItemNoTags = channelItem;
@@ -83,7 +131,7 @@ channelItem = function (c, opts) {
 	const html = _channelItemNoTags(c, opts);
 	// grouped Followed Channels page: org + group are the section headings
 	const grouped = S.route.name === "user.followedChannels" && S.channelGroups && !(opts && opts.search);
-	const chips = tagChips(channelTags(c).filter(t => !grouped || t.kind === "topic"));
+	const chips = tagChips(channelTags(c).filter(t => !grouped || t.kind === "topic" || t.kind === "lang"));
 	return chips ? html.replace("</header>", () => "</header>" + chips) : html;
 };
 
@@ -104,7 +152,7 @@ function tagFilterControl(source) {
 	const opts = [...seen.entries()].sort((a, b) => a[1].kind.localeCompare(b[1].kind) || a[1].label.localeCompare(b[1].label));
 	return `<select class="tag-select" data-tag-select title="Filter by Holodex tag">
 		<option value="">All tags</option>
-		${opts.map(([k, t]) => `<option value="${esc(k)}" ${S.tagFilter === k ? "selected" : ""}>${t.kind === "topic" ? "Topic" : t.kind === "org" ? "Org" : "Group"}: ${esc(t.kind === "group" && t.org ? t.org + " › " + t.label : t.label)}</option>`).join("")}
+		${opts.map(([k, t]) => `<option value="${esc(k)}" ${S.tagFilter === k ? "selected" : ""}>${({ topic: "Topic", org: "Org", group: "Group", lang: "Language" })[t.kind]}: ${esc(t.kind === "group" && t.org ? t.org + " › " + t.label : t.kind === "lang" ? t.full : t.label)}</option>`).join("")}
 	</select><span class="toolbar-gap"></span>`;
 }
 const _providerFilterButtonsNoTags = providerFilterButtons;
@@ -136,8 +184,10 @@ showHoverCard = function (li) {
 	if (card && s) {
 		// org + group at the top, topic chip under the title
 		const org = orgOf(s, S.wiki[channelKeyOf(s)] || null), g = channelGroup(ytIdOf(s));
-		if (org || g) {
-			card.querySelector("header").insertAdjacentHTML("afterend", `<div class="hover-org"><i class="fa fa-sitemap"></i>${esc(org || g.org || "")}${g ? ` <span>›</span> <b title="${esc(g.value)}">${esc(g.label)}</b>` : ""}</div>`);
+		const p = channelLangs(channelKeyOf(s));
+		const langs = p ? `<span class="hover-langs" title="Streams in ${esc(p.langs.map(x => LANG_NAMES[x] || x).join(", "))}">${p.langs.map(x => LANG_LABELS[x] || x).join(" · ")}</span>` : "";
+		if (org || g || langs) {
+			card.querySelector("header").insertAdjacentHTML("afterend", `<div class="hover-org"><i class="fa fa-sitemap"></i>${esc(org || (g && g.org) || "")}${g ? ` <span>›</span> <b title="${esc(g.value)}">${esc(g.label)}</b>` : ""}${langs}</div>`);
 		}
 		const chips = tagChips(streamTags(s).filter(t => t.kind === "topic"));
 		if (chips) card.querySelector(".title").insertAdjacentHTML("afterend", chips);
@@ -178,6 +228,7 @@ const _evtBeforeTags = window.__evt;
 window.__evt = (name, data) => {
 	if (name === "tags") {
 		S.tags = data || { channels: {}, videos: {} };
+		loadGroupLogos();                // also picks up logos added to data/group-logos since
 		if (["user.followedStreams", "user.followedUpcoming", "user.followedChannels", "browse.streams", "search", "channel"].includes(S.route.name)) render(false);
 		return;
 	}

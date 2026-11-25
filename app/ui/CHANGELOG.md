@@ -4,6 +4,11 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.16.0 - 2026-11-25
+- Generation logos: the company label on stream cards now reads company logo | generation | oshi mark. 12 hololive groups have their unit logo (Fantasy, GAMERS, holoX, Myth, Promise, Advent, Justice, ReGLOSS, FLOW GLOW, UPROAR!!, TEMPUS, ARMIS); the others show their name. Your own logos: put an image named after the group into data\group-logos (e.g. "Gen 1.png").
+- Stream languages: the app learns which language(s) each channel streams in from its recent titles (tags like 【EN】, else the writing). A stream in a language the talent doesn't usually use gets a language pill on its card (e.g. Hyakuto Kyoko's English streams).
+- The hover card and Followed > Channels show each channel's languages (e.g. JP · EN); the tag filter has a Language entry.
+
 ## 1.15.0 - 2026-11-25
 - Stream cards show the talent's group / generation next to the company logo (e.g. hololive "Gen 3", "Myth", "ReGLOSS"); click it to show only that group.
 - hololive groups use the names from hololive's official site; other companies' groups keep Holodex's names. Holodex's "Official" and "Misc" lists (company and project channels) aren't shown as groups.

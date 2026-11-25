@@ -494,6 +494,9 @@ class Monitor:
                 self.follows.update_meta("youtube", f["id"], name=name)
             if not f.get("avatar") and f["id"] not in self._meta_tried:
                 missing_meta.append(f["id"])
+            # which language(s) the channel streams in, from its recent titles (core/langs.py)
+            from .langs import PROFILES
+            PROFILES.learn(ck, [e["title"] for e in entries])
             for e in entries:
                 vid = e["video_id"]
                 seen_now.add(vid)

@@ -28,7 +28,7 @@ from core.player import Progress, find_mpv  # noqa: E402
 from core.settings import APP_DIR, DATA_DIR, Follows, Settings  # noqa: E402
 from core.streaming import CREATE_NO_WINDOW, QUALITIES, StreamManager  # noqa: E402
 
-VERSION = "1.15.0"            # what changed: ui/CHANGELOG.md (Settings > About)
+VERSION = "1.16.0"            # what changed: ui/CHANGELOG.md (Settings > About)
 UI_INDEX = os.path.join(APP_DIR, "ui", "index.html")
 LIVESTREAM_MONITOR_FILE = r"livestreams.json"
 ACCOUNT_COOKIES = os.path.join(DATA_DIR, "youtube-cookies.txt")
@@ -272,15 +272,23 @@ class App:
 
     # every stream list for the UI goes through here: karaoke / big events / unarchived / members-only
     # are computed once, in core/streamflags.py (the cards only display them)
+    # (+ the stream's language from its title, and whether that's unusual for the channel: core/langs.py)
     def flagged(self, items):
         from core.streamflags import tag
+        from core.langs import stream_lang
         topics = (self.holodex.tags().get("videos") or {})
-        return [tag(i, topics.get(i.get("video_id") or "")) if isinstance(i, dict) and i.get("title") is not None else i
-                for i in (items or [])]
+        out = []
+        for i in items or []:
+            if isinstance(i, dict) and i.get("title") is not None:
+                i = tag(i, topics.get(i.get("video_id") or ""))
+                i["lang"], i["lang_unusual"] = stream_lang(i)
+            out.append(i)
+        return out
 
     def ui_state(self, state=None):
+        from core.langs import PROFILES
         state = state or self.monitor.state()
-        return dict(state, streams=self.flagged(state.get("streams")))
+        return dict(state, streams=self.flagged(state.get("streams")), channel_langs=PROFILES.all())
 
     def _on_tags(self, tags):
         self.emit("tags", tags)
@@ -1214,6 +1222,28 @@ class Api:
 
     def twemoji(self, names):
         return self._app.vtwiki.twemoji(names)
+
+    def group_logos(self):
+        """Your own group / generation logos: image files in data/group-logos named after the group,
+        as the card shows it or as Holodex names it (e.g. "Gen 1.png", "holoro.webp").
+        -> {lower-case name: data URL}. They replace the bundled logos (ui/img/groups)."""
+        import base64
+        folder = os.path.join(DATA_DIR, "group-logos")
+        os.makedirs(folder, exist_ok=True)
+        types = {".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                 ".gif": "image/gif", ".svg": "image/svg+xml"}
+        out = {}
+        for name in sorted(os.listdir(folder)):
+            stem, ext = os.path.splitext(name)
+            path = os.path.join(folder, name)
+            if ext.lower() not in types or not os.path.isfile(path) or os.path.getsize(path) > 4 * 1024 * 1024:
+                continue
+            try:
+                with open(path, "rb") as f:
+                    out[stem.strip().lower()] = f"data:{types[ext.lower()]};base64,{base64.b64encode(f.read()).decode()}"
+            except OSError:
+                pass
+        return out
 
     def test_holodex_key(self, key):
         key = (key or "").strip()

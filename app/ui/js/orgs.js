@@ -71,11 +71,29 @@ const PROVIDER_GRAD = {
 };
 const PLATFORM_ICONS = ["twitcasting", "niconico", "bilibili", "x", "kick", "soop", "openrec", "showroom"];
 
-// what goes on a card: strip colours + label (logo / profile picture + oshi mark)
+// the talent's group / generation inside the label, between the company logo and the oshi mark:
+// its logo (bundled or your own, tags.js groupLogo) or its name; click = show only that group
+function groupSegment(s) {
+	const g = channelGroup(ytIdOf(s));
+	if (!g) return "";
+	const logo = groupLogo(g);
+	const title = `${g.label}${g.label !== g.value ? " (Holodex: " + g.value + ")" : ""} - click to show only this group`;
+	return `<span class="org-group ${logo ? "has-logo" : ""} ${logo && logo.dark ? "dark" : ""}" data-action="tag-filter" data-value="${esc("group:" + g.key)}" title="${esc(title)}">${logo
+		? `<img class="group-logo" src="${esc(logo.src)}" alt="${esc(g.label)}">` : `<span class="group-name">${esc(g.label)}</span>`}</span>`;
+}
+// a stream in a language the talent doesn't usually stream in (core/langs.py), e.g. Kyoko's 【EN】 streams
+function langPill(s) {
+	if (!s.lang_unusual || !LANG_LABELS[s.lang]) return "";
+	const p = channelLangs(channelKeyOf(s));
+	const usual = p && LANG_NAMES[p.main] ? ` - usually streams in ${LANG_NAMES[p.main]}` : "";
+	return `<span class="flag-pill lang" title="${esc(LANG_NAMES[s.lang])} stream${esc(usual)}"><i class="fa fa-language"></i><span class="long">${LANG_LABELS[s.lang]}</span></span>`;
+}
+
+// what goes on a card: strip colours + label (logo / profile picture + group + oshi mark)
 function orgFrame(s) {
 	const w = S.wiki[channelKeyOf(s)] || null;
 	const org = orgOf(s, w);
-	const mark = w && w.emoji ? oshiMarkHtml(w.emoji) : "";
+	const mark = groupSegment(s) + (w && w.emoji ? oshiMarkHtml(w.emoji) : "");
 	const st = org && ORG_STYLES[org];
 	if (st) {                                   // company talent: company logo + oshi mark
 		return {
@@ -95,13 +113,13 @@ function orgFrame(s) {
 	if (org) {                                  // a company there's no logo for yet
 		return {
 			grad: "linear-gradient(90deg, var(--accent), var(--accent))",
-			badge: `<span class="org-badge text" title="${esc(org)}"><i class="fa fa-building-o"></i>${esc(org)}</span>`,
+			badge: `<span class="org-badge text" title="${esc(org)}"><i class="fa fa-building-o"></i>${esc(org)}${mark}</span>`,
 		};
 	}
 	if (!pic) return null;
 	return {                                    // not a VTuber: just their own picture
 		grad: `linear-gradient(90deg, ${PROVIDER_GRAD[s.provider] || "var(--accent), var(--accent)"})`,
-		badge: `<span class="org-badge plain" title="${esc(s.channel || "")}">${picHtml}</span>`,
+		badge: `<span class="org-badge plain" title="${esc(s.channel || "")}">${picHtml}${mark}</span>`,
 	};
 }
 
@@ -217,7 +235,7 @@ streamItem = function (s) {
 	if (!s || !["youtube", "twitch"].includes(s.provider)) return html;
 	const fl = streamFlags(s);
 	const f = S.settings.org_frames !== false ? orgFrame(s) : null;
-	const pills = flagPills(fl) + collabPills(s);
+	const pills = langPill(s) + flagPills(fl) + collabPills(s);
 	if (isBig(fl)) {
 		// glow in the colour of the most important event (karaoke last)
 		const top = fl.events.length ? BIG_EVENTS.find(e => e.id === fl.events[0]).color : KARAOKE_COLOR;
@@ -229,10 +247,7 @@ streamItem = function (s) {
 			: html;
 	}
 	// the band sits between the channel name and the thumbnail, so nothing covers the picture
-	// the talent's group / generation next to the company label (click: show only that group)
-	const g = f && channelGroup(ytIdOf(s));
-	const groupHtml = g ? `<span class="org-group" data-action="tag-filter" data-value="${esc("group:" + g.key)}" title="${g.label !== g.value ? esc(g.value) + " - " : ""}Show only ${esc(g.label)}">${esc(g.label)}</span>` : "";
-	const band = `<div class="org-band ${f ? "" : "neutral"}" style="--org-grad: ${f ? f.grad : "linear-gradient(90deg, #2c2c2c, #2c2c2c)"}">${f ? f.badge : ""}${groupHtml}${pills}</div>`;
+	const band = `<div class="org-band ${f ? "" : "neutral"}" style="--org-grad: ${f ? f.grad : "linear-gradient(90deg, #2c2c2c, #2c2c2c)"}">${f ? f.badge : ""}${pills}</div>`;
 	html = html.replace(/<\/header>/, m => m + band);          // a function: names with $ stay as they are
 	if (PLATFORM_ICONS.includes(s.provider)) {
 		html = html.replace(/<i class="fa [^"]* provider"[^>]*><\/i>/, `<img class="provider platform-icon" src="img/platforms/${s.provider}.png" title="${esc(providerName(s.provider))}" alt="">`);
