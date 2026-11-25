@@ -8,12 +8,12 @@
   another language (e.g. Hyakuto Kyoko's 【EN】 streams) is "unusual" and gets a pill on its card.
   Kept in data/langs.json so the list is there right after a restart.
 """
-import json
 import os
 import re
 import threading
 
-from .settings import DATA_DIR
+from core.common.store import read_json, write_json
+from core.desktop.settings import DATA_DIR
 
 FILE = os.path.join(DATA_DIR, "langs.json")
 LABELS = {"ja": "JP", "en": "EN", "id": "ID", "ko": "KR"}
@@ -103,12 +103,8 @@ class Profiles:
     def __init__(self, path=FILE):
         self._path = path
         self._lock = threading.Lock()
-        try:
-            with open(path, encoding="utf-8") as f:
-                self._data = json.load(f)
-            if not isinstance(self._data, dict):
-                self._data = {}
-        except (OSError, ValueError):
+        self._data = read_json(path, {})
+        if not isinstance(self._data, dict):
             self._data = {}
 
     def learn(self, channel_key, titles):
@@ -120,10 +116,7 @@ class Profiles:
                 return
             self._data[channel_key] = p
             try:
-                tmp = self._path + ".tmp"
-                with open(tmp, "w", encoding="utf-8") as f:
-                    json.dump(self._data, f, ensure_ascii=False)
-                os.replace(tmp, self._path)
+                write_json(self._path, self._data)
             except OSError:
                 pass
 

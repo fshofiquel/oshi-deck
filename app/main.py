@@ -21,26 +21,17 @@ import webview  # noqa: E402
 
 from email.utils import parsedate_to_datetime  # noqa: E402
 
-from core import system, twitch, youtube  # noqa: E402
-from core.innertube import InnerTube  # noqa: E402
-from core.monitor import Monitor  # noqa: E402
-from core.player import Progress, find_mpv  # noqa: E402
-from core.settings import APP_DIR, DATA_DIR, Follows, Settings  # noqa: E402
-from core.streaming import CREATE_NO_WINDOW, QUALITIES, StreamManager  # noqa: E402
+from core.desktop import system  # noqa: E402
+from core.sources import youtube  # noqa: E402
+from core.sources.innertube import InnerTube  # noqa: E402
+from core.monitoring.monitor import Monitor  # noqa: E402
+from core.playback.player import Progress  # noqa: E402
+from core.desktop.settings import DATA_DIR, Follows, Settings  # noqa: E402
+from core.playback.streaming import StreamManager  # noqa: E402
 
-VERSION = "1.17.0"            # what changed: ui/CHANGELOG.md (Settings > About)
-UI_INDEX = os.path.join(APP_DIR, "ui", "index.html")
-LIVESTREAM_MONITOR_FILE = r"livestreams.json"
-ACCOUNT_COOKIES = os.path.join(DATA_DIR, "youtube-cookies.txt")
-X_COOKIES = os.path.join(DATA_DIR, "x-cookies.txt")          # X sign-in, for X Spaces via yt-dlp
-WEBVIEW_DIR = os.path.join(DATA_DIR, "webview")
-# extensions: an updated copy in data/extensions (Settings > Updates) wins over the bundled one
-from core.components import extension_dir  # noqa: E402
-LIVETL_DIR = extension_dir("LiveTL")
-UBOL_DIR = extension_dir("uBOLite")
-SIGNIN_URL = ("https://accounts.google.com/ServiceLogin?service=youtube&uilel=3&passive=true"
-              "&continue=https%3A%2F%2Fwww.youtube.com%2Fsignin%3Faction_handle_signin%3Dtrue"
-              "%26app%3Ddesktop%26hl%3Den%26next%3D%252F&hl=en")
+from appinfo import (ACCOUNT_COOKIES, LIVETL_DIR, SIGNIN_URL, UBOL_DIR, UI_INDEX,  # noqa: E402
+                     WEBVIEW_DIR, X_COOKIES)
+from api import Api  # noqa: E402
 
 
 def write_netscape_cookies(cookies, path):
@@ -86,21 +77,21 @@ class App:
         self.progress = Progress()
         self.innertube = InnerTube(self.cookies_path)
         self.collabs = {}             # collab group id -> CollabGroup
-        from core.holodex import Holodex
+        from core.sources.holodex import Holodex
         self.holodex = Holodex(self.settings, self.log, self._on_tags)
         self.holodex.on_activity = lambda a: self.emit("holodex-activity", a)
         self.holodex.on_placeholders = self._on_placeholders
-        from core.updates import UpdateWatch
+        from core.desktop.updates import UpdateWatch
         self.updates = UpdateWatch(self.emit, self.log)       # daily component update check
-        from core.vtwiki import VTWiki
+        from core.sources.vtwiki import VTWiki
         # oshi marks; a newly matched wiki page also lets its talent's profile be looked up
         self.vtwiki = VTWiki(self.log, lambda info: (self.emit("wiki", info), self.profiles.poke()))
         self.vtwiki.on_activity = lambda a: self.emit("wiki-activity", a)
-        from core.profiles import Profiles
+        from core.sources.profiles import Profiles
         # talent profiles (official site, else the VTuber wiki): profile page, calendar dates, birthday notifications
         self.profiles = Profiles(self.settings, self.log, lambda: self.emit("profiles", self.profiles_index()), self.vtwiki)
         self.profiles.on_activity = lambda a: self.emit("profiles-activity", a)
-        from core.history import History
+        from core.monitoring.history import History
         self.history = History()      # past streams for the calendar (data/history.json)
         self.monitor = Monitor(self.settings, self.follows, self._on_monitor, self._on_went_live, self.log,
                                history=self.history)
@@ -283,11 +274,11 @@ class App:
         self.emit("log", entry)
 
     # every stream list for the UI goes through here: karaoke / big events / unarchived / members-only
-    # are computed once, in core/streamflags.py (the cards only display them)
-    # (+ the stream's language from its title, and whether that's unusual for the channel: core/langs.py)
+    # are computed once, in core/monitoring/streamflags.py (the cards only display them)
+    # (+ the stream's language from its title, and whether that's unusual for the channel: core/monitoring/langs.py)
     def flagged(self, items):
-        from core.streamflags import tag
-        from core.langs import stream_lang
+        from core.monitoring.streamflags import tag
+        from core.monitoring.langs import stream_lang
         topics = (self.holodex.tags().get("videos") or {})
         out = []
         for i in items or []:
@@ -298,7 +289,7 @@ class App:
         return out
 
     def ui_state(self, state=None):
-        from core.langs import PROFILES
+        from core.monitoring.langs import PROFILES
         state = state or self.monitor.state()
         return dict(state, streams=self.flagged(state.get("streams")), channel_langs=PROFILES.all())
 
@@ -578,7 +569,7 @@ class App:
 
     def _karaoke(self, s):
         """Karaoke / big event / unarchived flags, including the Holodex topic if it's known by now."""
-        from core.streamflags import flags
+        from core.monitoring.streamflags import flags
         topic = (self.holodex.tags().get("videos") or {}).get(s.get("video_id") or "")
         return flags(s.get("title"), topic, s.get("members_only"))
 
@@ -589,7 +580,7 @@ class App:
         f = self._karaoke(s)
         if f["karaoke"] or f["events"]:
             # big events and karaoke stand out - unarchived ones most of all (no VOD later)
-            from core.streamflags import EVENT_LABELS
+            from core.monitoring.streamflags import EVENT_LABELS
             labels = [EVENT_LABELS[e] for e in f["events"]] + (["Karaoke"] if f["karaoke"] else [])
             kind = " ".join(labels[:2]) + (" stream" if f["events"] and f["events"][0] in ("birthday", "anniversary", "graduation", "debut") else "")
             kind = ("Unarchived " + kind[0].lower() + kind[1:]) if f["unarchived"] else kind
@@ -608,7 +599,7 @@ class App:
             system.notify(title, s.get("title") or "", icon, f"{system.PROTOCOL}://launch/{quote(s['key'], safe='')}")
             self.emit("notification", s)
             return
-        from core import platforms
+        from core.sources import platforms
         where = "" if s["provider"] == "youtube" else f" on {platforms.name(s['provider'])}"
         if s["status"] == "upcoming":
             title = f"{s['channel']} is about to go live{where}{when}" if not s.get("premiere") else f"{s['channel']}: premiere about to start{when}"
@@ -783,7 +774,7 @@ class App:
         win.events.closed += closed
         win.events.resized += resized
         if sess is not None:
-            from core.chatdock import ChatDock
+            from core.playback.chatdock import ChatDock
             sid = sess.id
 
             def close_chat():
@@ -823,608 +814,6 @@ class App:
         win.events.loaded += loaded
 
 
-
-class Api:
-    """Everything callable from the UI as `pywebview.api.<name>(...)`."""
-
-    def __init__(self, app):
-        self._app = app
-
-    # ---- bootstrap
-    def init(self):
-        a = self._app
-        a.ready = True
-        for s in a.pending_launch:
-            a.launch_stream(s)
-        a.pending_launch.clear()
-        return {
-            "version": VERSION,
-            "settings": a.settings.data,
-            "follows": a.follows.all(),
-            "monitor": a.ui_state(),
-            "sessions": a.streams.all(),
-            "qualities": QUALITIES,
-            "log": list(a.logbuf)[-500:],
-            "lsm_file": LIVESTREAM_MONITOR_FILE if os.path.isfile(LIVESTREAM_MONITOR_FILE) else "",
-            "account": a.account,
-            "signed_in": os.path.isfile(ACCOUNT_COOKIES),
-            "x_signed_in": os.path.isfile(X_COOKIES),
-            "updates": a.updates.summary(),
-            "progress": a.progress.percentages(),
-            "mpv": find_mpv(a.settings),
-            "tags": a.holodex.tags(),
-            "holodex": a.holodex.activity(),
-            "wiki": a.vtwiki.info(),
-        }
-
-    # ---- account
-    def account_login(self):
-        self._app.login()
-        return True
-
-    def account_logout(self):
-        self._app.logout()
-        return True
-
-
-    # ---- frontend pages (InnerTube)
-    def browse_streams(self):
-        try:
-            sections = self._app.innertube.live_hub()
-            for sec in sections:
-                if isinstance(sec, dict) and "items" in sec:
-                    sec["items"] = self._app.flagged(sec["items"])
-            return {"ok": True, "sections": sections}
-        except Exception as e:
-            return {"ok": False, "message": str(e)}
-
-    def browse_games(self):
-        try:
-            return {"ok": True, "games": self._app.innertube.games()}
-        except Exception as e:
-            return {"ok": False, "message": str(e)}
-
-    def browse_game(self, game_id, continuation=None):
-        try:
-            it = self._app.innertube
-            if continuation:
-                from core.innertube import continuation_token, parse_items
-                j = it.browse(continuation=continuation, auth=False)
-                return {"ok": True, "items": self._app.flagged([i for i in parse_items(j) if i["status"] == "live"]),
-                        "continuation": continuation_token(j)}
-            r = it.game_streams(game_id)
-            return {"ok": True, **r, "items": self._app.flagged(r.get("items"))}
-        except Exception as e:
-            return {"ok": False, "message": str(e)}
-
-    def channel_page(self, cid, tab="streams", continuation=None):
-        try:
-            r = self._app.innertube.channel(cid, tab, continuation)
-            return {"ok": True, **r, "items": self._app.flagged(r.get("items"))}
-        except Exception as e:
-            return {"ok": False, "message": str(e)}
-
-
-    # ---- settings
-    def save_settings(self, values):
-        a = self._app
-        old_interval = a.settings.get("check_interval")
-        old_accent = a.settings.get("accent")
-        data = a.settings.update(values)
-        if "run_at_startup" in (values or {}):
-            if not system.set_autostart(bool(data.get("run_at_startup"))):
-                a.log("app", "warning", "Could not change the Windows startup entry")
-        if data.get("check_interval") != old_interval or "upcoming_hours" in (values or {}):
-            a.monitor.refresh()
-        if data.get("accent") != old_accent:
-            system.make_icon((100, 65, 165) if data.get("accent") != "red" else (204, 0, 0))
-        return data
-
-    def test_streamlink(self, path=None):
-        path = path or self._app.settings.get("streamlink_path")
-        if not path or not os.path.isfile(path):
-            return {"ok": False, "message": "File not found"}
-        try:
-            r = subprocess.run([path, "--version"], capture_output=True, timeout=30, creationflags=CREATE_NO_WINDOW)
-            out = (r.stdout or r.stderr).decode("utf-8", "replace").strip()
-            return {"ok": r.returncode == 0, "message": out}
-        except Exception as e:
-            return {"ok": False, "message": str(e)}
-
-    def browse_file(self, kind="exe", current=""):
-        types = {"exe": ("Executable (*.exe)", "All files (*.*)"),
-                 "json": ("JSON files (*.json)", "All files (*.*)"),
-                 "txt": ("Text files (*.txt)", "All files (*.*)")}.get(kind, ("All files (*.*)",))
-        directory = os.path.dirname(current) if current and os.path.isdir(os.path.dirname(current)) else ""
-        res = self._app.window.create_file_dialog(webview.FileDialog.OPEN, directory=directory, file_types=types)
-        return res[0] if res else ""
-
-    # ---- follows
-    def follows(self):
-        return self._app.follows.all()
-
-    def add_channel(self, text):
-        text = (text or "").strip()
-        if not text:
-            return {"ok": False, "message": "Enter a channel"}
-        try:
-            if "twitch.tv" in text.lower() or text.lower().startswith("twitch:"):
-                entry = twitch.resolve_channel(text)
-            else:
-                entry = youtube.resolve_channel(text)
-        except Exception as e:
-            return {"ok": False, "message": str(e).replace("ERROR: ", "")}
-        added = self._app.follows.add_many([entry])
-        self._app.monitor.refresh()
-        return {"ok": True, "added": added, "entry": entry, "follows": self._app.follows.all()}
-
-    def follow(self, entry):
-        self._app.follows.add_many([entry])
-        self._app.monitor.refresh()
-        if entry.get("provider") and entry.get("id"):
-            self._app.profiles.poke(f"{entry['provider']}:{entry['id']}")      # its profile right away
-        return self._app.follows.all()
-
-    def unfollow(self, provider, cid):
-        self._app.follows.remove(provider, cid)
-        return self._app.follows.all()
-
-    def import_livestream_monitor(self, path=""):
-        path = path or LIVESTREAM_MONITOR_FILE
-        try:
-            with open(path, "r", encoding="utf-8-sig") as f:
-                data = json.load(f)
-        except Exception as e:
-            return {"ok": False, "message": f"Could not read {path}: {e}"}
-        entries, twitch_ids = [], []
-        for x in data.get("LivestreamFileEntries") or []:
-            raw = (x.get("LivestreamId") or "").strip().strip("/?").strip()
-            prov = (x.get("StreamProvider") or "").lower()
-            name = (x.get("DisplayName") or "").strip()
-            if prov == "youtube":
-                cid = youtube.clean_channel_id(raw)
-                if cid:
-                    entries.append({"provider": "youtube", "id": cid, "name": name,
-                                    "handle": name if name.startswith("@") else ""})
-            elif prov.startswith("twitch") and raw.isdigit():
-                twitch_ids.append(raw)
-                entries.append({"provider": "twitch", "id": raw, "name": name})
-        # fill in Twitch logins / avatars (2 requests for ~140 channels)
-        try:
-            info = {u["id"]: u for u in twitch.users_by_id(twitch_ids)}
-            for e in entries:
-                u = info.get(e["id"]) if e["provider"] == "twitch" else None
-                if u:
-                    e.update(name=u["name"], handle=u["login"], avatar=u["avatar"])
-        except Exception as e:
-            self._app.log("import", "warning", f"Twitch lookup failed: {e}")
-        added = self._app.follows.add_many(entries)
-        self._app.monitor.refresh()
-        yt = sum(1 for e in entries if e["provider"] == "youtube")
-        return {"ok": True, "added": added, "total": len(entries), "youtube": yt,
-                "twitch": len(entries) - yt, "follows": self._app.follows.all()}
-
-    def import_subscriptions(self):
-        try:
-            entries = youtube.subscriptions(self._app.cookies_path())
-        except Exception as e:
-            return {"ok": False, "message": str(e).replace("ERROR: ", "")}
-        added = self._app.follows.add_many(entries)
-        self._app.monitor.refresh()
-        return {"ok": True, "added": added, "total": len(entries), "follows": self._app.follows.all()}
-
-    # ---- monitor / search
-    def refresh(self):
-        self._app.monitor.refresh()
-        return True
-
-    def search(self, query, kind="all", continuation=None):
-        """kind: all | streams (live now) | videos | channels  (InnerTube search, one request)"""
-        sp = {"streams": "EgJAAQ==", "videos": "EgIQAQ==", "channels": "EgIQAg=="}.get(kind)
-        try:
-            r = self._app.innertube.search_page(query, sp, continuation)
-        except Exception as e:
-            return {"items": [], "channels": [], "continuation": None, "error": str(e)}
-        items = r["items"]
-        if kind == "streams":
-            items = [i for i in items if i["status"] == "live"]
-        if kind == "channels":
-            items = []
-        return {"items": self._app.flagged(items), "channels": r["channels"] if kind in ("all", "channels") else [],
-                "continuation": r["continuation"], "error": ""}
-
-    # ---- streaming
-    def launch(self, stream, quality=None, start_at=None):
-        """Live streams through Streamlink; past videos in mpv (core/player.py); events, announced
-        streams and Twitch (per setting) open in the browser."""
-        a = self._app
-        if a.opens_in_browser(stream):
-            webbrowser.open(stream["url"])
-            return None
-        # a quality picked in the right-click menu: start in it, don't ask again
-        setup = (lambda sess: setattr(sess, "skip_choose", True)) if quality else None
-        return a.streams.launch(stream, quality, start_at, setup=setup)
-
-    def open_livetl_settings(self):
-        from core import webext
-        eid = webext.extension_id(WEBVIEW_DIR, LIVETL_DIR)
-        if not eid:
-            return {"ok": False, "message": "LiveTL hasn't been loaded yet. Open a stream chat once, then try again."}
-        threading.Thread(target=self._app.open_extension_page, args=(f"chrome-extension://{eid}/options.html",),
-                         daemon=True).start()
-        return {"ok": True}
-
-    def launch_url(self, text, quality=None):
-        """Quick-play: any YouTube / Twitch URL, video id or @handle."""
-        t = (text or "").strip()
-        if not t:
-            return None
-        if "twitch.tv" in t:
-            login = t.rstrip("/").split("/")[-1]
-            s = {"key": f"twitch-url:{login}", "provider": "twitch", "channel": login, "handle": login,
-                 "title": "", "url": f"https://www.twitch.tv/{login}"}
-            return self._app.streams.launch(s, quality)
-        vid = youtube.video_id_from(t)
-        if vid:
-            url, key, chan = youtube.watch_url(vid), f"youtube:{vid}", vid
-        else:
-            cid = youtube.clean_channel_id(t)
-            handle = t if t.startswith("@") else ""
-            if cid:
-                url = f"https://www.youtube.com/channel/{cid}/live"
-            elif handle:
-                url = f"https://www.youtube.com/{handle}/live"
-            elif t.startswith("http"):
-                url = t
-            else:
-                url = f"https://www.youtube.com/@{t}/live"
-            key, chan = f"youtube-url:{url}", handle or cid or t
-        s = {"key": key, "provider": "youtube", "status": "live", "video_id": vid, "channel": chan,
-             "title": "", "url": url, "thumbnail": youtube.live_thumb(vid) if vid else ""}
-        return self._app.streams.launch(s, quality)
-
-    def close_stream(self, sid):
-        return self._app.streams.close(sid)
-
-    def restart_stream(self, sid, from_start=False):
-        return self._app.streams.restart(sid, from_start)
-
-    def confirm_stream(self, sid, quality, make_default=False, open_chat=None):
-        r = self._app.streams.confirm(sid, quality, make_default, open_chat)
-        return {"session": r, "settings": self._app.settings.data}
-
-    def set_quality(self, sid, quality):
-        return self._app.streams.set_quality(sid, quality)
-
-    def sessions(self):
-        return self._app.streams.all()
-
-    # ---- multi-stream ("collab"): several streams, each in its own player, optionally stuck together
-    def collab_launch(self, streams, quality=None, layout=None, sound_keys=None, chat="none", add_to=None,
-                      follow_click=False, glued=True):
-        """glued: the windows move / resize / minimize together (off: each window on its own).
-        sound_keys: the streams that start with sound (any number). follow_click: clicking a
-        player window gives it the sound and mutes the others."""
-        """streams: list of stream dicts. add_to: an existing collab id or a playing session id to join."""
-        from core.collab import CollabGroup
-        import uuid as _uuid
-        a = self._app
-        layout = layout or a.settings.get("collab_layout", "side")
-        group = a.collabs.get(add_to) if add_to else None
-        existing = []
-        if add_to and group is None and add_to in a.streams.sessions:
-            existing = [a.streams.sessions[add_to]]          # turn a playing stream into a collab
-        gid = group.id if group else _uuid.uuid4().hex[:8]
-        # which streams have sound: the ones chosen in the dialog (a new collab with none chosen: the first)
-        keys = [x.stream.get("key") for x in existing] + [st.get("key") for st in streams]
-        if isinstance(sound_keys, str):
-            sound_keys = [sound_keys]
-        sound = {k for k in (sound_keys or []) if k in keys}
-        if not sound and not group and keys:
-            sound = {keys[0]}
-        first_sound = next((k for k in keys if k in sound), None)
-
-        def setup(sess):
-            sess.collab = gid
-            sess.skip_choose = True
-            has_sound = sess.stream.get("key") in sound
-            sess.muted = not has_sound
-            sess.extra_player_args = f"--input-ipc-server={sess.ipc_name}" + ("" if has_sound else " --mute=yes")
-            if chat == "separate":
-                sess.open_chat, sess.chat_docked = True, False
-            elif chat == "docked" and sess.stream.get("key") == first_sound:
-                sess.open_chat, sess.chat_docked = True, True
-            else:
-                sess.open_chat = False
-
-        new_sids = []
-        for st in streams:
-            if a.streams.find(st.get("key")):
-                continue                                     # already playing
-            new_sids.append(a.streams.launch(st, quality, setup=setup)["id"])
-        for x in existing:
-            setup(x)
-            x.change_quality(x.quality)                      # restart its player with the collab options
-        main_sid = next((x.id for x in existing + [a.streams.sessions[i] for i in new_sids]
-                         if x.stream.get("key") == first_sound), None)
-        if group:
-            for sid in new_sids:
-                group.add(sid)
-        else:
-            group = CollabGroup(a, gid, [x.id for x in existing] + new_sids, layout,
-                                main_sid or ([x.id for x in existing] + new_sids or [None])[0], follow_click, glued)
-            a.collabs[gid] = group
-            group.start()
-        a.emit("collab", group.to_dict())
-        return group.to_dict()
-
-    def collab_set_mute(self, gid, sid, mute):
-        g = self._app.collabs.get(gid)
-        if g:
-            g.set_mute(sid, mute)
-        return True
-
-    def collab_set_volume(self, gid, sid, volume):
-        g = self._app.collabs.get(gid)
-        if g:
-            g.set_volume(sid, volume)
-        return True
-
-    def collab_set_follow(self, gid, on):
-        g = self._app.collabs.get(gid)
-        if g:
-            g.set_follow_click(on)
-        return True
-
-    def collab_set_glued(self, gid, on):
-        g = self._app.collabs.get(gid)
-        if g:
-            g.set_glued(on)
-        return True
-
-    def collab_set_layout(self, gid, layout):
-        g = self._app.collabs.get(gid)
-        if g:
-            g.set_layout(layout)
-            self._app.emit("collab", g.to_dict())
-        return True
-
-    def collab_close(self, gid):
-        g = self._app.collabs.get(gid)
-        if g:
-            g.close_all()
-        return True
-
-    def collabs(self):
-        return [g.to_dict() for g in self._app.collabs.values()]
-
-    def open_chat(self, stream):
-        self._app.open_chat(stream)
-        return True
-
-    def open_url(self, url):
-        if url and (url.startswith("https://") or url.startswith("http://")):
-            webbrowser.open(url)
-        return True
-
-    def copy(self, text):
-        subprocess.run(["clip"], input=(text or "").encode("utf-16-le"), creationflags=CREATE_NO_WINDOW)
-        return True
-
-
-    # ---- window controls (frameless window, Twitch GUI title bar)
-    def win_minimize(self):
-        self._app.window.minimize()
-
-    def win_maximize(self):
-        a = self._app
-        want = not a.expanded
-        a.set_expanded(want)
-        return want
-
-    def win_close(self):
-        a = self._app
-        if a.settings.get("close_to_tray") and a.tray:
-            a.window.hide()
-            return
-        running = [s for s in a.streams.all() if s["state"] in ("preparing", "choosing", "launching", "watching")]
-        if running:
-            a.emit("confirm-quit", len(running))   # Twitch GUI's quit dialog
-        else:
-            a.quit()
-
-    # ---- blocked channels (never shown in the lists or notified - e.g. hosts of guest/collab streams)
-    def block_channel(self, key, name=""):
-        a = self._app
-        lst = [b for b in (a.settings.get("blocked_channels") or []) if b.get("key") != key]
-        if key:
-            lst.append({"key": key, "name": name or key})
-        a.settings.data["blocked_channels"] = lst
-        a.settings.save()
-        a.emit("monitor", a.ui_state())
-        return lst
-
-    def unblock_channel(self, key):
-        a = self._app
-        lst = [b for b in (a.settings.get("blocked_channels") or []) if b.get("key") != key]
-        a.settings.data["blocked_channels"] = lst
-        a.settings.save()
-        a.emit("monitor", a.ui_state())
-        return lst
-
-    # ---- updates of the components the app depends on (Settings > Streaming > Updates; only on a click)
-    def component_check(self, name):
-        from core import components
-        from core.player import find_mpv
-        s = self._app.settings
-        try:
-            if name == "ytdlp":
-                return self.ytdlp_check()
-            if name == "streamlink":
-                return self.streamlink_check()
-            if name == "deno":
-                return components.deno_check()
-            if name == "mpv":
-                return components.mpv_check(find_mpv(s))
-            if name == "livetl":
-                return components._ext_check("LiveTL", "LiveTL/LiveTL", "livetl-v")
-            if name == "ubol":
-                return components._ext_check("uBOLite", "uBlockOrigin/uBOL-home")
-        except Exception as e:
-            return {"ok": False, "message": str(e)}
-        return {"ok": False, "message": "unknown component"}
-
-    def component_update(self, name):
-        from core import components
-        from core.player import find_mpv
-        try:
-            if name == "ytdlp":
-                r = self.ytdlp_update()
-            elif name == "deno":
-                r = components.deno_update()
-            elif name == "mpv":
-                r = components.mpv_update(find_mpv(self._app.settings))
-            elif name == "livetl":
-                r = components.update_livetl()
-            elif name == "ubol":
-                r = components.update_ubol()
-            else:
-                r = {"ok": False, "message": "This one opens its release page instead."}
-        except Exception as e:
-            r = {"ok": False, "message": f"Update failed: {e}"}
-        self._app.log("app", "info" if r.get("ok") else "warning", f"Update {name}: {r.get('message', '')}")
-        return r
-
-    def app_restart(self):
-        threading.Thread(target=self._app.restart, daemon=True).start()
-        return True
-
-    # ---- daily update check: title-bar icon + startup popup (core/updates.py)
-    def updates_state(self):
-        return self._app.updates.summary()
-
-    def updates_skip(self, name, version):
-        return self._app.updates.skip(name, version)
-
-    def updates_later(self):
-        return self._app.updates.later()
-
-    def updates_recheck(self, ids=None):
-        return self._app.updates.recheck(ids)
-
-    # ---- yt-dlp updates (only on a click: stream error dialog, Settings > Streaming)
-    def ytdlp_check(self):
-        from core import ytdlp_update
-        exe = self._app.settings.get("ytdlp_path")
-        if not exe or not os.path.isfile(exe):
-            return {"ok": False, "message": "yt-dlp.exe not found - set its path first"}
-        return ytdlp_update.check(exe)
-
-    def ytdlp_update(self):
-        from core import ytdlp_update
-        exe = self._app.settings.get("ytdlp_path")
-        if not exe or not os.path.isfile(exe):
-            return {"ok": False, "message": "yt-dlp.exe not found - set its path first"}
-        r = ytdlp_update.update(exe)
-        self._app.log("app", "info" if r.get("ok") else "warning", r.get("message", ""))
-        return r
-
-    # ---- Streamlink updates (check on a click; the release page opens - you install it yourself)
-    def streamlink_check(self):
-        from core import streamlink_update
-        exe = self._app.settings.get("streamlink_path")
-        if not exe or not os.path.isfile(exe):
-            return {"ok": False, "message": "streamlink.exe not found - set its path first"}
-        return streamlink_update.check(exe)
-
-    def x_login(self):
-        self._app.login_x()
-        return True
-
-    def x_logout(self):
-        self._app.logout_x()
-        return True
-
-    def twemoji(self, names):
-        return self._app.vtwiki.twemoji(names)
-
-    # ---- calendar / talent profiles (js/calendar.js)
-    def calendar(self, start, end):
-        return self._app.calendar(start, end)
-
-    def profile(self, key):
-        return self._app.profiles.get(key)
-
-    def profiles_index(self):
-        return self._app.profiles_index()
-
-    def channel_history(self, key):
-        return self._app.channel_history(key)
-
-    def profiles_activity(self):
-        return self._app.profiles.activity()
-
-    def group_logos(self):
-        """Your own group / generation logos: image files in data/group-logos named after the group,
-        as the card shows it or as Holodex names it (e.g. "Gen 1.png", "holoro.webp").
-        -> {lower-case name: data URL}. They replace the bundled logos (ui/img/groups)."""
-        import base64
-        folder = os.path.join(DATA_DIR, "group-logos")
-        os.makedirs(folder, exist_ok=True)
-        types = {".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
-                 ".gif": "image/gif", ".svg": "image/svg+xml"}
-        out = {}
-        for name in sorted(os.listdir(folder)):
-            stem, ext = os.path.splitext(name)
-            path = os.path.join(folder, name)
-            if ext.lower() not in types or not os.path.isfile(path) or os.path.getsize(path) > 4 * 1024 * 1024:
-                continue
-            try:
-                with open(path, "rb") as f:
-                    out[stem.strip().lower()] = f"data:{types[ext.lower()]};base64,{base64.b64encode(f.read()).decode()}"
-            except OSError:
-                pass
-        return out
-
-    def test_holodex_key(self, key):
-        key = (key or "").strip()
-        if not key:
-            return {"ok": False, "message": "Enter a key first"}
-        try:
-            self._app.holodex.test_key(key)
-            return {"ok": True, "message": "Key works. Click Apply to start using it."}
-        except Exception as e:
-            return {"ok": False, "message": str(e)}
-
-    def test_api_key(self, key):
-        from core import ytcheck
-        key = (key or "").strip()
-        if not key:
-            return {"ok": False, "message": "Enter a key first"}
-        try:
-            ytcheck.test_api_key(key)
-            return {"ok": True, "message": "Key works. Click Apply to start using it."}
-        except Exception as e:
-            return {"ok": False, "message": str(e)}
-
-    def test_notification(self):
-        system.notify("Streamlink YouTube GUI", "Notifications are working.", system.ICON_PNG,
-                      f"{system.PROTOCOL}://show")
-        return True
-
-    def win_quit(self, close_streams=False):
-        if close_streams:
-            self._app.streams.shutdown()
-        self._app.quit()
-
-    def win_drag(self, where="caption"):
-        a = self._app
-        if where != "caption" and a.expanded:
-            return                  # no resizing by the edges while maximized (like Windows)
-        # Windows does the move itself: snapping, drag-to-top maximize, drag-off restore...
-        system.native_drag(a.window, where)
-
-
 def _wait_for_exit(pid, timeout_ms=60000):
     """Restart: wait until the previous copy of the app (pid) has exited."""
     k32 = ctypes.windll.kernel32
@@ -1441,7 +830,7 @@ def main():
             _wait_for_exit(int(wait.split("=", 1)[1]))
         except ValueError:
             pass
-    from core.settings import clean_tmp
+    from core.desktop.settings import clean_tmp
     threading.Thread(target=clean_tmp, daemon=True).start()
     args = sys.argv[1:]
     start_hidden = "--minimized" in args            # started with Windows: straight to the tray
@@ -1506,7 +895,7 @@ def main():
         extensions.append(UBOL_DIR)
     if extensions:
         try:
-            from core import webext
+            from core.desktop import webext
             # drop copies installed from another folder (source vs exe) before WebView2 starts
             webext.prune_other_copies(WEBVIEW_DIR, [LIVETL_DIR, UBOL_DIR], app.log)
             webext.enable(app.open_extension_page)
@@ -1516,7 +905,7 @@ def main():
 
     def on_shown():
         if extensions:
-            from core import webext
+            from core.desktop import webext
 
             def install_all():
                 webext.sync(app.window, extensions, [LIVETL_DIR, UBOL_DIR], app.log, WEBVIEW_DIR)
@@ -1533,7 +922,7 @@ def main():
         # native window behaviour behind the app's own title bar (snapping, real maximize)
         try:
             from System import Action
-            from core.nativeframe import NativeFrame
+            from core.desktop.nativeframe import NativeFrame
             form = app.window.native
 
             def install_frame():

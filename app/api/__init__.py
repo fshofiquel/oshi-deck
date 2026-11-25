@@ -1,0 +1,51 @@
+"""The functions the UI calls (window.pywebview.api.<name>), one file per feature.
+pywebview finds them with dir(), so the methods of all the parts below are exposed.
+Everything callable from the UI as `pywebview.api.<name>(...)`.
+"""
+import os
+
+from appinfo import ACCOUNT_COOKIES, LIVESTREAM_MONITOR_FILE, VERSION, X_COOKIES
+from core.playback.player import find_mpv
+from core.playback.streaming import QUALITIES
+
+from api.pages import PagesApi
+from api.channels import ChannelsApi
+from api.streams import StreamsApi
+from api.collab import CollabApi
+from api.window import WindowApi
+from api.settings import SettingsApi
+from api.updates import UpdatesApi
+from api.vtuber import VTuberApi
+
+
+class Api(PagesApi, ChannelsApi, StreamsApi, CollabApi, WindowApi, SettingsApi, UpdatesApi, VTuberApi):
+    def __init__(self, app):
+        self._app = app
+
+
+    # ---- bootstrap
+    def init(self):
+        a = self._app
+        a.ready = True
+        for s in a.pending_launch:
+            a.launch_stream(s)
+        a.pending_launch.clear()
+        return {
+            "version": VERSION,
+            "settings": a.settings.data,
+            "follows": a.follows.all(),
+            "monitor": a.ui_state(),
+            "sessions": a.streams.all(),
+            "qualities": QUALITIES,
+            "log": list(a.logbuf)[-500:],
+            "lsm_file": LIVESTREAM_MONITOR_FILE if os.path.isfile(LIVESTREAM_MONITOR_FILE) else "",
+            "account": a.account,
+            "signed_in": os.path.isfile(ACCOUNT_COOKIES),
+            "x_signed_in": os.path.isfile(X_COOKIES),
+            "updates": a.updates.summary(),
+            "progress": a.progress.percentages(),
+            "mpv": find_mpv(a.settings),
+            "tags": a.holodex.tags(),
+            "holodex": a.holodex.activity(),
+            "wiki": a.vtwiki.info(),
+        }

@@ -15,7 +15,8 @@ import shutil
 import threading
 import time
 
-from .settings import DATA_DIR
+from core.common.store import write_text
+from core.desktop.settings import DATA_DIR
 
 HISTORY_FILE = os.path.join(DATA_DIR, "history.json")
 SAVE_EVERY = 60                 # seconds between saves (at most)
@@ -76,11 +77,8 @@ class History:
             data = json.dumps({"version": 1, "entries": self.entries}, ensure_ascii=False, separators=(",", ":"))
             self._dirty = False
             self._last_save = self.clock()
-        tmp = self.path + ".tmp"
         try:
-            with open(tmp, "w", encoding="utf-8") as f:
-                f.write(data)
-            os.replace(tmp, self.path)
+            write_text(self.path, data)
         except OSError:
             with self._lock:
                 self._dirty = True              # try again next time

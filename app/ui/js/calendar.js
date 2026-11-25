@@ -1,6 +1,6 @@
 /* Calendar (month grid + day list) and talent profile pages.
- * Backend: App.calendar / talent_dates (main.py), core/history.py (past streams), core/monitor.py
- * calendar_streams (live + upcoming, also beyond the Upcoming window), core/profiles.py (official
+ * Backend: App.calendar / talent_dates (main.py), core/monitoring/history.py (past streams), core/monitoring/monitor.py
+ * calendar_streams (live + upcoming, also beyond the Upcoming window), core/sources/profiles.py (official
  * site, else VTuber wiki). */
 "use strict";
 

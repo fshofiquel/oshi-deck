@@ -16,7 +16,7 @@ import threading
 import time
 from ctypes import wintypes
 
-from .chatdock import _dpi_aware_thread, _frame, _monitor, _window_rect, find_main_window, raise_above
+from core.playback.chatdock import _dpi_aware_thread, _frame, _monitor, _window_rect, find_main_window, raise_above
 
 _u = ctypes.windll.user32
 SWP_NOSIZE, SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE, SWP_ASYNC = 0x1, 0x2, 0x4, 0x10, 0x4000

@@ -24,7 +24,7 @@ import zipfile
 
 import requests
 
-from .settings import APP_DIR, DATA_DIR, TMP_DIR
+from core.desktop.settings import APP_DIR, DATA_DIR, TMP_DIR
 
 CREATE_NO_WINDOW, CREATE_NEW_CONSOLE = 0x08000000, 0x00000010
 DENO_MIN = "2.3.0"                       # yt-dlp's minimum (release notes 2026.06.09)

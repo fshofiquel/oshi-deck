@@ -1,7 +1,7 @@
 /* Multi-stream ("collab" in the code): several live streams, each in its own player (their latency
  * differs), arranged in a layout and optionally glued together. Pick them with the Multi-stream
  * button (tick cards -> Watch together), or add streams to one that's already playing.
- * Backend: core/collab.py */
+ * Backend: core/playback/collab.py */
 "use strict";
 
 S.collabSel = { active: false, keys: [], addTo: null };

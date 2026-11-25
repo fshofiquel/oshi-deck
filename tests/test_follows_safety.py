@@ -1,4 +1,4 @@
-"""Checks the follows.json safety nets (core/settings.py): daily backups + the size guard.
+"""Checks the follows.json safety nets (core/desktop/settings.py): daily backups + the size guard.
 
 Run:  python tests/test_follows_safety.py      (no network; never touches data/follows.json -
 the module's file paths are pointed at a scratch folder before anything is created)
@@ -11,7 +11,7 @@ import tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "app"))
-from core import settings  # noqa: E402
+from core.desktop import settings  # noqa: E402
 
 REAL = os.path.abspath(settings.FOLLOWS_FILE)
 SCRATCH = tempfile.mkdtemp(prefix="follows-test-")

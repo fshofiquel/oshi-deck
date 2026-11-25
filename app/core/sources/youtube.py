@@ -10,7 +10,7 @@ import shutil
 import uuid
 
 
-from .settings import TMP_DIR
+from core.desktop.settings import TMP_DIR
 
 _BASE = dict(quiet=True, no_warnings=True, skip_download=True, noprogress=True,
              ignore_no_formats_error=True, socket_timeout=20)

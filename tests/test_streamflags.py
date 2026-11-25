@@ -1,4 +1,4 @@
-"""Checks the stream tags (core/streamflags.py: karaoke, big events, unarchived, members-only).
+"""Checks the stream tags (core/monitoring/streamflags.py: karaoke, big events, unarchived, members-only).
 
 Run:  python tests/test_streamflags.py      (no extra packages, no network)
 
@@ -16,7 +16,7 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "app"))
-from core.streamflags import flags  # noqa: E402
+from core.monitoring.streamflags import flags  # noqa: E402
 
 # (title, expected events, karaoke?[, Holodex topic])
 CASES = [
@@ -95,7 +95,7 @@ LIMITS = {
 EVENT_TOPICS = {t for t, _, _ in LIMITS.values()} | {"celebration", "announce"}
 # Holodex files merch / voice-pack sale frames under Birthday / Anniversary too: not streams to tag,
 # so they're left out of "real ones" (and must not be tagged - checked in CASES)
-from core.streamflags import MERCH  # noqa: E402
+from core.monitoring.streamflags import MERCH  # noqa: E402
 
 
 def main():

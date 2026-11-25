@@ -1,4 +1,4 @@
-"""Checks the stream-language detection (core/langs.py).
+"""Checks the stream-language detection (core/monitoring/langs.py).
 
 Run:  python tests/test_langs.py      (no network; Profiles write only to a scratch file)
 
@@ -15,7 +15,7 @@ if hasattr(sys.stdout, "reconfigure"):
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "app"))
-from core import langs  # noqa: E402
+from core.monitoring import langs  # noqa: E402
 
 CASES = [
     ("【EN】4K COLLAB!!!! WHOOOOOHOOOOO!!!!  | PEAK【Hyakuto Kyoko/Hololive/ASOBI★MAWARI-TAI!】", "en"),

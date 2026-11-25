@@ -1,4 +1,4 @@
-"""Checks the stream history (core/history.py) and the monitor's calendar parts (core/monitor.py:
+"""Checks the stream history (core/monitoring/history.py) and the monitor's calendar parts (core/monitoring/monitor.py:
 the far-ahead schedule, calendar_streams(), the history hooks).
 
 Run:  python tests/test_history.py      (no network, no threads, simulated clock; never touches
@@ -14,7 +14,8 @@ import types
 sys.stdout.reconfigure(encoding="utf-8")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "app"))
-from core import history, monitor, twitch, ytcheck  # noqa: E402
+from core.monitoring import history, monitor  # noqa: E402
+from core.sources import twitch, ytcheck  # noqa: E402
 
 REAL = os.path.abspath(history.HISTORY_FILE)
 SCRATCH = tempfile.mkdtemp(prefix="history-test-")

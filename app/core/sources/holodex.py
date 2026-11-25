@@ -14,14 +14,13 @@ attribution (Settings > About). Requests:
   (TwitCasting, niconico, X Spaces...) and announced streams - filtered to your channels.
 * Nothing is sent without an API key. Monitoring itself never depends on Holodex.
 """
-import json
 import os
-import threading
 import time
 
 import requests
 
-from .settings import DATA_DIR
+from core.common.job import BackgroundJob
+from core.desktop.settings import DATA_DIR
 
 API = "https://holodex.net/api/v2"
 CACHE_FILE = os.path.join(DATA_DIR, "holodex.json")
@@ -36,22 +35,16 @@ PLACEHOLDER_INTERVAL = 20 * 60    # events / streams elsewhere: one request per 
 PLACEHOLDER_PAGES = {"Independents": 4}   # big orgs need a few pages of 50 (filtered to your channels)            # after an error, leave that channel alone for a while
 
 
-class Holodex:
+class Holodex(BackgroundJob):
+    name = "holodex"
+
     def __init__(self, settings, log, on_update):
+        # the whole file is the cache: {"channels": {...}, "videos": {...}}
+        super().__init__(CACHE_FILE, root=None, default=lambda: {"channels": {}, "videos": {}})
         self.settings = settings
         self.log = log
         self.on_update = on_update            # fn(tags) when something new was learned
-        self._lock = threading.Lock()
-        self.cache = {"channels": {}, "videos": {}}
-        try:
-            with open(CACHE_FILE, "r", encoding="utf-8") as f:
-                data = json.load(f)
-            self.cache["channels"] = data.get("channels") or {}
-            self.cache["videos"] = data.get("videos") or {}
-        except (OSError, ValueError):
-            pass
         self._new_live_tracked = False        # a live channel was just found on Holodex: topics soon
-        self.on_activity = None               # fn(activity dict) for the progress panel
         self.on_placeholders = None           # fn(list of stream dicts) when the placeholders change
         self.placeholders = []                # Holodex placeholders of followed channels, as streams
         self._last_placeholders = 0
@@ -61,13 +54,10 @@ class Holodex:
         self._sweep_ok_at = 0                 # last fully successful sweep
         self.guests_loaded = False
         self._last_guests = 0
-        self.action = ""                      # what it's doing right now (shown in the panel)
         self._last_activity = None
         self._stop = False
-        self._wake = threading.Event()
         self._session = requests.Session()
         self._session.headers.update({"User-Agent": "StreamlinkYouTubeGUI (personal use)"})
-        self.error = ""
 
     # ------------------------------------------------------------------ api
     def key(self):
@@ -76,10 +66,7 @@ class Holodex:
     def start(self, follows_fn, live_fn):
         self._follows_fn = follows_fn          # -> followed channels
         self._live_fn = live_fn                # -> currently live/upcoming streams
-        threading.Thread(target=self._loop, name="holodex", daemon=True).start()
-
-    def poke(self):
-        self._wake.set()
+        self._start_thread()
 
     @staticmethod
     def _suborg(name):
@@ -159,14 +146,6 @@ class Holodex:
         return True
 
     # ----------------------------------------------------------------- loop
-    def _save(self):
-        with self._lock:
-            data = json.dumps(self.cache, ensure_ascii=False)
-        tmp = CACHE_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(data)
-        os.replace(tmp, CACHE_FILE)
-
     def _get(self, path, params=None):
         r = self._session.get(f"{API}{path}", params=params or {}, headers={"X-APIKEY": self.key()}, timeout=20)
         if r.status_code in (401, 403):
@@ -295,7 +274,7 @@ class Holodex:
                     names = [follows[m["id"]].get("name") or m.get("english_name") or m.get("name")
                              for m in (v.get("mentions") or []) if m.get("id") in follows]
                     if names:
-                        from .streamflags import flags
+                        from core.monitoring.streamflags import flags
                         g = _guest_stream(v, names, now)
                         g.update(flags(g["title"], v.get("topic_id")))
                         guests.append(g)
@@ -341,7 +320,7 @@ class Holodex:
         if now - self._last_placeholders < PLACEHOLDER_INTERVAL:
             return
         self._last_placeholders = now
-        from . import platforms
+        from core.sources import platforms
         follows = {f["id"]: f for f in self._follows_fn() if f.get("provider") == "youtube"}
         with self._lock:
             orgs = sorted({c.get("org") for cid, c in self.cache["channels"].items()
@@ -383,7 +362,7 @@ class Holodex:
                 "scheduled_at": _iso(v.get("start_scheduled")), "started_at": _iso(v.get("start_actual")),
                 "topic": v.get("topic_id"),
             }
-            from .streamflags import flags
+            from core.monitoring.streamflags import flags
             out["holodex:" + v["id"]].update(flags(out["holodex:" + v["id"]]["title"], v.get("topic_id")))
         lst = [x for x in out.values() if x["status"] in ("live", "upcoming")]
         first = not self.placeholders_loaded
@@ -408,7 +387,7 @@ def _iso(t):
 
 
 def _guest_stream(v, guests, now):
-    from . import youtube
+    from core.sources import youtube
     ch = v.get("channel") or {}
     vid = v["id"]
     live = v.get("status") == "live"

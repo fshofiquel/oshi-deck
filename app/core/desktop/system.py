@@ -9,7 +9,7 @@ import winreg
 
 from PIL import Image, ImageDraw
 
-from .settings import APP_DIR, DATA_DIR, TMP_DIR
+from core.desktop.settings import APP_DIR, DATA_DIR, TMP_DIR
 
 APP_ID = "Streamlink YouTube GUI"
 PROTOCOL = "ytslgui"

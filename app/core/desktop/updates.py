@@ -12,7 +12,8 @@ import os
 import threading
 import time
 
-from .settings import DATA_DIR
+from core.common.store import read_json, write_text
+from core.desktop.settings import DATA_DIR
 
 STATE_FILE = os.path.join(DATA_DIR, "updates.json")
 DAY = 24 * 3600
@@ -28,11 +29,9 @@ class UpdateWatch:
         self.check_fn = None                      # fn(name) -> check result (Api.component_check)
         self._lock = threading.Lock()
         self.state = {"checked_at": 0, "results": {}, "skipped": {}, "snoozed_until": 0}
-        try:
-            with open(STATE_FILE, "r", encoding="utf-8") as f:
-                self.state.update(json.load(f))
-        except (OSError, ValueError):
-            pass
+        saved = read_json(STATE_FILE, {})
+        if isinstance(saved, dict):
+            self.state.update(saved)
 
     # ------------------------------------------------------------------ api
     def start(self, check_fn):
@@ -114,7 +113,4 @@ class UpdateWatch:
     def _save(self):
         with self._lock:
             data = json.dumps(self.state, ensure_ascii=False)
-        tmp = STATE_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(data)
-        os.replace(tmp, STATE_FILE)
+        write_text(STATE_FILE, data)

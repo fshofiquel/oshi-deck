@@ -16,7 +16,7 @@ const ORG_STYLES = {
 	"FIRST STAGE PRODUCTION": { logo: "fsp.png", grad: "#6ec3f4, #9b72d8, #f06db6, #ffad6b" },
 };
 
-S.wiki = {};      // "provider:id" -> {emoji, org, page, logo}: VTuber wiki (core/vtwiki.py)
+S.wiki = {};      // "provider:id" -> {emoji, org, page, logo}: VTuber wiki (core/sources/vtwiki.py)
 
 function channelKeyOf(s) {
 	return s.channel_key || (s.channel_id ? `${s.provider}:${s.channel_id}` : null);
@@ -81,7 +81,7 @@ function groupSegment(s) {
 	return `<span class="org-group ${logo ? "has-logo" : ""} ${logo && logo.dark ? "dark" : ""}" data-action="tag-filter" data-value="${esc("group:" + g.key)}" title="${esc(title)}">${logo
 		? `<img class="group-logo" src="${esc(logo.src)}" alt="${esc(g.label)}">` : `<span class="group-name">${esc(g.label)}</span>`}</span>`;
 }
-// a stream in a language the talent doesn't usually stream in (core/langs.py), e.g. Kyoko's 【EN】 streams
+// a stream in a language the talent doesn't usually stream in (core/monitoring/langs.py), e.g. Kyoko's 【EN】 streams
 function langPill(s) {
 	if (!s.lang_unusual || !LANG_LABELS[s.lang]) return "";
 	const p = channelLangs(channelKeyOf(s));
@@ -123,7 +123,7 @@ function orgFrame(s) {
 	};
 }
 
-// karaoke / big events / unarchived / members-only: computed by the app (core/streamflags.py - the
+// karaoke / big events / unarchived / members-only: computed by the app (core/monitoring/streamflags.py - the
 // only copy of the rules) and sent with each stream as "flags"; here only how they look
 const BIG_EVENTS = [
 	{ id: "graduation", label: "GRADUATION", name: "Graduation", icon: "fa-graduation-cap", color: "#9b59b6" },

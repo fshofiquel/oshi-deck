@@ -1,5 +1,5 @@
 /* Holodex tags: stream topic (e.g. Minecraft, Singing) and channel org / group, only for channels
- * Holodex tracks. Chips on cards + a tag filter on the Followed pages. Backend: core/holodex.py */
+ * Holodex tracks. Chips on cards + a tag filter on the Followed pages. Backend: core/sources/holodex.py */
 "use strict";
 
 S.tags = { channels: {}, videos: {}, mentions: {} };
@@ -43,7 +43,7 @@ function groupTag(cid) {
 	const g = channelGroup(cid);
 	return g && { kind: "group", value: g.key, label: g.label, full: g.value, org: g.org };
 }
-// languages (core/langs.py): a stream's from its title, a channel's from its recent titles
+// languages (core/monitoring/langs.py): a stream's from its title, a channel's from its recent titles
 const LANG_LABELS = { ja: "JP", en: "EN", id: "ID", ko: "KR" };
 const LANG_NAMES = { ja: "Japanese", en: "English", id: "Indonesian", ko: "Korean" };
 function langTag(code) {

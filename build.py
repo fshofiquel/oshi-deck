@@ -20,8 +20,8 @@ WORK = os.path.join(ROOT, "build-tmp")
 
 
 def version_file():
-    """Windows version info for the exe (Properties > Details), from VERSION in app/main.py."""
-    with open(os.path.join(ROOT, "app", "main.py"), encoding="utf-8") as f:
+    """Windows version info for the exe (Properties > Details), from VERSION in app/appinfo.py."""
+    with open(os.path.join(ROOT, "app", "appinfo.py"), encoding="utf-8") as f:
         v = re.search(r'^VERSION = "(\d+)\.(\d+)\.(\d+)"', f.read(), re.M).groups()
     dotted, nums = ".".join(v), ", ".join(v + ("0",))
     path = os.path.join(WORK, "version_info.txt")
@@ -40,7 +40,7 @@ def version_file():
 
 def main():
     sys.path.insert(0, os.path.join(ROOT, "app"))
-    from core import system  # noqa: E402  (creates data/icon.ico)
+    from core.desktop import system  # noqa: E402  (creates data/icon.ico)
     system.make_icon()
 
     shutil.rmtree(WORK, ignore_errors=True)

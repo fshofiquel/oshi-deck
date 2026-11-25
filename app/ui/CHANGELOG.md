@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.17.1 - 2026-11-25
+- Under the hood: the code is reorganised (folders by area, shared building blocks for saving files and background lookups, the app's functions split by feature). Nothing should look or work differently - if something does, it's a bug.
+- Fixed: if the VTuber wiki or Holodex cache couldn't be saved (e.g. disk full), its background lookups could stop until a restart.
+
 ## 1.17.0 - 2026-11-25
 - Calendar (Followed > Calendar): a month grid with every day's streams - scheduled (also further ahead than the Upcoming page shows, up to a month), live and past ones - plus birthdays and debut anniversaries of the talents you follow. Click a day for its list; big events and karaoke stand out. Past streams are recorded from this version on (data\history.json, kept a year).
 - Talent profiles: clicking a talent's name opens their profile - official art, introduction, birthday, debut (and the next anniversary), group, languages, fan name, hashtags, illustrator, links, and their recent and upcoming streams. Read from the official website (hololive, HOLOSTARS) or else the Virtual YouTuber wiki, each fact marked with its source; looked up slowly in the background for everyone you follow and refreshed monthly, new follows right away.

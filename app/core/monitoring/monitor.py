@@ -15,7 +15,7 @@ import traceback
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 
-from . import twitch, youtube, ytcheck
+from core.sources import twitch, youtube, ytcheck
 
 DISCOVERY_SECONDS = 5 * 60
 FEED_BACKUP_SECONDS = 60 * 60       # RSS of channels Holodex already covers: hourly backup only
@@ -55,7 +55,7 @@ class Monitor:
         self.log = log
         self.streams = {}                   # key -> stream dict
         self.schedule = {}                  # key -> upcoming stream beyond the Upcoming window (calendar)
-        self.history = history              # core.history.History (past streams) or None = off
+        self.history = history              # core.monitoring.history.History (past streams) or None = off
         self._hist_live = None              # keys recorded as live at the last check
         self.channel_status = {}            # provider:id -> live|upcoming|offline|gone|error
         self.last_check = 0
@@ -407,7 +407,7 @@ class Monitor:
                             s["viewers"] = v
 
         # karaoke / unarchived / members-only from the titles (+ what the Live tab said)
-        from .streamflags import flags
+        from core.monitoring.streamflags import flags
         for s in list(new_streams.values()) + list(new_schedule.values()):
             s.update(flags(s.get("title"), members=s.get("video_id") in self._members))
         self._finish_steps()
@@ -528,8 +528,8 @@ class Monitor:
                 self.follows.update_meta("youtube", f["id"], name=name)
             if not f.get("avatar") and f["id"] not in self._meta_tried:
                 missing_meta.append(f["id"])
-            # which language(s) the channel streams in, from its recent titles (core/langs.py)
-            from .langs import PROFILES
+            # which language(s) the channel streams in, from its recent titles (core/monitoring/langs.py)
+            from core.monitoring.langs import PROFILES
             PROFILES.learn(ck, [e["title"] for e in entries])
             for e in entries:
                 vid = e["video_id"]
@@ -548,7 +548,7 @@ class Monitor:
         # sweep: each channel's Live tab, for streams the RSS feed doesn't list
         # (24/7 streams, streams scheduled long ago); this request isn't affected by the bot checks
         if sweep:
-            from .innertube import InnerTube
+            from core.sources.innertube import InnerTube
             it = InnerTube()
             self._start_step("tabs")
 
@@ -581,7 +581,7 @@ class Monitor:
         # channels still missing a name / picture: the light InnerTube channel call (not yt-dlp,
         # which would load ~22 MB just for this)
         if missing_meta:
-            from .innertube import InnerTube
+            from core.sources.innertube import InnerTube
             it = InnerTube()
             for cid in missing_meta[:20]:
                 self._meta_tried.add(cid)

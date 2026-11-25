@@ -1,0 +1,65 @@
+"""Settings and the 'test' buttons next to them."""
+import os
+import subprocess
+
+from core.desktop import system
+from core.playback.streaming import CREATE_NO_WINDOW
+
+
+class SettingsApi:
+
+    # ---- settings
+    def save_settings(self, values):
+        a = self._app
+        old_interval = a.settings.get("check_interval")
+        old_accent = a.settings.get("accent")
+        data = a.settings.update(values)
+        if "run_at_startup" in (values or {}):
+            if not system.set_autostart(bool(data.get("run_at_startup"))):
+                a.log("app", "warning", "Could not change the Windows startup entry")
+        if data.get("check_interval") != old_interval or "upcoming_hours" in (values or {}):
+            a.monitor.refresh()
+        if data.get("accent") != old_accent:
+            system.make_icon((100, 65, 165) if data.get("accent") != "red" else (204, 0, 0))
+        return data
+
+
+    def test_streamlink(self, path=None):
+        path = path or self._app.settings.get("streamlink_path")
+        if not path or not os.path.isfile(path):
+            return {"ok": False, "message": "File not found"}
+        try:
+            r = subprocess.run([path, "--version"], capture_output=True, timeout=30, creationflags=CREATE_NO_WINDOW)
+            out = (r.stdout or r.stderr).decode("utf-8", "replace").strip()
+            return {"ok": r.returncode == 0, "message": out}
+        except Exception as e:
+            return {"ok": False, "message": str(e)}
+
+
+    def test_holodex_key(self, key):
+        key = (key or "").strip()
+        if not key:
+            return {"ok": False, "message": "Enter a key first"}
+        try:
+            self._app.holodex.test_key(key)
+            return {"ok": True, "message": "Key works. Click Apply to start using it."}
+        except Exception as e:
+            return {"ok": False, "message": str(e)}
+
+
+    def test_api_key(self, key):
+        from core.sources import ytcheck
+        key = (key or "").strip()
+        if not key:
+            return {"ok": False, "message": "Enter a key first"}
+        try:
+            ytcheck.test_api_key(key)
+            return {"ok": True, "message": "Key works. Click Apply to start using it."}
+        except Exception as e:
+            return {"ok": False, "message": str(e)}
+
+
+    def test_notification(self):
+        system.notify("Streamlink YouTube GUI", "Notifications are working.", system.ICON_PNG,
+                      f"{system.PROTOCOL}://show")
+        return True

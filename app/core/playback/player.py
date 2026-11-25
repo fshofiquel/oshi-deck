@@ -16,14 +16,15 @@ import threading
 import time
 import uuid
 
-from .settings import DATA_DIR, TMP_DIR
+from core.common.store import read_json, write_json
+from core.desktop.settings import DATA_DIR, TMP_DIR
 
 CREATE_NO_WINDOW = 0x08000000
 PROGRESS_FILE = os.path.join(DATA_DIR, "progress.json")
 
 def vod_format(quality):
     """Quality preset / stream name ("1080p", "720p60", "best", ...) -> yt-dlp format selector."""
-    from .streaming import normalize_quality
+    from core.playback.streaming import normalize_quality
     q = normalize_quality(quality)
     if q == "best":
         return "bv*+ba/b"
@@ -41,11 +42,7 @@ def vod_format(quality):
 class Progress:
     def __init__(self):
         self._lock = threading.Lock()
-        try:
-            with open(PROGRESS_FILE, "r", encoding="utf-8") as f:
-                self.data = json.load(f)
-        except (OSError, ValueError):
-            self.data = {}
+        self.data = read_json(PROGRESS_FILE, {})        # video id -> {pos, duration, updated, ...}
 
     def get(self, vid):
         with self._lock:
@@ -56,10 +53,7 @@ class Progress:
             cur = self.data.get(vid) or {}
             cur.update(info, updated=int(time.time()))
             self.data[vid] = cur
-            tmp = PROGRESS_FILE + ".tmp"
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(self.data, f, ensure_ascii=False)
-            os.replace(tmp, PROGRESS_FILE)
+            write_json(PROGRESS_FILE, self.data)
 
     def percentages(self):
         with self._lock:

@@ -1,4 +1,4 @@
-/* Updates of the components the app relies on (backend: core/updates.py, core/components.py):
+/* Updates of the components the app relies on (backend: core/desktop/updates.py, core/desktop/components.py):
  * a title-bar icon with the number of updates, and a popup on the first start of the day listing
  * the important ones (optional ones - deno - only show in the icon's list). */
 "use strict";

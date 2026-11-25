@@ -1,0 +1,54 @@
+"""VTuber extras: oshi marks, group logos, calendar, talent profiles."""
+import os
+
+from core.desktop.settings import DATA_DIR
+
+
+class VTuberApi:
+
+    def twemoji(self, names):
+        return self._app.vtwiki.twemoji(names)
+
+
+    # ---- calendar / talent profiles (js/calendar.js)
+    def calendar(self, start, end):
+        return self._app.calendar(start, end)
+
+
+    def profile(self, key):
+        return self._app.profiles.get(key)
+
+
+    def profiles_index(self):
+        return self._app.profiles_index()
+
+
+    def channel_history(self, key):
+        return self._app.channel_history(key)
+
+
+    def profiles_activity(self):
+        return self._app.profiles.activity()
+
+
+    def group_logos(self):
+        """Your own group / generation logos: image files in data/group-logos named after the group,
+        as the card shows it or as Holodex names it (e.g. "Gen 1.png", "holoro.webp").
+        -> {lower-case name: data URL}. They replace the bundled logos (ui/img/groups)."""
+        import base64
+        folder = os.path.join(DATA_DIR, "group-logos")
+        os.makedirs(folder, exist_ok=True)
+        types = {".png": "image/png", ".webp": "image/webp", ".jpg": "image/jpeg", ".jpeg": "image/jpeg",
+                 ".gif": "image/gif", ".svg": "image/svg+xml"}
+        out = {}
+        for name in sorted(os.listdir(folder)):
+            stem, ext = os.path.splitext(name)
+            path = os.path.join(folder, name)
+            if ext.lower() not in types or not os.path.isfile(path) or os.path.getsize(path) > 4 * 1024 * 1024:
+                continue
+            try:
+                with open(path, "rb") as f:
+                    out[stem.strip().lower()] = f"data:{types[ext.lower()]};base64,{base64.b64encode(f.read()).decode()}"
+            except OSError:
+                pass
+        return out

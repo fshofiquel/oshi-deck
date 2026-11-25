@@ -6,6 +6,8 @@ import threading
 
 import sys
 
+from core.common.store import read_json, write_json
+
 if getattr(sys, "frozen", False):
     # packaged .exe: bundled files live in _MEIPASS; data stays next to the project
     APP_DIR = getattr(sys, "_MEIPASS", os.path.dirname(sys.executable))
@@ -14,7 +16,8 @@ if getattr(sys, "frozen", False):
     if not os.path.isdir(os.path.join(_exe_dir, "data")) and os.path.isdir(os.path.join(_exe_dir, "..", "data")):
         PROJECT_DIR = os.path.abspath(os.path.join(_exe_dir, ".."))
 else:
-    APP_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    # this file is app/core/desktop/settings.py: three levels up is app/
+    APP_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     PROJECT_DIR = os.path.dirname(APP_DIR)
 DATA_DIR = os.path.join(PROJECT_DIR, "data")
 SETTINGS_FILE = os.path.join(DATA_DIR, "settings.json")
@@ -142,18 +145,11 @@ def _merge(base, over):
 
 
 def _load_json(path, default):
-    try:
-        with open(path, "r", encoding="utf-8") as f:
-            return json.load(f)
-    except (OSError, ValueError):
-        return default
+    return read_json(path, default)
 
 
 def _save_json(path, data):
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=2)
-    os.replace(tmp, path)
+    write_json(path, data, indent=2)          # settings / follows: readable, atomic
 
 
 class Settings:

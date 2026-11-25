@@ -19,14 +19,14 @@ import html as htmlmod
 import json
 import os
 import re
-import threading
 import time
 from datetime import date
 
 import requests
 
-from .settings import DATA_DIR
-from .vtwiki import API as WIKI_API, _links_to, _strip_markup
+from core.common.job import LookupJob
+from core.desktop.settings import DATA_DIR
+from core.sources.vtwiki import API as WIKI_API, _links_to, _strip_markup
 
 CACHE_FILE = os.path.join(DATA_DIR, "profiles.json")
 HIT_TTL = 30 * 86400
@@ -367,29 +367,24 @@ def official_candidates(url):
 
 
 # ------------------------------------------------------------------ class
-class Profiles:
+class Profiles(LookupJob):
+    name = "Profiles"
+    SPACING = SPACING
+    IDLE_WAIT = IDLE
+    FAIL_WAIT = 60
+
     def __init__(self, settings, log, on_update, vtwiki):
+        super().__init__(CACHE_FILE)        # {"channels": {"provider:id": entry}}
         self.settings = settings
         self.log = log                      # fn(source, level, msg)
         self.on_update = on_update          # fn() after new data was saved
-        self.on_activity = None             # optional fn(activity dict) for the progress panel
         self.vtwiki = vtwiki
-        self._lock = threading.Lock()
-        self.cache = {}
-        try:
-            with open(CACHE_FILE, "r", encoding="utf-8") as f:
-                self.cache = json.load(f).get("channels") or {}
-        except (OSError, ValueError, AttributeError):
-            self.cache = {}
         self._s = requests.Session()
         self._s.headers["User-Agent"] = WIKI_UA
-        self._wake = threading.Event()
         self._poked = []
         self._follows_fn = lambda: []
         self._live_fn = None
-        self.action = ""
-        self.error = ""
-        self._thread = None
+        self._started = False
 
     # ------------------------------------------------------------- api
     def start(self, follows_fn, live_fn=None):
@@ -398,9 +393,9 @@ class Profiles:
         live channels, never-looked-up (newest follows first), then entries older than 30 days
         (misses after 7 days)."""
         self._follows_fn, self._live_fn = follows_fn, live_fn
-        if self._thread is None:
-            self._thread = threading.Thread(target=self._loop, name="profiles", daemon=True)
-            self._thread.start()
+        if not self._started:
+            self._started = True
+            self._start_thread()
 
     def poke(self, key=None):
         """Look this "provider:id" up soon (new follow), or just wake the loop. A key vtwiki
@@ -450,7 +445,7 @@ class Profiles:
                 cache = dict(vt.cache)
         if cache is None:
             try:
-                from .vtwiki import CACHE_FILE as VT_FILE
+                from core.sources.vtwiki import CACHE_FILE as VT_FILE
                 with open(VT_FILE, "r", encoding="utf-8") as f:
                     cache = json.load(f).get("channels") or {}
             except (OSError, ValueError, AttributeError):
@@ -498,20 +493,26 @@ class Profiles:
                 return k, cands[k][0], cands[k][1]
         return None
 
-    def _save(self):
-        with self._lock:
-            data = json.dumps({"channels": self.cache}, ensure_ascii=False)
-        tmp = CACHE_FILE + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as f:
-            f.write(data)
-        os.replace(tmp, CACHE_FILE)
+    # ------------------------------------------------- loop (core/common/job.py)
+    def _next(self):
+        job = self._due()
+        if job is None:
+            return None
+        key, follow, page = job
+        return key, (follow, page), page
 
-    def _emit_activity(self):
-        if self.on_activity:
-            try:
-                self.on_activity(self.activity())
-            except Exception:
-                pass
+    def _fetch(self, follow, page):
+        return self.lookup(follow, page)
+
+    def _failed(self, label, error):
+        try:
+            self.log("profiles", "warning", f"Profile of {label}: {error}")
+        except Exception:
+            pass
+
+    def _stored(self, key, entry):
+        if not entry.get("miss"):
+            self.on_update()
 
     def _store(self, key, entry):
         with self._lock:
@@ -519,44 +520,6 @@ class Profiles:
             if key in self._poked:
                 self._poked.remove(key)
         self._save()
-
-    def _loop(self):
-        while True:
-            try:
-                job = self._due()
-            except Exception as e:
-                job = None
-                self.error = str(e)
-            if job is None:
-                if self.action:
-                    self.action = ""
-                    self._emit_activity()
-                self._wake.wait(IDLE)
-                self._wake.clear()
-                continue
-            key, follow, page = job
-            self.action = f"Looking up {page}"
-            self._emit_activity()
-            try:
-                entry = self.lookup(follow, page)
-                self.error = ""
-            except Exception as e:
-                self.error = f"Profiles: {e}"
-                try:
-                    self.log("profiles", "warning", f"Profile of {page}: {e}")
-                except Exception:
-                    pass
-                entry = None
-            if entry is not None:
-                try:
-                    self._store(key, entry)
-                    if not entry.get("miss"):
-                        self.on_update()
-                except Exception as e:
-                    self.error = f"Profiles: {e}"
-            self.action = ""
-            self._emit_activity()
-            time.sleep(SPACING if entry is not None else 60)
 
     # ----------------------------------------------------------- lookup
     def _wikitext(self, page):

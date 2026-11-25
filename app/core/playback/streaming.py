@@ -23,7 +23,7 @@ import threading
 import time
 import uuid
 
-from .settings import TMP_DIR
+from core.desktop.settings import TMP_DIR
 
 CREATE_NO_WINDOW = 0x08000000
 _PRINT_FIELDS = ("%(.{id,title,channel,channel_id,uploader_id,live_status,manifest_url,"
@@ -302,7 +302,7 @@ class Session:
     def _run(self):
         target = self.stream["url"]
         provider = self.stream.get("provider") or "youtube"
-        from . import platforms
+        from core.sources import platforms
         if platforms.via_ytdlp(provider):
             # no Streamlink plugin (niconico live, X Spaces): yt-dlp finds the stream, Streamlink plays it
             target = self._resolve_other(provider)
@@ -394,7 +394,7 @@ class Session:
         if not info:
             errline = next((l for l in reversed(err.splitlines()) if l.startswith("ERROR")), "")
             msg = errline.replace("ERROR: ", "") or "yt-dlp could not open the video."
-            from .ytdlp_update import OUTDATED
+            from core.desktop.ytdlp_update import OUTDATED
             if OUTDATED.search(err):
                 self._set("error", {"kind": "ytdlp-outdated", "message": msg})
                 return None
@@ -427,7 +427,7 @@ class Session:
     def _resolve_other(self, provider):
         """yt-dlp -> direct stream URL for platforms Streamlink has no plugin for. X Spaces need the
         X sign-in (Settings > Streaming); niconico works without one for public streams."""
-        from . import platforms
+        from core.sources import platforms
         s = self.manager.settings
         ytdlp = s.get("ytdlp_path")
         if not ytdlp or not os.path.isfile(ytdlp):
@@ -471,7 +471,7 @@ class Session:
         url = next((l for l in lines if l.startswith("https://")), "")
         if not url:
             errline = next((l for l in reversed(err.splitlines()) if l.startswith("ERROR")), "")
-            from .ytdlp_update import OUTDATED
+            from core.desktop.ytdlp_update import OUTDATED
             if OUTDATED.search(err):
                 self._set("error", {"kind": "ytdlp-outdated", "message": errline.replace("ERROR: ", "")})
                 return None
@@ -602,7 +602,7 @@ class StreamManager:
                 self.close(sid)
         q = normalize_quality(quality or self.settings.get("quality") or "best")
         if stream.get("status") == "video" and stream.get("provider") != "twitch":
-            from .player import VodSession
+            from core.playback.player import VodSession
             sess = VodSession(self, stream, q, start_at)
         else:
             sess = Session(self, stream, q)

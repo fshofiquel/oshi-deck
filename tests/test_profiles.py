@@ -1,4 +1,4 @@
-"""Checks the talent profiles (core/profiles.py): official hololive / holostars pages, the wiki
+"""Checks the talent profiles (core/sources/profiles.py): official hololive / holostars pages, the wiki
 infobox fallback, date parsing, merging and the cache.
 
 Run:  python tests/test_profiles.py      (no extra packages, no network)
@@ -17,8 +17,8 @@ import tempfile
 sys.stdout.reconfigure(encoding="utf-8")
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "app"))
-from core import profiles  # noqa: E402
-from core.profiles import merge, official_candidates, parse_date, parse_official, parse_wiki  # noqa: E402
+from core.sources import profiles  # noqa: E402
+from core.sources.profiles import merge, official_candidates, parse_date, parse_official, parse_wiki  # noqa: E402
 
 FIX = os.path.join(HERE, "fixtures")
 failures = 0
