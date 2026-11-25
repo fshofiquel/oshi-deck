@@ -28,7 +28,7 @@ from core.player import Progress, find_mpv  # noqa: E402
 from core.settings import APP_DIR, DATA_DIR, Follows, Settings  # noqa: E402
 from core.streaming import CREATE_NO_WINDOW, QUALITIES, StreamManager  # noqa: E402
 
-VERSION = "1.14.3"            # what changed: ui/CHANGELOG.md (Settings > About)
+VERSION = "1.15.0"            # what changed: ui/CHANGELOG.md (Settings > About)
 UI_INDEX = os.path.join(APP_DIR, "ui", "index.html")
 LIVESTREAM_MONITOR_FILE = r"livestreams.json"
 ACCOUNT_COOKIES = os.path.join(DATA_DIR, "youtube-cookies.txt")

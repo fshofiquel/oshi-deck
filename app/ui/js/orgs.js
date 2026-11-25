@@ -229,7 +229,10 @@ streamItem = function (s) {
 			: html;
 	}
 	// the band sits between the channel name and the thumbnail, so nothing covers the picture
-	const band = `<div class="org-band ${f ? "" : "neutral"}" style="--org-grad: ${f ? f.grad : "linear-gradient(90deg, #2c2c2c, #2c2c2c)"}">${f ? f.badge : ""}${pills}</div>`;
+	// the talent's group / generation next to the company label (click: show only that group)
+	const g = f && channelGroup(ytIdOf(s));
+	const groupHtml = g ? `<span class="org-group" data-action="tag-filter" data-value="${esc("group:" + g.key)}" title="${g.label !== g.value ? esc(g.value) + " - " : ""}Show only ${esc(g.label)}">${esc(g.label)}</span>` : "";
+	const band = `<div class="org-band ${f ? "" : "neutral"}" style="--org-grad: ${f ? f.grad : "linear-gradient(90deg, #2c2c2c, #2c2c2c)"}">${f ? f.badge : ""}${groupHtml}${pills}</div>`;
 	html = html.replace(/<\/header>/, m => m + band);          // a function: names with $ stay as they are
 	if (PLATFORM_ICONS.includes(s.provider)) {
 		html = html.replace(/<i class="fa [^"]* provider"[^>]*><\/i>/, `<img class="provider platform-icon" src="img/platforms/${s.provider}.png" title="${esc(providerName(s.provider))}" alt="">`);

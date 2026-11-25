@@ -98,6 +98,10 @@ class Holodex:
                     group = (c.get("group") or "").strip() or self._suborg(c.get("suborg"))
                     if group:
                         t["suborg"] = group
+                        # Holodex's raw suborg ("ea3rd Generation (Fantasy)"): its first two characters
+                        # put the groups of an org in generation order (seen in the data, not documented)
+                        if (c.get("suborg") or "").strip():
+                            t["sort"] = c["suborg"].strip()
                     ch[cid] = t
             vids = {vid: v["topic"] for vid, v in self.cache["videos"].items() if v.get("topic")}
             mentions = {vid: v["mentions"] for vid, v in self.cache["videos"].items() if v.get("mentions")}

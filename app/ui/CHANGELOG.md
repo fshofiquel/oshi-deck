@@ -4,6 +4,12 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.15.0 - 2026-11-25
+- Stream cards show the talent's group / generation next to the company logo (e.g. hololive "Gen 3", "Myth", "ReGLOSS"); click it to show only that group.
+- hololive groups use the names from hololive's official site; other companies' groups keep Holodex's names. Holodex's "Official" and "Misc" lists (company and project channels) aren't shown as groups.
+- The hover card shows company and group at the top.
+- Followed > Channels is grouped by company and then by generation, in Holodex's generation order (button to switch back to one list).
+
 ## 1.14.3 - 2026-11-25
 - Your followed-channels list is backed up once a day to the data\backups folder (the last 14 days are kept).
 - Safety check: the app won't save a much shorter followed-channels list over a long one (e.g. if the list couldn't be read at startup), so a glitch can't wipe your channels. If the list file can't be opened at startup, nothing is saved over it; if it's damaged, a copy is kept in data\backups first.

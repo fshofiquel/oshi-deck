@@ -68,3 +68,18 @@
 .content-about .changelog ul { margin: 0; padding-left: 1.2rem; }
 .content-about .changelog li { margin: .15rem 0; line-height: 1.4; color: var(--text-hint); }
 .upd-item .upd-optional { color: var(--text-hint); font-size: .85em; }
+
+/* group / generation (tags.js channelGroup): on the card band, in the hover card, as channel-list headings */
+.stream-item .org-band > .org-group {
+	display: inline-flex; align-items: center; flex-shrink: 0; height: 1.55em; padding: 0 .55em; border-radius: .3em;
+	background: rgba(20, 20, 20, .82); color: #fff; font-size: .85em; font-weight: 600; white-space: nowrap; cursor: pointer;
+	box-shadow: 0 1px 3px rgba(0, 0, 0, .45);
+}
+.stream-item .org-band > .org-group:hover { background: var(--accent); }
+#hover-card .hover-org { display: flex; align-items: center; gap: .35em; margin: 0 0 .45rem; font-size: .85rem; color: var(--text-alt); }
+#hover-card .hover-org i.fa { opacity: .7; }
+#hover-card .hover-org b { font-weight: 600; color: #fff; }
+.org-section { margin-bottom: 1.5rem; }
+.org-section > .org-head { margin: 1rem 0 .4rem; font-weight: 400; }
+.org-section > .group-head { margin: .6rem 0 .5rem; font-size: 1.05rem; font-weight: 400; color: var(--text-alt); border-bottom: 1px solid rgba(255, 255, 255, .08); padding-bottom: .25rem; }
+.org-section > .org-head small, .org-section > .group-head small { font-size: .75em; opacity: .55; margin-left: .3em; }

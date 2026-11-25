@@ -17,6 +17,7 @@ const S = {
 	modalSession: null, modalShowLog: false, modalOther: null,
 	draft: null, search: { q: "", filter: "all", loading: false, result: null },
 	filter: "all", channelSort: "status",
+	channelGroups: (() => { try { return localStorage.getItem("channelGroups") !== "0"; } catch (e) { return true; } })(),
 };
 
 /* ------------------------------------------------------------------ helpers */
@@ -440,13 +441,43 @@ function renderFollowedChannels() {
 	else list = list.slice().sort((a, b) => rank(a) - rank(b) || (a.name || "").localeCompare(b.name || ""));
 	const sortTitles = { status: "live first", name: "name", added: "date followed" };
 	const sortBtn = `<button type="button" class="btn btn-default" data-action="cycle-channel-sort" title="Sort by: ${sortTitles[S.channelSort]}"><i class="fa fa-sort"></i></button>`;
+	const groupBtn = `<button type="button" class="btn ${S.channelGroups ? "btn-primary active" : "btn-default"}" data-action="toggle-channel-groups" title="${S.channelGroups ? "Grouped by company and generation - click for one list" : "Group by company and generation"}"><i class="fa fa-sitemap"></i></button>`;
 	const addBtn = `<button type="button" class="btn btn-default" data-action="goto" data-route="settings" data-tab="channels" title="Add / import channels"><i class="fa fa-plus"></i></button>`;
 	return `<header><h2>Followed Channels</h2>${headlineTotals(list.length)}
-		${quickBar(providerFilterButtons() + sortBtn + addBtn)}</header>
+		${quickBar(providerFilterButtons() + sortBtn + groupBtn + addBtn)}</header>
 		${checkingLine()}
-		${list.length ? `<ul class="content-list channels">${list.map(c => channelItem(c)).join("")}</ul>`
+		${list.length && S.channelGroups ? groupedChannels(list)
+		: list.length ? `<ul class="content-list channels">${list.map(c => channelItem(c)).join("")}</ul>`
 		: `<p>The returned list of followed channels is empty.</p>
 		<ul class="list-empty"><li><a data-action="goto" data-route="settings" data-tab="channels"><i class="fa fa-caret-right"></i>Import or add channels</a></li></ul>`}`;
+}
+
+// Followed Channels by company (Holodex org, else the VTuber wiki's) and group / generation (Holodex,
+// in Holodex's order); inside each section the list keeps the order of the sort button
+function groupedChannels(list) {
+	const orgs = new Map();
+	for (const c of list) {
+		const key = followKey(c);
+		const org = orgOf({ provider: c.provider, channel_id: c.id, channel_key: key }, S.wiki[key] || null) || "";
+		const ok = org.toLowerCase();
+		if (!orgs.has(ok)) orgs.set(ok, { name: org, groups: new Map(), n: 0 });
+		const o = orgs.get(ok);
+		if (!ORG_STYLES[o.name] && ORG_STYLES[org]) o.name = org;      // "hololive" (wiki) + "Hololive" (Holodex)
+		const g = c.provider === "youtube" ? channelGroup(c.id) : null;
+		const gk = g ? g.key : "";
+		if (!o.groups.has(gk)) o.groups.set(gk, { g, items: [] });
+		o.groups.get(gk).items.push(c);
+		o.n++;
+	}
+	const rank = name => !name ? 2 : /independent/i.test(name) ? 1 : 0;      // companies, independents, the rest
+	const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+	return [...orgs.values()].sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name)).map(o => {
+		const groups = [...o.groups.values()].sort((a, b) => (!a.g) - (!b.g) || (a.g && b.g ? byCode(a.g.sort, b.g.sort) : 0));
+		const heads = groups.some(x => x.g);
+		return `<section class="org-section"><h3 class="org-head">${esc(o.name || "Other channels")} <small>${o.n}</small></h3>
+			${groups.map(x => `${heads ? `<h4 class="group-head" ${x.g && x.g.label !== x.g.value ? `title="Holodex: ${esc(x.g.value)}"` : ""}>${esc(x.g ? x.g.label : "No group")} <small>${x.items.length}</small></h4>` : ""}
+			<ul class="content-list channels">${x.items.map(c => channelItem(c)).join("")}</ul>`).join("")}</section>`;
+	}).join("");
 }
 
 function renderSearch(p) {
@@ -1042,6 +1073,11 @@ const ACTIONS = {
 		const next = order[(order.indexOf(S.settings.sort) + 1) % order.length];
 		S.settings = await api().save_settings({ sort: next });
 		toast("Sorted by " + next);
+		render(false);
+	},
+	"toggle-channel-groups": () => {
+		S.channelGroups = !S.channelGroups;
+		try { localStorage.setItem("channelGroups", S.channelGroups ? "1" : "0"); } catch (e) { /* private mode */ }
 		render(false);
 	},
 	"cycle-channel-sort": () => {
