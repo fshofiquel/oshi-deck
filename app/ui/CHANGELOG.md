@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.19.0 - 2026-11-25
+- Stream cards: the pills (karaoke, events, language, members-only, collab...) have a row of their own under the company band and wrap onto a 2nd line - a wide generation logo no longer cuts them off.
+- Hover card, much more detail: the stream's language and all its tags; the talent's fan name, oshi mark and the countdown to their next birthday / debut anniversary; who else is in the stream and other POVs that are live; the first lines of the description (fetched when you hover).
+
 ## 1.18.1 - 2026-11-25
 - Talent logos for more than hololive: talents' own name logos are also taken from the Virtual YouTuber wiki (their page and its Gallery tab - only files that are clearly their name logo, not agency or show logos; few indies have one there).
 - Your own talent logos: right-click a channel or stream > Set logo... (an image file or a link), Reset logo undoes it; or put an image named after the channel (name, @handle or channel id) into data\talent-logos. They win over the wiki logos.

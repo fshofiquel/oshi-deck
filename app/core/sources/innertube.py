@@ -401,6 +401,11 @@ class InnerTube:
             i["avatar"] = i["avatar"] or info.get("avatar", "")
         return {"info": info, "items": items, "continuation": continuation_token(j)}
 
+    def video_description(self, video_id):
+        """The full description of a video / stream (the hover card shows its first lines)."""
+        j = self.call("player", {"videoId": video_id}, auth=False)
+        return ((j or {}).get("videoDetails") or {}).get("shortDescription") or ""
+
     def search_page(self, query, sp=None, continuation=None):
         body = {"continuation": continuation} if continuation else {"query": query}
         if sp and not continuation:

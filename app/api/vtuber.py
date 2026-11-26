@@ -1,11 +1,16 @@
 """VTuber extras: oshi marks, group logos, calendar, talent profiles."""
 import os
+import threading
 
 from core.desktop.settings import DATA_DIR
 
+# hover card descriptions: video id -> text (this session), and the ones being fetched right now
+_DESCRIPTIONS = {}
+_DESC_PENDING = set()
+_DESC_LOCK = threading.Lock()
+
 
 class VTuberApi:
-
     def twemoji(self, names):
         return self._app.vtwiki.twemoji(names)
 
@@ -26,6 +31,28 @@ class VTuberApi:
     def channel_history(self, key):
         return self._app.channel_history(key)
 
+
+    def stream_description(self, video_id):
+        """The stream's description for the hover card (cached for the session). None = couldn't
+        fetch it right now (not cached: asked again on a later hover) or it's being fetched already."""
+        with _DESC_LOCK:
+            if video_id in _DESCRIPTIONS:
+                return _DESCRIPTIONS[video_id]
+            if video_id in _DESC_PENDING:
+                return None
+            _DESC_PENDING.add(video_id)
+        try:
+            text = self._app.innertube.video_description(video_id)
+        except Exception:
+            return None
+        finally:
+            with _DESC_LOCK:
+                _DESC_PENDING.discard(video_id)
+        with _DESC_LOCK:
+            _DESCRIPTIONS[video_id] = text
+            while len(_DESCRIPTIONS) > 300:
+                _DESCRIPTIONS.pop(next(iter(_DESCRIPTIONS)), None)
+        return text
 
     def talent_logos(self):
         cur = self._app.talentlogos.logos()

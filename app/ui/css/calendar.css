@@ -84,3 +84,16 @@ img.talent-logo.light { background: rgba(255, 255, 255, .85); border-radius: .2e
 #hover-card .hover-logo img.talent-logo { height: 2.6em; max-width: 100%; }
 main.content > header h2.with-logo { display: flex; align-items: center; gap: .6rem; }
 main.content > header h2.with-logo img.talent-logo { height: 2.8rem; max-width: 22rem; }
+
+/* hover card details (js/hover.js) */
+#hover-card .hover-pills { display: flex; flex-wrap: wrap; gap: .3rem; margin: -.15rem 0 .55rem; font-size: .9rem; }
+#hover-card .hover-pills button.flag-pill { pointer-events: none; }
+#hover-card .hover-talent { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin: 0 0 .5rem; font-size: .85rem; color: var(--text-alt); }
+#hover-card .hover-talent i.fa { margin-right: .3em; color: #f0c040; }
+#hover-card .hover-talent .hover-mark .oshi-mark { display: inline-flex; gap: .1em; }
+#hover-card .hover-talent .hover-mark img.twemoji { height: 1.2em; width: 1.2em; vertical-align: -.2em; }
+#hover-card .hover-collab { margin: .45rem 0 0; font-size: .85rem; color: var(--text-alt); display: flex; flex-direction: column; gap: .2rem; }
+#hover-card .hover-collab i.fa { margin-right: .4em; color: var(--accent-light); }
+#hover-card .hover-desc { margin-top: .55rem; padding-top: .45rem; border-top: 1px solid rgba(255, 255, 255, .08); font-size: .82rem; line-height: 1.45; color: var(--text); max-height: 9.5em; overflow: hidden; }
+#hover-card .hover-desc.loading { color: var(--text-hint); }
+#hover-card .hover-desc .spinner { width: .9em; height: .9em; vertical-align: -.1em; }

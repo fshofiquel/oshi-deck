@@ -10,7 +10,9 @@
 	height: 2.1em; padding: 0 .3em 0 0; background: var(--org-grad); font-size: .85em;
 }
 .stream-item .org-band::-webkit-scrollbar { display: none; }
-.stream-item .org-band.neutral { padding-left: .3em; }
+/* the pills (karaoke, events, language, collab...): a row of their own under the band, wrapping when
+   there are many - never cut off by a wide label */
+.stream-item .pill-row { display: flex; flex-wrap: wrap; align-items: center; gap: .3em; padding: .3em .3em .25em; font-size: .85em; background: #1b1b1b; }
 
 /* label: company logo / own logo or picture + oshi mark */
 .stream-item .org-band > .org-badge {
@@ -61,9 +63,9 @@ body.cards-small .flag-pill.karaoke .long,
 body.cards-small .flag-pill.unarchived .long,
 body.cards-small .flag-pill.big .long,
 body.cards-small .flag-pill.members .long,
-.stream-item .org-band:has(.flag-pill.karaoke, .flag-pill.big) .flag-pill.members .long { display: none; }
+.stream-item .pill-row:has(.flag-pill.karaoke, .flag-pill.big) .flag-pill.members .long { display: none; }
 body.cards-small .flag-pill.members .short,
-.stream-item .org-band:has(.flag-pill.karaoke, .flag-pill.big) .flag-pill.members .short { display: inline; }
+.stream-item .pill-row:has(.flag-pill.karaoke, .flag-pill.big) .flag-pill.members .short { display: inline; }
 
 /* big events + karaoke: glow in the event's colour (--event-color); unarchived pulses red */
 .stream-item.big-event > .preview { box-shadow: 0 0 0 2px var(--event-color), 0 0 16px 3px color-mix(in srgb, var(--event-color) 60%, transparent); }
