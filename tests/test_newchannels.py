@@ -132,6 +132,9 @@ try:
     nxt = job2._next()
     check(nxt and nxt[0] == "Solo Talent", "next due: the talent never fetched")
     job2.cache["talents"]["Solo Talent"] = {"fetched": time.time(), "links": [], "x": None}
+    check(job2._next()[0] == "Solo Talent", "an entry from before 1.22 (no 'graduated' field) is read again first")
+    for t in job2.cache["talents"].values():
+        t.setdefault("graduated", None)
     check(job2._next() is None, "nothing due within a week")
     job2.cache["talents"]["Main Talent"]["fetched"] = time.time() - 8 * 86400
     check(job2._next()[0] == "Main Talent", "weekly re-check")
