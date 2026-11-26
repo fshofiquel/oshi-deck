@@ -114,16 +114,39 @@ S.translations = {};         // post id -> "busy" | {text, source} | {error}
 S.feedById = {};
 // Translate button: X's language tag when it has one; otherwise text in a non-Latin script
 const NO_TRANSLATE = new Set(["en", "und", "zxx", "qme", "qam", "qht", "qst", "art"]);
+// posts without a language tag (YouTube posts, tweets saved before 1.26): non-Latin script, or Latin
+// text that doesn't read as English (Indonesian, Spanish...) - judged by common words
+const EN_WORDS = new Set(("the and is are to you i a of in it for on with this that my we be will was have "
+	+ "your me so at just thank thanks today stream tonight tomorrow everyone see what can do not but all "
+	+ "from about love here how its it's i'm im don't dont come watch new happy birthday now live hour hours "
+	+ "day days has had started up wake give us our only left like or something check show oh wow we're very "
+	+ "much more one two last first time going get got let let's lets who when where why there they them he "
+	+ "she his her if out no yes good morning night play playing game hurry remain remains").split(" "));
+const ID_WORDS = new Set(("yang dan di ini itu aku kamu untuk dengan ada nanti jam hari sudah belum aja "
+	+ "lagi juga kalian terima kasih semua mau bisa jangan banget dong sama ke dari buat kita gak nggak "
+	+ "tidak akan malam besok siang selamat").split(" "));
+function looksEnglish(text) {
+	const words = (text.toLowerCase().replace(/https?:\/\/\S+|[@#]\S+/g, " ").match(/\p{L}[\p{L}']*/gu) || []);
+	let en = 0, id = 0;
+	for (const w of words) { if (EN_WORDS.has(w)) en++; if (ID_WORDS.has(w)) id++; }
+	if (id >= 2 && id >= en) return false;
+	if (words.length < 6) return id === 0;                   // too little to tell: only with Indonesian words
+	return en / words.length >= 0.12;
+}
 function needsTranslate(p) {
 	if (!p.text || !p.text.trim()) return false;
 	if (p.lang) return !NO_TRANSLATE.has(p.lang);
-	return /(?!\p{Script=Latin})(?!\p{Script=Common})(?!\p{Script=Inherited})\p{L}/u.test(p.text);
+	if (/(?!\p{Script=Latin})(?!\p{Script=Common})(?!\p{Script=Inherited})\p{L}/u.test(p.text)) return true;
+	return !looksEnglish(p.text);
 }
 function langName(code) {
 	try { return new Intl.DisplayNames(["en"], { type: "language" }).of(code) || code; } catch (e) { return code || "another language"; }
 }
 function translateBox(p) {
 	const t = S.translations[p.id];
+	if (t && t.text && t.source === "en") {
+		return `<div class="tw-tr-link">This post is already in English <a data-action="post-tr-hide" data-id="${esc(p.id)}">OK</a></div>`;
+	}
 	if (t && t.text) {
 		return `<div class="tw-tr"><div class="tw-tr-h"><i class="fa fa-language"></i> Translated from ${esc(langName(t.source))}
 			<a data-action="post-tr-hide" data-id="${esc(p.id)}">Hide</a></div>${tweetText(t.text)}</div>`;

@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.26.1 - 2026-11-25
+- Translate: Indonesian (and other Latin-script languages) now get the Translate link too on YouTube posts and on tweets saved before 1.26 - judged by common English / Indonesian words. Tweets go by X's own language tag, which recent tweets pick up within about 3 hours. A post that turns out to be English says so.
+
 ## 1.26.0 - 2026-11-25
 - Posts: a Translate link on tweets and YouTube posts that aren't in English - the English translation shows right under the original (Hide to close it). Uses Google Translate's free web service: only the post you translate is sent, no account needed. If Google is limiting requests, the link offers translate.google.com in the browser instead. Tweets use X's own language tag (from new tweets on); YouTube posts get the link when they're written in a non-Latin script (Japanese, Korean, Chinese...).
 
