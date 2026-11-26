@@ -4,6 +4,13 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.22.0 - 2026-11-25
+- Graduated talents: their channels get a "Graduated" badge and nothing checks them any more (live status, notifications, profile / logo / tweet / new-channel lookups). Detected from their VTuber wiki page (retirement date) or Holodex (inactive); right-click > Mark as graduated / Mark as active to correct it.
+- Unfollowing a talent with several channels (e.g. YouTube + Twitch) unfollows all of them, after a confirmation listing them; right-click a single platform row to unfollow only that one.
+- New channels: a "Follow all" button; a channel that can't be followed shows why in its row.
+- Fixed: some YouTube channels (e.g. sub channels without a videos tab) couldn't be followed - "could not find that channel".
+- Tweets page redesigned: a centered feed of cards (avatar, name + logo, @handle, time, quote, image grid), always newest first with day headings, company filter chips.
+
 ## 1.21.0 - 2026-11-25
 - New channels of talents you follow: about weekly the app checks their VTuber wiki and official pages for channels you don't follow (e.g. a YouTuber who started a Twitch channel). They're listed at the top of Followed > Channels with Follow (also links it to the talent) and Dismiss, with a notification when one is found (Settings > Notifications > Talents).
 - Tweets (new page, off until you turn it on): the talents' own tweets - text, quote tweets, their threads, optionally replies to others; no retweets - newest first, with a company filter. It reads X through the X account you sign in with (a spare account is recommended) using gallery-dl, slowly on purpose; their X accounts come from their wiki / official pages.

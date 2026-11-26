@@ -125,26 +125,48 @@ main.content > header h2.with-logo img.talent-logo { height: 2.8rem; max-width: 
 .new-channels .nc-text a { color: var(--accent-light); cursor: pointer; margin-left: .3em; }
 .new-channels .nc-more { display: inline-block; margin-top: .4rem; color: var(--accent-light); cursor: pointer; }
 
-/* Tweets page (js/discover.js) */
-.tw-intro { max-width: 46rem; padding: .8rem 1rem; background: #232323; border: 1px solid #3a3a3a; line-height: 1.5; }
-.tw-intro .tw-steps { display: flex; gap: .8rem; align-items: center; margin-top: .6rem; }
-.tw-status { color: var(--text-hint); font-size: .85rem; margin: .2rem 0 .6rem; }
+/* Tweets page (js/discover.js): a centered feed of cards, day headings, company chips */
+.tw-intro { max-width: 46rem; padding: 1rem 1.2rem; background: #242424; border: 1px solid #383838; border-radius: .6rem; line-height: 1.55; }
+.tw-intro .tw-steps { display: flex; gap: .8rem; align-items: center; margin-top: .7rem; }
+.tw-wrap { max-width: 40rem; margin: 0 auto; }
+.tw-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .2rem 0 .6rem; }
+.tw-chip { border: 1px solid #3c3c3c; background: #242424; color: var(--text-alt); border-radius: 1rem; padding: .2rem .75rem; font: inherit; font-size: .85rem; cursor: pointer; }
+.tw-chip small { opacity: .55; margin-left: .25em; }
+.tw-chip:hover { border-color: var(--accent-light); }
+.tw-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.tw-status { color: var(--text-hint); font-size: .8rem; margin: 0 0 .8rem; }
 .tw-status .fa-exclamation-triangle { color: #f0a020; }
-.tw-org { margin-bottom: .6rem; }
-ul.tweets { list-style: none; margin: 0; padding: 0; max-width: 46rem; }
-li.tweet { display: flex; gap: .7rem; padding: .7rem .4rem; border-bottom: 1px solid #2c2c2c; cursor: pointer; }
-li.tweet:hover { background: #262626; }
-li.tweet .tw-av { width: 2.6rem; height: 2.6rem; border-radius: 50%; object-fit: cover; flex-shrink: 0; background: #333; }
+ul.tweets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
+ul.tweets .tw-day { position: sticky; top: 0; z-index: 1; margin: .6rem 0 0; padding: .3rem 0; font-size: .8rem; font-weight: 600;
+	letter-spacing: .06em; text-transform: uppercase; color: var(--text-hint); background: var(--bg); }
+li.tweet { display: flex; gap: .8rem; padding: .85rem 1rem; background: #242424; border: 1px solid #333; border-radius: .7rem;
+	cursor: pointer; transition: border-color .12s, background .12s; }
+li.tweet:hover { background: #282828; border-color: #4a4a4a; }
+li.tweet .tw-av { width: 2.9rem; height: 2.9rem; border-radius: 50%; object-fit: cover; background: #333; display: block; }
 li.tweet .tw-body { min-width: 0; flex: 1; }
-li.tweet .tw-head { display: flex; align-items: center; gap: .45rem; color: var(--text-alt); }
-li.tweet .tw-head b { color: #fff; font-weight: 500; }
-li.tweet .tw-head img.talent-logo { height: 1.4em; max-width: 9em; }
-li.tweet .tw-handle, li.tweet .tw-time { color: var(--text-hint); font-size: .85rem; }
-li.tweet .tw-time { margin-left: auto; }
-li.tweet .tw-reply { color: var(--text-hint); font-size: .8rem; margin: .1rem 0; }
-li.tweet .tw-text { color: var(--text-alt); line-height: 1.45; margin-top: .2rem; word-wrap: break-word; }
-li.tweet .tw-text a, li.tweet .tw-quote a { color: #8cc8ff; }
-li.tweet .tw-quote { margin-top: .4rem; padding: .4rem .6rem; border: 1px solid #3a3a3a; border-radius: .4rem; font-size: .9rem; color: var(--text); }
-li.tweet .tw-media { display: grid; gap: .3rem; margin-top: .45rem; grid-template-columns: repeat(2, 1fr); }
+li.tweet .tw-head { display: flex; align-items: center; gap: .45rem; min-width: 0; }
+li.tweet .tw-name { color: #fff; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 14rem; }
+li.tweet img.talent-logo.tw-logo { height: 1.25em; max-width: 7em; opacity: .95; }
+li.tweet .tw-meta { color: var(--text-hint); font-size: .85rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+li.tweet .tw-x { margin-left: auto; color: #555; }
+li.tweet .tw-reply { color: var(--text-hint); font-size: .8rem; margin: .15rem 0 0; }
+li.tweet .tw-text { color: #e4e4e4; font-size: .98rem; line-height: 1.55; margin-top: .3rem; word-wrap: break-word; white-space: normal; }
+li.tweet .tw-text a, li.tweet .tw-quote a { color: #6fb6ff; }
+li.tweet .tw-quote { margin-top: .55rem; padding: .55rem .75rem; border: 1px solid #3a3a3a; border-radius: .6rem; font-size: .9rem; color: var(--text-alt); background: #1f1f1f; }
+li.tweet .tw-quote .tw-qh { color: var(--text-hint); font-size: .8rem; margin-bottom: .15rem; }
+li.tweet .tw-media { display: grid; gap: 2px; margin-top: .6rem; border-radius: .7rem; overflow: hidden; grid-template-columns: 1fr 1fr; }
 li.tweet .tw-media.n1 { grid-template-columns: 1fr; }
-li.tweet .tw-media img { width: 100%; max-height: 18rem; object-fit: cover; border-radius: .4rem; }
+li.tweet .tw-media .tw-m { aspect-ratio: 16 / 10; background: #1b1b1b; }
+li.tweet .tw-media.n1 .tw-m { aspect-ratio: auto; max-height: 26rem; }
+li.tweet .tw-media.n3 .tw-m:first-child { grid-row: span 2; aspect-ratio: auto; }
+li.tweet .tw-media img { width: 100%; height: 100%; object-fit: cover; display: block; }
+li.tweet .tw-media.n1 img { max-height: 26rem; object-fit: contain; background: #111; }
+/* new channels: Follow all + errors per row */
+.new-channels h3 .nc-all { float: right; }
+.new-channels .nc-row { flex-wrap: wrap; }
+.new-channels .nc-error { flex-basis: 100%; color: #f0a020; font-size: .82rem; padding-left: 1.6rem; }
+
+/* graduated talents (js/talentlink.js) + unfollow-talent dialog */
+.channel-item .grad-badge { margin-left: auto; padding: 0 .45em; border-radius: .3em; font-size: .75rem; font-weight: 600; background: #3b3350; color: #cdb8ff; white-space: nowrap; }
+.unfollow-list { list-style: none; margin: .3rem 0 .6rem; padding: 0; }
+.unfollow-list li { padding: .15rem 0; color: var(--text-alt); }

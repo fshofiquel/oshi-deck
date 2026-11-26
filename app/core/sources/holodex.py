@@ -214,7 +214,7 @@ class Holodex(BackgroundJob):
             except ValueError:
                 d = {}
             entry.update(tracked=bool(d.get("id")), org=d.get("org"), suborg=d.get("suborg"),
-                         group=d.get("group"), lang=d.get("lang"))
+                         group=d.get("group"), lang=d.get("lang"), inactive=bool(d.get("inactive")))
         else:
             # server trouble: keep what we knew (tracked / org / group), try again later
             with self._lock:

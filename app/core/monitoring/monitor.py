@@ -56,6 +56,7 @@ class Monitor:
         self.streams = {}                   # key -> stream dict
         self.schedule = {}                  # key -> upcoming stream beyond the Upcoming window (calendar)
         self.history = history              # core.monitoring.history.History (past streams) or None = off
+        self.active_fn = None               # fn(follows) -> the ones to check (graduated talents left out)
         self._hist_live = None              # keys recorded as live at the last check
         self.channel_status = {}            # provider:id -> live|upcoming|offline|gone|error
         self.last_check = 0
@@ -272,6 +273,11 @@ class Monitor:
     # ---------------------------------------------------------------- check
     def _check(self):
         follows = self.follows.all()
+        if self.active_fn is not None:                  # graduated talents: not checked at all
+            try:
+                follows = self.active_fn(follows)
+            except Exception:
+                pass
         yt = [f for f in follows if f["provider"] == "youtube"]
         tw = [f for f in follows if f["provider"] == "twitch"]
         key = (self.settings.get("youtube_api_key") or "").strip()

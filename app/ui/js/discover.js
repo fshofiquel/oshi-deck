@@ -3,6 +3,7 @@
 "use strict";
 
 S.newChannels = [];
+S.newChannelErrors = {};     // key -> why following it failed
 S.newChannelsOpen = false;
 
 function newChannelsPanel() {
@@ -18,10 +19,12 @@ function newChannelsPanel() {
 				<a data-action="open-url" data-url="${esc(c.url)}" title="${esc(c.url)}">${esc(handle)}</a></span>
 			<button type="button" class="btn btn-success icon-and-text small" data-action="nc-follow" data-key="${esc(c.key)}"><i class="fa fa-heart-o"></i>Follow</button>
 			<button type="button" class="btn btn-default small" data-action="nc-dismiss" data-key="${esc(c.key)}" title="Not interested - don't show it again"><i class="fa fa-times"></i></button>
+			${S.newChannelErrors[c.key] ? `<div class="nc-error"><i class="fa fa-exclamation-triangle"></i> ${esc(S.newChannelErrors[c.key])}</div>` : ""}
 		</li>`;
 	}).join("");
 	const more = list.length > 4 ? `<a class="nc-more" data-action="nc-toggle">${S.newChannelsOpen ? "Show fewer" : `Show all ${list.length}`}</a>` : "";
-	return `<section class="new-channels"><h3><i class="fa fa-plus-circle"></i> New channels of talents you follow <small>${list.length}</small></h3>
+	const all = list.length > 1 ? `<button type="button" class="btn btn-success icon-and-text small nc-all" data-action="nc-follow-all" ${S.ncBusy ? "disabled" : ""}><i class="fa fa-heart"></i>${S.ncBusy ? esc(S.ncBusy) : `Follow all ${list.length}`}</button>` : "";
+	return `<section class="new-channels"><h3><i class="fa fa-plus-circle"></i> New channels of talents you follow <small>${list.length}</small>${all}</h3>
 		<p class="nc-hint">From their VTuber wiki and official pages - channels you don't follow yet (e.g. a Twitch channel next to their YouTube one).</p>
 		<ul>${rows}</ul>${more}</section>`;
 }
@@ -40,10 +43,10 @@ Object.assign(ACTIONS, {
 		if (r.ok) {
 			S.follows = r.follows || S.follows;
 			S.newChannels = r.new_channels || S.newChannels.filter(c => c.key !== el.dataset.key);
+			delete S.newChannelErrors[el.dataset.key];
 			toast(`Following ${(r.entry && r.entry.name) || "the channel"}`);
 		} else {
-			el.disabled = false;
-			toast(r.message || "Couldn't follow it");
+			S.newChannelErrors[el.dataset.key] = r.message || "Couldn't follow it";
 		}
 		render(false);
 	},
@@ -52,6 +55,27 @@ Object.assign(ACTIONS, {
 		render(false);
 	},
 	"nc-toggle": () => { S.newChannelsOpen = !S.newChannelsOpen; render(false); },
+	"nc-follow-all": async () => {
+		if (S.ncBusy) return;
+		const keys = (S.newChannels || []).map(c => c.key);
+		let ok = 0;
+		try {
+		for (let i = 0; i < keys.length; i++) {
+			S.ncBusy = `Following ${i + 1} of ${keys.length}...`;
+			render(false);
+			try {
+				const r = await api().follow_new_channel(keys[i]);
+				if (r.ok) { ok++; S.follows = r.follows || S.follows; delete S.newChannelErrors[keys[i]]; if (r.new_channels) S.newChannels = r.new_channels; }
+				else S.newChannelErrors[keys[i]] = r.message || "Couldn't follow it";
+			} catch (e) { S.newChannelErrors[keys[i]] = "Couldn't follow it"; }
+		}
+		} finally {
+			S.ncBusy = null;
+		}
+		const failed = keys.length - ok;
+		toast(failed ? `Followed ${ok} - ${failed} couldn't be followed (see the list)` : `Followed all ${ok}`);
+		render(false);
+	},
 });
 
 // Settings > Notifications
@@ -95,23 +119,38 @@ function tweetText(t) {
 	// links clickable, the rest as plain text
 	return esc(t || "").replace(/https?:\/\/[^\s<]+?(?=&quot;|&#39;|[\s<]|$)/g, u => `<a data-action="open-url" data-url="${u}">${u.replace(/^https?:\/\//, "").slice(0, 40)}${u.length > 48 ? "..." : ""}</a>`).replace(/\n/g, "<br>");
 }
+function tweetOrg(t) { return (S.tags.channels[(t.key || "").split(":")[1]] || {}).org || ""; }
 function tweetCard(t) {
 	const key = t.key || "";
 	const f = followOf(key) || {};
 	const av = typeof avatarFor === "function" ? avatarFor(key, f.avatar) : f.avatar;
-	const logo = typeof talentLogoImg === "function" ? talentLogoImg(key, t.name || f.name) : "";
-	const media = (t.media || []).slice(0, 4).map(u => `<img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">`).join("");
+	const name = t.name || f.name || t.handle;
+	const logo = typeof talentLogoImg === "function" ? talentLogoImg(key, name, "tw-logo") : "";
+	const media = (t.media || []).slice(0, 4);
+	const grid = media.length ? `<div class="tw-media n${media.length}">${media.map(u =>
+		`<div class="tw-m"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>`).join("")}</div>` : "";
 	const quote = t.quote && (t.quote.text || t.quote.handle)
-		? `<div class="tw-quote">${t.quote.handle ? `<b>@${esc(t.quote.handle)}</b> ` : ""}${tweetText(t.quote.text)}</div>` : "";
+		? `<div class="tw-quote">${t.quote.handle ? `<div class="tw-qh">@${esc(t.quote.handle)}</div>` : ""}<div>${tweetText(t.quote.text)}</div></div>` : "";
 	return `<li class="tweet" data-action="open-url" data-url="${esc(t.url)}" title="Open on X">
-		${av ? `<img class="tw-av" src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<div class="tw-av"></div>`}
+		<div class="tw-left">${av ? `<img class="tw-av" src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<div class="tw-av"></div>`}</div>
 		<div class="tw-body">
-			<div class="tw-head">${logo || `<b>${esc(t.name || f.name || t.handle)}</b>`}<span class="tw-handle">@${esc(t.handle)}</span>
-				<span class="tw-time" title="${esc(fmtDate(t.date))}">${tweetAgo(t.date)}</span></div>
-			${t.is_reply && t.reply_to ? `<div class="tw-reply"><i class="fa fa-reply"></i> to @${esc(t.reply_to)}</div>` : ""}
+			<div class="tw-head">
+				<span class="tw-name">${esc(name)}</span>${logo}
+				<span class="tw-meta">@${esc(t.handle)} &middot; <span title="${esc(fmtDate(t.date))}">${tweetAgo(t.date)}</span></span>
+				<i class="fa fa-twitter tw-x"></i>
+			</div>
+			${t.is_reply && t.reply_to ? `<div class="tw-reply"><i class="fa fa-reply"></i> Replying to @${esc(t.reply_to)}</div>` : ""}
 			<div class="tw-text">${tweetText(t.text)}</div>
-			${quote}${media ? `<div class="tw-media n${Math.min(4, (t.media || []).length)}">${media}</div>` : ""}
+			${quote}${grid}
 		</div></li>`;
+}
+function tweetDay(ts) {
+	const d = new Date(ts * 1000), t = new Date();
+	const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+	const diff = Math.round((day(t) - day(d)) / 86400000);
+	if (diff === 0) return "Today";
+	if (diff === 1) return "Yesterday";
+	return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 }
 
 async function loadTweets(force) {
@@ -152,13 +191,25 @@ function renderTweets() {
 	}
 	const status = tweetStatus(S.tweets.activity || {});
 	let list = S.tweets.list;
-	if (list === null) return head + status + `<div class="loading-big"><span class="spinner"></span></div>`;
-	const orgs = [...new Set(list.map(t => (S.tags.channels[(t.key || "").split(":")[1]] || {}).org).filter(Boolean))].sort();
-	const orgSel = orgs.length ? `<select class="tag-select tw-org" data-tw-org><option value="">All companies</option>${orgs.map(o => `<option ${S.tweets.org === o ? "selected" : ""}>${esc(o)}</option>`).join("")}</select>` : "";
-	if (S.tweets.org) list = list.filter(t => (S.tags.channels[(t.key || "").split(":")[1]] || {}).org === S.tweets.org);
-	const body = list.length ? `<ul class="tweets">${list.map(tweetCard).join("")}</ul>`
+	if (list === null) return head + `<div class="tw-wrap">${status}<div class="loading-big"><span class="spinner"></span></div></div>`;
+	// newest first, always (the backend sorts too - this keeps the page right whatever order data arrives in)
+	list = list.slice().sort((a, b) => (b.date || 0) - (a.date || 0) || String(b.id).localeCompare(String(a.id)));
+	const counts = {};
+	list.forEach(t => { const o = tweetOrg(t); if (o) counts[o] = (counts[o] || 0) + 1; });
+	const chips = Object.keys(counts).length > 1 ? `<div class="tw-chips">
+		<button type="button" class="tw-chip ${S.tweets.org ? "" : "on"}" data-action="tw-org" data-org="">All <small>${list.length}</small></button>
+		${Object.keys(counts).sort().map(o => `<button type="button" class="tw-chip ${S.tweets.org === o ? "on" : ""}" data-action="tw-org" data-org="${esc(o)}">${esc(o)} <small>${counts[o]}</small></button>`).join("")}
+	</div>` : "";
+	if (S.tweets.org) list = list.filter(t => tweetOrg(t) === S.tweets.org);
+	let html = "", day = "";
+	for (const t of list) {
+		const d = tweetDay(t.date || 0);
+		if (d !== day) { html += `<li class="tw-day">${esc(d)}</li>`; day = d; }
+		html += tweetCard(t);
+	}
+	const body = list.length ? `<ul class="tweets">${html}</ul>`
 		: `<p class="cal-empty">No tweets yet - the first ones show up as accounts are read (it's slow on purpose).</p>`;
-	return head + status + orgSel + body;
+	return head + `<div class="tw-wrap">${chips}${status}${body}</div>`;
 }
 ROUTES["tweets"] = renderTweets;
 
@@ -166,6 +217,7 @@ Object.assign(ACTIONS, {
 	"tw-enable": async () => { S.settings = await api().save_settings({ tweets_enabled: !S.settings.tweets_enabled }); loadTweets(true); render(false); },
 	"tw-replies": async () => { S.settings = await api().save_settings({ tweets_replies: !S.settings.tweets_replies }); render(false); },
 	"tw-refresh": () => loadTweets(true),
+	"tw-org": el => { S.tweets.org = el.dataset.org || ""; render(false); },
 });
 document.addEventListener("change", e => {
 	if (e.target.matches("[data-tw-org]")) { S.tweets.org = e.target.value; render(false); }

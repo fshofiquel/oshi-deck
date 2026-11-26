@@ -21,7 +21,7 @@ import requests
 
 from core.common.job import LookupJob
 from core.desktop.settings import DATA_DIR
-from core.sources.vtwiki import API as WIKI_API, _field
+from core.sources.vtwiki import API as WIKI_API, _field, _strip_markup
 
 CACHE_FILE = os.path.join(DATA_DIR, "newchannels.json")
 TTL = 7 * 86400
@@ -132,6 +132,16 @@ def _url(link):
     if p == "twitch":
         return f"https://www.twitch.tv/{v}"
     return f"https://x.com/{v}"
+
+
+def retirement(value):
+    """The wiki's retirement_date, or None: only a value with a year that isn't in the future counts
+    ("N/A", "TBD", "Active", a planned date... don't)."""
+    text = _strip_markup(value or "").strip(" -")
+    years = [int(y) for y in re.findall(r"(?<!\d)(19\d\d|20\d\d)(?!\d)", text)]
+    if not years or min(years) > int(time.strftime("%Y")):
+        return None
+    return text[:40]
 
 
 def _x_of(links):
@@ -281,7 +291,7 @@ class NewChannels(LookupJob):
         wt = self._wikitext(page)
         links = parse_links(_field(wt, "channel")) + parse_links(_field(wt, "social_media"))
         links += [l for l in self._profile_links(keys) if l not in links]
-        return {"fetched": time.time(), "x": _x_of(links),
+        return {"fetched": time.time(), "x": _x_of(links), "graduated": retirement(_field(wt, "retirement_date")),
                 "links": [link_key(l) for l in links if l[0] in ("youtube", "twitch")]}
 
     def _wikitext(self, title):

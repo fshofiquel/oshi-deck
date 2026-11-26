@@ -1337,7 +1337,8 @@ document.addEventListener("contextmenu", e => {
 			{ icon: "fa-clipboard", label: "Copy channel URL", run: () => { api().copy(url); toast("Copied"); } },
 			"-",
 			following
-				? { icon: "fa-heart", label: "Unfollow", run: async () => { S.follows = await api().unfollow(c.provider, c.id); render(false); } }
+				? { icon: "fa-heart", label: typeof unfollowLabel === "function" ? unfollowLabel(c, e.target) : "Unfollow",
+					run: async () => { if (typeof unfollowFlow === "function") return unfollowFlow(c, e.target); S.follows = await api().unfollow(c.provider, c.id); render(false); } }
 				: { icon: "fa-heart-o", label: "Follow", run: async () => { S.follows = await api().follow(c); render(false); } },
 			{ icon: "fa-ban", label: "Block channel", run: () => blockChannel(`${c.provider}:${c.id}`, c.name) },
 			...(typeof talentMenuItems === "function" ? talentMenuItems(`${c.provider}:${c.id}`, c.name) : []),

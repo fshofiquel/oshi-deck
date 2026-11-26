@@ -76,15 +76,15 @@ class VTuberApi:
 
     def new_channels(self):
         """Channels of followed talents you don't follow yet."""
-        return self._app.newchannels.candidates()
+        return self._app.new_channel_candidates()
 
     def dismiss_new_channel(self, key):
         self._app.newchannels.dismiss(key)
-        return self._app.newchannels.candidates()
+        return self._app.new_channel_candidates()
 
     def follow_new_channel(self, key):
         """Follow a found channel and link it to its talent right away."""
-        cand = next((c for c in self._app.newchannels.candidates() if c.get("key") == key), None)
+        cand = next((c for c in self._app.new_channel_candidates() if c.get("key") == key), None)
         if not cand:
             return {"ok": False, "message": "That channel isn't in the list any more."}
         r = self.add_channel(cand["url"])
@@ -96,7 +96,7 @@ class VTuberApi:
             if (want_id and str(e.get("id", "")).lower() == want_id) or (want_h and got_h == want_h):
                 self._app.talents.link(cand["from_key"], f"{e['provider']}:{e['id']}")
                 self._app._emit_talents()
-        r["new_channels"] = self._app.newchannels.candidates()
+        r["new_channels"] = self._app.new_channel_candidates()
         return r
 
     def tweets(self, since=None):
@@ -105,6 +105,26 @@ class VTuberApi:
 
     def tweets_activity(self):
         return self._app.tweets.activity()
+
+    def graduated(self):
+        """{followed key: reason} of graduated talents' channels."""
+        return self._app.graduation.all()
+
+    def mark_graduated(self, key, graduated):
+        """True = graduated, False = active, None = automatic again."""
+        r = self._app.graduation.mark(key, graduated)
+        self._app.monitor.refresh()
+        return r
+
+    def unfollow_talent(self, key):
+        """Unfollow every channel of the talent this channel belongs to."""
+        main = self._app.talents.mapping().get(key)
+        keys = (self._app.talents.groups().get(main) or [key]) if main else [key]
+        for k in keys:
+            provider, cid = k.split(":", 1)
+            self._app.follows.remove(provider, cid)
+        self._app._emit_talents()
+        return self._app.follows.all()
 
     def talent_logos(self):
         cur = self._app.talentlogos.logos()

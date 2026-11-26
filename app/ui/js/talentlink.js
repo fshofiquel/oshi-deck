@@ -7,6 +7,7 @@
 S.talentGroups = {};         // main key -> [channel keys]
 S.talentMap = {};            // channel key -> main key
 S.avatars = {};              // channel key -> blob: URL of the local avatar copy
+S.graduated = {};            // channel key -> why it counts as graduated (core/sources/graduation.py)
 
 function canonicalKey(key) { return (key && S.talentMap[key]) || key; }
 
@@ -71,6 +72,8 @@ channelItem = function (c, opts) {
 	let html = _channelItemNoLink(c, opts);
 	const local = c && S.avatars[key];
 	if (local && c.avatar) html = html.replace(`<img src="${esc(c.avatar)}"`, () => `<img src="${esc(local)}"`);
+	const grad = c && (S.graduated[key] || (c._linked || []).map(x => S.graduated[followKey(x)]).find(Boolean));
+	if (grad) html = html.replace(/<\/header>/, () => `<span class="grad-badge" title="${esc(grad)} - not checked any more (right-click > Mark as active)"><i class="fa fa-graduation-cap"></i> Graduated</span></header>`);
 	if (c && c._linked && c._linked.length) {
 		const rows = [c, ...c._linked].map(platformRow).join("");
 		html = html.replace(/(<div class="text">[\s\S]*?<\/header>)/, (m) => m + `<div class="talent-platforms">${rows}</div>`);
@@ -82,6 +85,9 @@ channelItem = function (c, opts) {
 function talentLinkMenuItems(key, name) {
 	if (!key || !followOf(key)) return [];
 	const items = [{ icon: "fa-link", label: "Link with another channel...", run: () => openLinkDialog(key, name) }];
+	items.push(S.graduated[key]
+		? { icon: "fa-undo", label: "Mark as active (check it again)", run: () => markGraduated(key, false) }
+		: { icon: "fa-graduation-cap", label: "Mark as graduated (stop checking)", run: () => markGraduated(key, true) });
 	if (S.talentMap[key]) items.push({ icon: "fa-chain-broken", label: "Unlink from this talent", run: async () => {
 		setTalents(await api().unlink_channel(key));
 		toast("Unlinked");
@@ -89,6 +95,49 @@ function talentLinkMenuItems(key, name) {
 	} });
 	return items;
 }
+async function markGraduated(key, value) {
+	S.graduated = (await api().mark_graduated(key, value)) || {};
+	toast(value ? "Marked as graduated - not checked any more" : "Marked as active - checked again");
+	render(false);
+}
+async function loadGraduated() {
+	try { S.graduated = (await api().graduated()) || {}; S._gradAt = Date.now(); } catch (e) { /* not ready */ }
+}
+
+// Unfollow: a talent with several channels -> all of them (after a confirmation), a single platform row -> just that one
+function talentChannelsOf(c, target) {
+	const key = `${c.provider}:${c.id}`;
+	const onRow = target && target.closest && target.closest(".talent-platform");
+	const main = S.talentMap[key];
+	if (onRow || !main) return [key];
+	return (S.talentGroups[main] || [key]).filter(k => S.follows.some(f => followKey(f) === k));
+}
+function unfollowLabel(c, target) {
+	const keys = talentChannelsOf(c, target);
+	return keys.length > 1 ? `Unfollow talent (all ${keys.length} channels)` : "Unfollow";
+}
+async function unfollowFlow(c, target) {
+	const keys = talentChannelsOf(c, target);
+	if (keys.length < 2) {
+		S.follows = await api().unfollow(c.provider, c.id);
+		render(false);
+		return;
+	}
+	S.unfollowKey = `${c.provider}:${c.id}`;
+	const names = keys.map(k => { const f = followOf(k) || {}; return `<li><i class="fa ${providerIcon(f.provider)}"></i> ${esc(f.name || k)}</li>`; }).join("");
+	confirmModal(`Unfollow ${esc(c.name || "this talent")}?`,
+		`<p>This unfollows all their channels:</p><ul class="unfollow-list">${names}</ul>
+		<p class="hint">To unfollow just one platform, right-click its row in the channel entry.</p>`,
+		`<button type="button" class="btn btn-danger icon-and-text" data-action="unfollow-talent"><i class="fa fa-heart"></i>Unfollow all ${keys.length}</button>
+		 <button type="button" class="btn btn-default icon-and-text" data-action="modal-dismiss"><i class="fa fa-times"></i>Cancel</button>`);
+}
+ACTIONS["unfollow-talent"] = async () => {
+	S.follows = await api().unfollow_talent(S.unfollowKey);
+	closeModal();
+	toast("Unfollowed");
+	render(false);
+};
+
 function openLinkDialog(key, name) {
 	S.linkKey = key;
 	const others = S.follows.filter(f => followKey(f) !== key)
@@ -127,6 +176,7 @@ talentMenuItems = function (key, name) {
 async function loadTalentsAndAvatars() {
 	try { setTalents(await api().talents()); } catch (e) { /* backend not ready */ }
 	try { addAvatars(await api().avatars()); } catch (e) { /* backend not ready */ }
+	await loadGraduated();
 	render(false);
 }
 const _evtBeforeLink = window.__evt;
@@ -139,4 +189,5 @@ window.__evt = (name, data) => {
 	}
 	_evtBeforeLink(name, data);
 	if (name === "monitor" && !S._talentsAsked) { S._talentsAsked = true; loadTalentsAndAvatars(); }
+	else if (name === "monitor" && Date.now() - (S._gradAt || 0) > 600000) loadGraduated();      // every 10 min
 };

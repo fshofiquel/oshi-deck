@@ -109,16 +109,20 @@ class App:
         # channels of followed talents that you don't follow yet (e.g. they started a Twitch channel)
         self.newchannels = NewChannels(self.vtwiki, self.profiles, on_update=self._on_new_channels)
         self.newchannels.on_activity = lambda a: self.emit("newchannels-activity", a)
+        from core.sources.graduation import Graduation
+        # graduated talents: a badge, and nothing checks them any more (data/graduated.json = your marks)
+        self.graduation = Graduation(self.follows.all, self.talents, self.vtwiki, self.newchannels, self.holodex)
         from core.sources.tweets import Tweets
         # followed talents' own tweets via your X sign-in + gallery-dl (off until switched on)
         self.tweets = Tweets(self.settings, self.log, lambda n: self.emit("tweets", n),
-                             self.newchannels.x_handles, X_COOKIES)
+                             self._active_x_handles, X_COOKIES)
         self.tweets.on_activity = lambda a: self.emit("tweets-activity", a)
         self.talentlogos.on_activity = lambda a: self.emit("talent-logos-activity", a)
         from core.monitoring.history import History
         self.history = History()      # past streams for the calendar (data/history.json)
         self.monitor = Monitor(self.settings, self.follows, self._on_monitor, self._on_went_live, self.log,
                                history=self.history)
+        self.monitor.active_fn = self.graduation.active     # graduated talents aren't checked
         # Holodex's sweep finds your Holodex channels' streams, so their RSS is only an hourly backup
         self.holodex.on_streams = self.monitor.add_candidates
         self.monitor.covered_fn = self.holodex.covers
@@ -443,13 +447,14 @@ class App:
     def _on_new_channels(self):
         """A talent turned out to have a channel you don't follow: tell the UI, and notify once."""
         try:
-            self.emit("newchannels", self.newchannels.candidates())
+            self.emit("newchannels", self.new_channel_candidates())
         except Exception:
             return
         if not self.settings.get("notify") or not self.settings.get("notify_new_channels", True):
             return                      # not marked as announced: they're announced once it's switched on
         try:
-            fresh = self.newchannels.new_since_last_notified()
+            grad = self.graduation.all()
+            fresh = [c for c in self.newchannels.new_since_last_notified() if c.get("from_key") not in grad]
         except Exception:
             return
         if not fresh:
@@ -461,6 +466,19 @@ class App:
         else:
             title, text = f"{len(fresh)} new channels of talents you follow", ", ".join(what(c) for c in fresh[:4])
         system.notify(title, text, None, f"{system.PROTOCOL}://open/user.followedChannels")
+
+    def new_channel_candidates(self):
+        """New channels of followed talents - not of graduated ones."""
+        grad = self.graduation.all()
+        return [c for c in self.newchannels.candidates() if c.get("from_key") not in grad]
+
+    def active_follows(self):
+        """Followed channels that aren't graduated - what the background lookups look at."""
+        return self.graduation.active(self.follows.all())
+
+    def _active_x_handles(self):
+        grad = self.graduation.all()
+        return {k: h for k, h in (self.newchannels.x_handles() or {}).items() if k not in grad}
 
     def _emit_avatar(self, key):
         src = self.avatars.avatars().get(key)
@@ -1064,8 +1082,8 @@ def main():
         app.holodex.start(app.follows.all, lambda: app.monitor.state()["streams"])
         if app.settings.get("org_frames", True):
             app.vtwiki.start(app.follows.all, lambda: app.monitor.state()["streams"])
-        app.profiles.start(app.follows.all, lambda: app.monitor.state()["streams"])
-        app.talentlogos.start(app.follows.all)
+        app.profiles.start(app.active_follows, lambda: app.monitor.state()["streams"])
+        app.talentlogos.start(app.active_follows)
         app.avatars.start(app.follows.all)
         app.newchannels.start(app.follows.all)
         app.tweets.start()

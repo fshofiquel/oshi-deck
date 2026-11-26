@@ -4,6 +4,7 @@ Everything here runs with yt-dlp's defaults and no config files, so background
 checks never mark anything as watched (your yt-dlp.conf has --mark-watched).
 Only the actual playback in streaming.py uses your yt-dlp.exe + config + cookies.
 """
+import json
 import os
 import re
 import shutil
@@ -125,11 +126,50 @@ def resolve_channel(text):
         url = f"https://www.youtube.com/@{text}"
     with _ydl(extract_flat=True, playlist_items="0") as y:
         r = y.extract_info(url, download=False)
+        # some channels (e.g. without a videos tab) come back as a pointer to another URL: follow it once
+        if not (r.get("channel_id") or clean_channel_id(r.get("id") or "")) and r.get("_type") == "url" and r.get("url"):
+            try:
+                r = y.extract_info(r["url"], download=False) or r
+            except Exception:
+                pass
     cid = r.get("channel_id") or clean_channel_id(r.get("id") or "") or cid
+    name, handle, avatar = r.get("channel") or r.get("uploader") or "", r.get("uploader_id") or "", _avatar(r.get("thumbnails"))
+    if not cid:
+        # last resort: the channel page itself names its id (and title / picture)
+        page = _channel_page(url)
+        cid = page.get("id")
+        name, avatar = name or page.get("name", ""), avatar or page.get("avatar", "")
+        if cid and not handle and text.lstrip().startswith(("@", "http")):
+            m = re.search(r"/(@[^/?#]+)", url)
+            handle = m.group(1) if m else ""
     if not cid:
         raise ValueError("Could not find that YouTube channel")
-    return {"provider": "youtube", "id": cid, "name": r.get("channel") or r.get("uploader") or "",
-            "handle": r.get("uploader_id") or "", "avatar": _avatar(r.get("thumbnails"))}
+    return {"provider": "youtube", "id": cid, "name": name, "handle": handle, "avatar": avatar}
+
+
+def _channel_page(url):
+    """{id, name, avatar} from a channel page's metadata ({} when it can't be read)."""
+    import html
+    import requests
+    try:
+        r = requests.get(url, timeout=20, headers={"User-Agent": "Mozilla/5.0", "Accept-Language": "en"},
+                         cookies={"CONSENT": "YES+1"})
+        h = r.text if r.ok else ""
+    except requests.RequestException:
+        return {}
+    # the page's own channel (never just any id on the page - related channels are listed there too)
+    canon = re.search(r'<link rel="canonical" href="https://www\.youtube\.com/channel/(UC[\w-]{22})"', h)
+    m = re.search(r'"channelMetadataRenderer":\{"title":"((?:[^"\\]|\\.)*)".*?"externalId":"(UC[\w-]{22})"', h)
+    if m and canon and m.group(2) != canon.group(1):
+        m = None
+    if not m:
+        return {"id": canon.group(1)} if canon else {}
+    try:
+        name = json.loads('"' + m.group(1) + '"')
+    except ValueError:
+        name = m.group(1)
+    av = re.search(r'<meta property="og:image" content="([^"]+)"', h)
+    return {"id": m.group(2), "name": name, "avatar": html.unescape(av.group(1)) if av else ""}
 
 
 
