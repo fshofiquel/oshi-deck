@@ -105,6 +105,15 @@ class App:
         self.talents = Talents(self.vtwiki, self.follows.all)
         self._talents_sent = None
         self._talents_lock = threading.Lock()
+        from core.sources.newchannels import NewChannels
+        # channels of followed talents that you don't follow yet (e.g. they started a Twitch channel)
+        self.newchannels = NewChannels(self.vtwiki, self.profiles, on_update=self._on_new_channels)
+        self.newchannels.on_activity = lambda a: self.emit("newchannels-activity", a)
+        from core.sources.tweets import Tweets
+        # followed talents' own tweets via your X sign-in + gallery-dl (off until switched on)
+        self.tweets = Tweets(self.settings, self.log, lambda n: self.emit("tweets", n),
+                             self.newchannels.x_handles, X_COOKIES)
+        self.tweets.on_activity = lambda a: self.emit("tweets-activity", a)
         self.talentlogos.on_activity = lambda a: self.emit("talent-logos-activity", a)
         from core.monitoring.history import History
         self.history = History()      # past streams for the calendar (data/history.json)
@@ -207,6 +216,7 @@ class App:
                     except Exception:
                         pass
                     self.emit("x-account", True)
+                    self.tweets.poke()                 # the tweet feed can start now (if switched on)
                     return
             self.emit("x-account", os.path.isfile(X_COOKIES))
 
@@ -429,6 +439,28 @@ class App:
                 continue
             streams.append(dict(h, status="ended"))
         return {"streams": self.flagged(streams), "dates": self.talent_dates(start, end)}
+
+    def _on_new_channels(self):
+        """A talent turned out to have a channel you don't follow: tell the UI, and notify once."""
+        try:
+            self.emit("newchannels", self.newchannels.candidates())
+        except Exception:
+            return
+        if not self.settings.get("notify") or not self.settings.get("notify_new_channels", True):
+            return                      # not marked as announced: they're announced once it's switched on
+        try:
+            fresh = self.newchannels.new_since_last_notified()
+        except Exception:
+            return
+        if not fresh:
+            return
+        def what(c):
+            return f"{c.get('name') or c.get('talent')} on {'Twitch' if c.get('provider') == 'twitch' else 'YouTube'}"
+        if len(fresh) == 1:
+            title, text = "New channel: " + what(fresh[0]), "A channel of a talent you follow - you don't follow it yet."
+        else:
+            title, text = f"{len(fresh)} new channels of talents you follow", ", ".join(what(c) for c in fresh[:4])
+        system.notify(title, text, None, f"{system.PROTOCOL}://open/user.followedChannels")
 
     def _emit_avatar(self, key):
         src = self.avatars.avatars().get(key)
@@ -667,7 +699,7 @@ class App:
             # grouped notification: show the app on that page
             route = text.split("/open/", 1)[1].strip("/")
             self.show_window()
-            if route in ("user.followedStreams", "user.followedUpcoming", "calendar"):
+            if route in ("user.followedStreams", "user.followedUpcoming", "user.followedChannels", "calendar"):
                 self.emit("goto", route)
         else:
             self.show_window()
@@ -1035,6 +1067,8 @@ def main():
         app.profiles.start(app.follows.all, lambda: app.monitor.state()["streams"])
         app.talentlogos.start(app.follows.all)
         app.avatars.start(app.follows.all)
+        app.newchannels.start(app.follows.all)
+        app.tweets.start()
         try:
             keep = {f"{f['provider']}:{f['id']}" for f in app.follows.all()}
             if keep:                                   # an empty list (couldn't be read?) never deletes copies

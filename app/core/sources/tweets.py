@@ -1,0 +1,324 @@
+"""Recent tweets of followed talents, read with gallery-dl (as a library, metadata only - no media is downloaded).
+
+Needs the user's signed-in X cookies (Netscape cookies.txt, data/x-cookies.txt) and settings["tweets_enabled"].
+One account per lookup, every ~25 s; each account is re-read every ~3 h. gallery-dl is asked for the
+account's ~20 newest posts ("post-range"), never retweets, quotes included (merged into the quoting tweet),
+replies only to the account itself unless settings["tweets_replies"].
+
+data/tweets.json:
+    {"accounts": {handle: {"fetched": t, "miss": bool, "error": str}},
+     "tweets": {id: {"id","handle","key","name","date","text","url","media","quote","reply_to","is_reply"}}}
+Tweets older than 14 days are dropped, at most ~5000 are kept.
+
+Errors: a rate limit (HTTP 429 / "Rate limit exceeded") or an auth problem raises -> FAIL_WAIT (15 min).
+A locked / suspended / unknown account is a miss: tried again after a day.
+"""
+import os
+import re
+import threading
+import time
+
+from core.common.job import LookupJob
+from core.desktop.settings import DATA_DIR
+
+CACHE_FILE = os.path.join(DATA_DIR, "tweets.json")
+COOKIES_FILE = os.path.join(DATA_DIR, "x-cookies.txt")
+TTL = 3 * 3600                  # an account is read again after this
+MISS_TTL = 86400                # ... after a miss (locked / suspended / unknown)
+RETRY = 1800                    # ... after another failure (network, odd error)
+KEEP_DAYS = 14
+MAX_TWEETS = 5000
+POSTS = 20                      # newest posts asked for per account
+LIMIT_MSG = "X limited the requests - pausing"
+AUTH_MSG = "X didn't accept the cookies (sign in again and re-export them)"
+
+_GDL_LOCK = threading.Lock()    # gallery-dl's config is global: one run at a time
+
+
+class RateLimited(Exception):
+    pass
+
+
+class AuthFailed(Exception):
+    pass
+
+
+class AccountGone(Exception):
+    """Locked / suspended / not found."""
+
+
+# ------------------------------------------------------------------ pure helpers
+def _epoch(kwdict):
+    """Tweet date -> epoch seconds (the id's snowflake time when the date is missing / invalid)."""
+    d = kwdict.get("date")
+    try:
+        if hasattr(d, "timestamp"):
+            if getattr(d, "tzinfo", None) is None:
+                from datetime import timezone
+                d = d.replace(tzinfo=timezone.utc)
+            return int(d.timestamp())
+        if isinstance(d, (int, float)) and d > 0:
+            return int(d)
+    except Exception:
+        pass
+    try:
+        return ((int(kwdict.get("tweet_id")) >> 22) + 1288834974657) // 1000
+    except (TypeError, ValueError):
+        return 0
+
+
+def _small(url):
+    """pbs.twimg.com image URL -> a small version (name=small)."""
+    if isinstance(url, str) and "pbs.twimg.com" in url:
+        return re.sub(r"([?&]name=)\w+", r"\1small", url) if "name=" in url else url
+    return url
+
+
+def tweet_from_kwdict(kwdict, key, media=None):
+    """gallery-dl's twitter metadata -> a tweet dict, or None (retweet / unusable).
+    `media`: image URLs of the post. A tweet that gallery-dl emitted only because it is quoted by another
+    tweet (quote_id set) is returned with "quote_of" = the quoting tweet's id (the caller merges and drops it)."""
+    if not isinstance(kwdict, dict) or kwdict.get("retweet_id"):
+        return None
+    try:
+        tid = int(kwdict.get("tweet_id"))
+    except (TypeError, ValueError):
+        return None
+    author = kwdict.get("author") if isinstance(kwdict.get("author"), dict) else {}
+    handle = author.get("name") or ""
+    if not handle:
+        return None
+    reply = int(kwdict.get("reply_id") or 0) > 0
+    quoted_id = int(kwdict.get("quoted_id") or 0)
+    t = {"id": str(tid), "handle": handle.lower(), "key": key, "name": author.get("nick") or handle,
+         "date": _epoch(kwdict), "text": kwdict.get("content") or "",
+         "url": f"https://x.com/{handle}/status/{tid}",
+         "media": [_small(u) for u in (media or []) if isinstance(u, str)],
+         "quote": {"handle": "", "text": ""} if quoted_id else None,
+         "reply_to": (kwdict.get("reply_to") or "").lower() or None if reply else None,
+         "is_reply": reply}
+    if kwdict.get("quote_id"):
+        t["quote_of"] = str(int(kwdict["quote_id"]))
+    return t
+
+
+def merge_quotes(tweets):
+    """[tweet dicts as from tweet_from_kwdict] -> the real tweets, quoted ones folded into the quoting tweet."""
+    by_id = {t["id"]: t for t in tweets}
+    out = []
+    for t in tweets:
+        host = t.pop("quote_of", None)
+        if host:
+            h = by_id.get(host)
+            if h is not None and h.get("quote") is not None:
+                h["quote"] = {"handle": t["handle"], "text": t["text"]}
+            continue
+        out.append(t)
+    return out
+
+
+# ------------------------------------------------------------------ gallery-dl
+def run_gallery_dl(handle, cookies, replies=False):
+    """The newest posts of one account -> [(kwdict, [image URLs])]. Raises RateLimited / AuthFailed /
+    AccountGone, or another Exception. One run at a time (gallery-dl's config is global)."""
+    from gallery_dl import config, exception
+    from gallery_dl.extractor.message import Message
+    from gallery_dl.job import DataJob
+    opts = {"cookies": cookies, "cookies-update": False,    # never rewrite the user's cookie file
+            "retweets": False, "quoted": True, "text-tweets": True, "previews": True,
+            "replies": True if replies else "self", "ratelimit": "abort",
+            "post-range": f"1-{POSTS}", "limit": 40, "pinned": False}
+    path, none = ("extractor", "twitter"), object()
+    with _GDL_LOCK:
+        old = {k: config.get(path, k, none) for k in opts}
+        try:
+            for k, v in opts.items():
+                config.set(path, k, v)
+            job = DataJob(f"https://x.com/{handle}/tweets", file=None)
+            job.run()
+        finally:
+            for k, v in old.items():
+                if v is none:
+                    config.unset(path, k)
+                else:
+                    config.set(path, k, v)
+    exc = job.exception
+    if exc is not None:
+        msg = str(exc)
+        low = msg.lower()
+        if getattr(exc, "status", 0) == 429 or "rate limit" in low:
+            raise RateLimited(msg)
+        if isinstance(exc, exception.NotFoundError) or re.search(
+                r"suspended|not found|doesn't exist|protected|(?:account|user)\S* (?:is )?unavailable|locked", low):
+            raise AccountGone(msg)
+        if isinstance(exc, exception.AuthorizationError) or getattr(exc, "status", 0) in (401, 403):
+            raise AuthFailed(msg)
+        raise exc
+    out, cur = [], None
+    for msg in job.data:
+        if msg[0] == Message.Directory:
+            cur = (msg[-1], [])
+            out.append(cur)
+        elif msg[0] == Message.Url and cur is not None:
+            kw = msg[-1]
+            if isinstance(kw, dict) and kw.get("type") in ("photo", "preview") and not kw.get("_ytdl_index"):
+                cur[1].append(msg[1])
+    return out
+
+
+# ------------------------------------------------------------------ the job
+class Tweets(LookupJob):
+    name = "Tweets"
+    SPACING = 25.0
+    IDLE_WAIT = 300
+    FAIL_WAIT = 900
+    CLEAR_ACTION = True
+
+    def __init__(self, settings, log, on_update, handles_fn, cookies_path, cache_file=None):
+        super().__init__(cache_file or CACHE_FILE, root=None, default=lambda: {"accounts": {}, "tweets": {}})
+        self.settings, self.log, self.on_update = settings, log, on_update
+        self._handles_fn, self._cookies = handles_fn, cookies_path
+        self._started = False
+        self._new = 0
+
+    # ------------------------------------------------------------------ api
+    def start(self):
+        if not self._started:
+            self._started = True
+            self._start_thread()
+
+    def enabled(self):
+        if getattr(self, "_auth_failed", False):
+            return False                # the X sign-in stopped working: wait for a new sign-in (poke)
+        try:
+            return self.settings.get("tweets_enabled") is True and os.path.isfile(self._cookies)
+        except Exception:
+            return False
+
+    def poke(self):
+        self._auth_failed = False       # new sign-in / settings changed: try again
+        super().poke()
+
+    def _fail_wait(self, error):
+        # only X pushing back (rate limit / sign-in) gets the long pause; other errors move on
+        return self.FAIL_WAIT if str(error) in (LIMIT_MSG, AUTH_MSG) else self.SPACING
+
+    def _handles(self):
+        """{handle (lower case): [followed keys]}"""
+        try:
+            raw = self._handles_fn() or {}
+        except Exception:
+            return {}
+        out = {}
+        for k, h in raw.items():
+            h = (h or "").lstrip("@").lower()
+            if h:
+                out.setdefault(h, []).append(k)
+        for ks in out.values():
+            ks.sort()
+        return out
+
+    def feed(self, since=None, limit=300):
+        """Newest-first tweets of the currently followed talents (their followed keys re-mapped live)."""
+        handles = self._handles()
+        with self._lock:
+            tweets = list(self.cache["tweets"].values())
+        out = []
+        for t in tweets:
+            ks = handles.get(t.get("handle"))
+            if not ks or (since is not None and t.get("date", 0) <= since):
+                continue
+            out.append(dict(t, key=ks[0], keys=ks))
+        out.sort(key=lambda t: (t["date"], t["id"]), reverse=True)
+        return out[:limit]
+
+    def activity(self):
+        handles = self._handles()
+        now = time.time()
+        with self._lock:
+            acc = self.cache["accounts"]
+            done = sum(1 for h in handles if now - (acc.get(h) or {}).get("fetched", 0) <= TTL)
+            found = sum(1 for t in self.cache["tweets"].values() if t.get("handle") in handles)
+        return {"enabled": self.enabled(), "busy": self.enabled() and (done < len(handles) or bool(self.action)),
+                "done": done, "total": len(handles), "found": found, "action": self.action, "error": self.error}
+
+    # ----------------------------------------------------------------- loop
+    def _next(self):
+        if not self.enabled():
+            return None
+        handles = self._handles()
+        now = time.time()
+        with self._lock:
+            acc = dict(self.cache["accounts"])
+        due = []
+        for h, ks in handles.items():
+            a = acc.get(h) or {}
+            if now - a.get("fetched", 0) > (MISS_TTL if a.get("miss") else TTL):
+                due.append((a.get("fetched", 0), h))
+        if not due:
+            return None
+        h = min(due)[1]                 # never read first, then the longest ago
+        return h, (h, handles[h]), f"@{h}"
+
+    def _fetch(self, handle, keys):
+        now = time.time()
+        try:
+            rows = run_gallery_dl(handle, self._cookies, self.settings.get("tweets_replies") is True)
+        except RateLimited:
+            raise Exception(LIMIT_MSG)
+        except AuthFailed:
+            self._auth_failed = True    # no more requests with these cookies until you sign in again
+            raise Exception(AUTH_MSG)
+        except AccountGone as e:
+            return {"fetched": now, "miss": True, "error": str(e)[:200], "_tweets": []}
+        tweets = merge_quotes([t for t in (tweet_from_kwdict(kw, keys[0], media) for kw, media in rows) if t])
+        tweets = [t for t in tweets if (t["handle"] or "").lower() == handle.lower()]
+        return {"fetched": now, "miss": False, "error": "", "_tweets": tweets}
+
+    def _store(self, handle, entry):
+        cut = time.time() - KEEP_DAYS * 86400
+        tweets = [t for t in entry.pop("_tweets", []) if t.get("date", 0) >= cut]
+        with self._lock:
+            old = set(self.cache["tweets"])
+            for t in tweets:
+                self.cache["tweets"][t["id"]] = t
+            self.cache["accounts"][handle] = entry
+            self._new = sum(1 for t in tweets if t["id"] not in old)
+            self._prune_locked()
+        self._save()
+
+    def _prune_locked(self):
+        cut = time.time() - KEEP_DAYS * 86400
+        tw = self.cache["tweets"]
+        for i in [i for i, t in tw.items() if not isinstance(t, dict) or t.get("date", 0) < cut]:
+            del tw[i]
+        if len(tw) > MAX_TWEETS:
+            for i in sorted(tw, key=lambda i: tw[i].get("date", 0))[:len(tw) - MAX_TWEETS]:
+                del tw[i]
+
+    def prune(self):
+        with self._lock:
+            self._prune_locked()
+        self._save()
+
+    def _stored(self, handle, entry):
+        new, self._new = self._new, 0
+        if new and self.on_update:
+            try:
+                self.on_update(new)
+            except Exception:
+                pass
+
+    def _failed(self, label, error):
+        h = label.lstrip("@")
+        rate_or_auth = str(error) in (LIMIT_MSG, AUTH_MSG)
+        try:
+            self.log("tweets", "warning", f"Tweets of {label}: {error}")
+        except Exception:
+            pass
+        with self._lock:
+            a = self.cache["accounts"].setdefault(h, {})
+            a["error"] = str(error)[:200]
+            if not rate_or_auth:        # an odd error: let the other accounts go first (retry in RETRY s)
+                a["fetched"] = time.time() - (MISS_TTL if a.get("miss") else TTL) + RETRY
+        self._save()

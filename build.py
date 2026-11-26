@@ -55,6 +55,7 @@ def main():
         "--add-data", f"{os.path.join(ROOT, 'app', 'ui')}{os.pathsep}ui",
         "--add-data", f"{os.path.join(ROOT, 'app', 'extensions')}{os.pathsep}extensions",
         "--collect-submodules", "yt_dlp",
+        "--collect-submodules", "gallery_dl",      # its site modules are loaded by name (tweet feed)
         "--exclude-module", "numpy",      # only optional imports of other libraries pull it in (27 MB)
         "--hidden-import", "pystray._win32",
         "--hidden-import", "winotify",

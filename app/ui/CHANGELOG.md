@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.21.0 - 2026-11-25
+- New channels of talents you follow: about weekly the app checks their VTuber wiki and official pages for channels you don't follow (e.g. a YouTuber who started a Twitch channel). They're listed at the top of Followed > Channels with Follow (also links it to the talent) and Dismiss, with a notification when one is found (Settings > Notifications > Talents).
+- Tweets (new page, off until you turn it on): the talents' own tweets - text, quote tweets, their threads, optionally replies to others; no retweets - newest first, with a company filter. It reads X through the X account you sign in with (a spare account is recommended) using gallery-dl, slowly on purpose; their X accounts come from their wiki / official pages.
+
 ## 1.20.0 - 2026-11-25
 - Talents across platforms: a talent's YouTube and Twitch channels belong together (matched via their VTuber wiki page; right-click > Link with... / Unlink to change it; kept in data\talents.json, your followed list is unchanged). Followed > Channels shows each talent once with a row per platform and its status (e.g. live on Twitch); their Twitch streams get the talent's company, generation, logo, hover info and profile - no more Twitch channels under "No group".
 - Avatars are kept on this PC (data\cache\avatars, small copies, refreshed when a channel changes its picture): the channel list no longer shows placeholders because the image servers refused too many requests at once. Not-yet-copied pictures are retried before a placeholder shows.

@@ -113,13 +113,14 @@ class LookupJob(BackgroundJob):
             key, args, label = job
             self.action = f"Looking up {label}"
             self._emit_activity()
+            failure = None
             try:
                 entry = self._fetch(*args)
                 self.error = ""
             except Exception as e:
                 self.error = f"{self.name}: {e}"
                 self._failed(label, e)
-                entry = None
+                entry, failure = None, e
             if entry is not None:
                 try:
                     self._store(key, entry)
@@ -131,7 +132,11 @@ class LookupJob(BackgroundJob):
             self._emit_activity()
             # a fixed pause (keeps the request rate down even when poke() is called a lot);
             # only the idle wait above wakes up early
-            time.sleep(self.SPACING if entry is not None else self.FAIL_WAIT)
+            time.sleep(self.SPACING if entry is not None else self._fail_wait(failure))
 
     def _failed(self, label, error):
         """A lookup raised (subclass hook, e.g. to log it)."""
+
+    def _fail_wait(self, error):
+        """Seconds to wait after a failed lookup (subclass hook: e.g. long only for rate limits)."""
+        return self.FAIL_WAIT

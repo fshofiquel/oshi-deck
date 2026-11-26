@@ -19,6 +19,8 @@ class SettingsApi:
                 a.log("app", "warning", "Could not change the Windows startup entry")
         if data.get("check_interval") != old_interval or "upcoming_hours" in (values or {}):
             a.monitor.refresh()
+        if any(k in (values or {}) for k in ("tweets_enabled", "tweets_replies")):
+            a.tweets.poke()                            # start / stop the tweet feed right away
         if data.get("accent") != old_accent:
             system.make_icon((100, 65, 165) if data.get("accent") != "red" else (204, 0, 0))
         return data

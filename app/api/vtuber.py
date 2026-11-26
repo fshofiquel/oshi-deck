@@ -74,6 +74,38 @@ class VTuberApi:
         self._app._emit_talents()
         return self._app.talents.groups()
 
+    def new_channels(self):
+        """Channels of followed talents you don't follow yet."""
+        return self._app.newchannels.candidates()
+
+    def dismiss_new_channel(self, key):
+        self._app.newchannels.dismiss(key)
+        return self._app.newchannels.candidates()
+
+    def follow_new_channel(self, key):
+        """Follow a found channel and link it to its talent right away."""
+        cand = next((c for c in self._app.newchannels.candidates() if c.get("key") == key), None)
+        if not cand:
+            return {"ok": False, "message": "That channel isn't in the list any more."}
+        r = self.add_channel(cand["url"])
+        if r.get("ok") and r.get("entry"):
+            e = r["entry"]
+            want_id = (cand.get("channel_id") or "").lower()
+            want_h = (cand.get("handle") or "").lstrip("@").lower()
+            got_h = (e.get("handle") or "").lstrip("@").lower()
+            if (want_id and str(e.get("id", "")).lower() == want_id) or (want_h and got_h == want_h):
+                self._app.talents.link(cand["from_key"], f"{e['provider']}:{e['id']}")
+                self._app._emit_talents()
+        r["new_channels"] = self._app.newchannels.candidates()
+        return r
+
+    def tweets(self, since=None):
+        """The followed talents' recent own tweets, newest first (core/sources/tweets.py)."""
+        return self._app.tweets.feed(since=since)
+
+    def tweets_activity(self):
+        return self._app.tweets.activity()
+
     def talent_logos(self):
         cur = self._app.talentlogos.logos()
         with self._app._logos_lock:
