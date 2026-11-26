@@ -225,3 +225,12 @@ li.tweet .post-space.live { border-color: #7c5cff; background: #241d3d; }
 li.tweet .post-space.live b { color: #fff; }
 li.tweet .post-space span { color: var(--text-hint); font-size: .85em; }
 li.tweet .post-space .btn { margin-left: auto; }
+
+/* Translate button / translation under a post (js/discover.js translateBox) */
+li.tweet .tw-tr-link { margin-top: .3rem; font-size: .85em; color: var(--text-hint); }
+li.tweet .tw-tr-link a { color: #6fb6ff; cursor: pointer; }
+li.tweet .tw-tr-link a:hover { text-decoration: underline; }
+li.tweet .tw-tr-err { margin-left: .6rem; color: #e0a36b; }
+li.tweet .tw-tr { margin-top: .5rem; padding: .45rem .7rem; border-left: 3px solid #3d6fa8; background: #1b2330; border-radius: 0 .5rem .5rem 0; color: #e4e4e4; line-height: 1.5; white-space: normal; word-wrap: break-word; }
+li.tweet .tw-tr-h { font-size: .8em; color: var(--text-hint); margin-bottom: .2rem; }
+li.tweet .tw-tr-h a { margin-left: .5rem; color: #6fb6ff; cursor: pointer; }

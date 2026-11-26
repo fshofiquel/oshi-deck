@@ -110,7 +110,29 @@ window.__evt = (name, data) => {
  * off until switched on) and their YouTube community posts (core/sources/posts.py, members-only ones
  * too with your YouTube sign-in). Newest first, day headings, source + company chips. */
 S.tweets = { list: null, posts: null, activity: null, pactivity: null, org: "", src: "", loadedAt: 0 };
-S.spaceStates = {};          // space id -> live | upcoming | ended (core/sources/spaces.py)
+S.translations = {};         // post id -> "busy" | {text, source} | {error}
+S.feedById = {};
+// Translate button: X's language tag when it has one; otherwise text in a non-Latin script
+const NO_TRANSLATE = new Set(["en", "und", "zxx", "qme", "qam", "qht", "qst", "art"]);
+function needsTranslate(p) {
+	if (!p.text || !p.text.trim()) return false;
+	if (p.lang) return !NO_TRANSLATE.has(p.lang);
+	return /(?!\p{Script=Latin})(?!\p{Script=Common})(?!\p{Script=Inherited})\p{L}/u.test(p.text);
+}
+function langName(code) {
+	try { return new Intl.DisplayNames(["en"], { type: "language" }).of(code) || code; } catch (e) { return code || "another language"; }
+}
+function translateBox(p) {
+	const t = S.translations[p.id];
+	if (t && t.text) {
+		return `<div class="tw-tr"><div class="tw-tr-h"><i class="fa fa-language"></i> Translated from ${esc(langName(t.source))}
+			<a data-action="post-tr-hide" data-id="${esc(p.id)}">Hide</a></div>${tweetText(t.text)}</div>`;
+	}
+	if (!needsTranslate(p)) return "";
+	if (t === "busy") return `<div class="tw-tr-link busy"><i class="fa fa-spinner fa-spin"></i> Translating...</div>`;
+	const err = t && t.error ? `<span class="tw-tr-err">${esc(t.error)} - <a data-action="open-url" data-url="${esc("https://translate.google.com/?sl=auto&tl=en&op=translate&text=" + encodeURIComponent(p.text.slice(0, 4000)))}">open in Google Translate</a></span>` : "";
+	return `<div class="tw-tr-link"><a data-action="post-translate" data-id="${esc(p.id)}"><i class="fa fa-language"></i> Translate</a>${err}</div>`;
+}          // space id -> live | upcoming | ended (core/sources/spaces.py)
 const SPACE_LINK = /(?:x|twitter)\.com\/i\/spaces\/([A-Za-z0-9]{6,})/i;
 function spaceBox(p) {
 	const m = p.kind === "x" && SPACE_LINK.exec(p.text || "");
@@ -180,16 +202,18 @@ function postCard(p) {
 			</div>
 			${p.reply ? `<div class="tw-reply"><i class="fa fa-reply"></i> Replying to @${esc(p.reply)}</div>` : ""}
 			<div class="tw-text">${tweetText(p.text)}</div>
-			${spaceBox(p)}${quote}${pollHtml(p.poll)}${video}${mediaGrid(p.media)}
+			${translateBox(p)}${spaceBox(p)}${quote}${pollHtml(p.poll)}${video}${mediaGrid(p.media)}
 		</div></li>`;
 }
 
 function feedItems() {
 	const tweets = (S.tweets.list || []).map(t => ({ kind: "x", key: t.key, name: t.name, handle: t.handle, date: t.date || 0, id: "x" + t.id,
-		text: t.text, url: t.url, media: t.media, quote: t.quote, reply: t.is_reply ? t.reply_to : null }));
+		text: t.text, url: t.url, media: t.media, quote: t.quote, reply: t.is_reply ? t.reply_to : null, lang: t.lang || "" }));
 	const posts = (S.tweets.posts || []).map(p => ({ kind: "yt", key: p.key, name: p.channel, date: p.date || 0, id: "y" + p.id,
 		text: p.text, url: p.url, media: p.images, poll: p.poll, video: p.video, members: !!p.members_only }));
-	return tweets.concat(posts).sort((a, b) => b.date - a.date || String(b.id).localeCompare(String(a.id)));
+	const all = tweets.concat(posts).sort((a, b) => b.date - a.date || String(b.id).localeCompare(String(a.id)));
+	S.feedById = Object.fromEntries(all.map(p => [p.id, p]));
+	return all;
 }
 
 async function loadTweets(force) {
@@ -264,6 +288,17 @@ Object.assign(ACTIONS, {
 	"tw-refresh": () => loadTweets(true),
 	"tw-org": el => { S.tweets.org = el.dataset.org || ""; render(false); },
 	"tw-src": el => { S.tweets.src = el.dataset.src || ""; render(false); },
+	"post-translate": async el => {
+		const id = el.dataset.id, p = S.feedById[id];
+		if (!p || S.translations[id] === "busy") return;
+		S.translations[id] = "busy";
+		render(false);
+		let r;
+		try { r = await api().translate_text(p.text); } catch (e) { r = { ok: false, error: "Translation failed" }; }
+		S.translations[id] = r && r.ok ? { text: r.text, source: r.source } : { error: (r && r.error) || "Translation failed" };
+		if (S.route.name === "tweets") render(false);
+	},
+	"post-tr-hide": el => { delete S.translations[el.dataset.id]; render(false); },
 	"space-listen": el => launch({ key: "x:space:" + el.dataset.sid, provider: "x", status: "live",
 		url: "https://x.com/i/spaces/" + el.dataset.sid, channel: el.dataset.name || "X Space", title: "X Space" }),
 });

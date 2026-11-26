@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.26.0 - 2026-11-25
+- Posts: a Translate link on tweets and YouTube posts that aren't in English - the English translation shows right under the original (Hide to close it). Uses Google Translate's free web service: only the post you translate is sent, no account needed. If Google is limiting requests, the link offers translate.google.com in the browser instead. Tweets use X's own language tag (from new tweets on); YouTube posts get the link when they're written in a non-Latin script (Japanese, Korean, Chinese...).
+
 ## 1.25.3 - 2026-11-25
 - Holodex tags: the counter now shows the channels that still need their one-time re-read (from before 1.22) instead of saying all are done while it keeps looking them up.
 - Fixed: a Holodex lookup that failed for one of those channels was retried every few seconds; a failed lookup now waits 6 hours like any other.

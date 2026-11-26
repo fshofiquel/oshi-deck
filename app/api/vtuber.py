@@ -32,6 +32,17 @@ class VTuberApi:
         return self._app.channel_history(key)
 
 
+    def translate_text(self, text):
+        """A post's text in English (Posts page Translate button). -> {ok, text, source} / {ok: False, error}"""
+        from core.sources import translate
+        try:
+            r = translate.translate(text, "en")
+        except translate.TranslateError as e:
+            return {"ok": False, "error": str(e)}
+        except Exception as e:
+            return {"ok": False, "error": f"Translation failed: {e}"}
+        return {"ok": True, **r}
+
     def stream_description(self, video_id):
         """The stream's description for the hover card (cached for the session). None = couldn't
         fetch it right now (not cached: asked again on a later hover) or it's being fetched already."""

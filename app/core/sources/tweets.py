@@ -96,7 +96,8 @@ def tweet_from_kwdict(kwdict, key, media=None):
          "media": [_small(u) for u in (media or []) if isinstance(u, str)],
          "quote": {"handle": "", "text": ""} if quoted_id else None,
          "reply_to": (kwdict.get("reply_to") or "").lower() or None if reply else None,
-         "is_reply": reply}
+         "is_reply": reply,
+         "lang": kwdict.get("lang") or ""}          # X's guess at the tweet's language (Translate button)
     if kwdict.get("quote_id"):
         t["quote_of"] = str(int(kwdict["quote_id"]))
     return t
