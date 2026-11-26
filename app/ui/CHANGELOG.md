@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.25.1 - 2026-11-25
+- Fixed: "Checking followed channels" could hang at 100% for good - when the window dropped an update (WebView2 does that now and then, e.g. while busy), the check waited for it forever. Updates to the window never hold up the background checks now; one the window doesn't take within 15 s is skipped (noted in the Log).
+- Fixed: new channels on other platforms (Kick, TwitCasting...) said "on YouTube".
+
 ## 1.25.0 - 2026-11-25
 - X Spaces: when a talent you follow tweets a Space link, the app checks (with your X sign-in) whether the Space is live, scheduled or over. Live Spaces show up in Followed streams with a notification and play like other streams; in Posts the tweet gets a Space box with its state and a Listen button while it's live. Needs the tweet feed on; Spaces nobody tweeted a link to aren't found.
 

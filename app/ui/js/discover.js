@@ -11,7 +11,7 @@ function newChannelsPanel() {
 	if (!list.length) return "";
 	const shown = S.newChannelsOpen ? list : list.slice(0, 4);
 	const rows = shown.map(c => {
-		const where = c.provider === "twitch" ? "Twitch" : "YouTube";
+		const where = providerName(c.provider);
 		const handle = c.handle || c.channel_id || "";
 		return `<li class="nc-row">
 			<i class="fa ${providerIcon(c.provider)}"></i>

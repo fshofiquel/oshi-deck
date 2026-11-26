@@ -67,6 +67,12 @@ class App:
         self.follows = Follows()
         self.window = None
         self.ready = False
+        # events for the window go through one delivery thread (see emit): a background job never waits
+        # for the window itself
+        self._evq = collections.deque()
+        self._evq_cv = threading.Condition()
+        self._ev_thread = None
+        self._ev_stuck = 0
         self.quitting = False
         self.logbuf = collections.deque(maxlen=2000)
         self.tray = None
@@ -302,21 +308,60 @@ class App:
         self.emit("account", None)
 
     # ------------------------------------------------------------ events
+    # these only matter in their latest version: a newer one replaces a queued older one
+    _EV_LATEST = {"monitor", "monitor-progress", "tags", "talents", "spaces", "backup", "tweets-activity",
+                  "posts-activity"}
+    EV_TIMEOUT = 15
+
     def emit(self, name, data):
+        """Send an event to the window. Never blocks: it's queued and delivered by one thread. (pywebview's
+        evaluate_js waits for the window with no time limit - and forever if WebView2 drops the script,
+        e.g. while busy or reloading. Called straight from the monitor, that froze the whole check.)"""
         if not self.window or not self.ready:
             return
         try:
-            # evaluate_js waits for the window's UI thread: called ON that thread (WinForms / WebView2
-            # callbacks) it would wait for itself forever - hand it to another thread instead
-            if not self.window.native.InvokeRequired:
-                threading.Thread(target=self.emit, args=(name, data), daemon=True).start()
-                return
-        except Exception:
-            pass
-        try:
-            self.window.evaluate_js(f"window.__evt && window.__evt({json.dumps(name)}, {json.dumps(data, ensure_ascii=False)})")
-        except Exception:
-            pass
+            js = f"window.__evt && window.__evt({json.dumps(name)}, {json.dumps(data, ensure_ascii=False)})"
+        except (TypeError, ValueError):
+            return
+        with self._evq_cv:
+            if name in self._EV_LATEST:
+                for i, (n, _) in enumerate(self._evq):
+                    if n == name:
+                        del self._evq[i]
+                        break
+            self._evq.append((name, js))
+            if len(self._evq) > 2000:              # the window stopped answering for a long time
+                self._evq.popleft()
+            self._evq_cv.notify()
+            if self._ev_thread is None or not self._ev_thread.is_alive():
+                self._ev_thread = threading.Thread(target=self._deliver_events, name="ui-events", daemon=True)
+                self._ev_thread.start()
+
+    def _deliver_events(self):
+        while not self.quitting:
+            with self._evq_cv:
+                while not self._evq:
+                    self._evq_cv.wait(5)
+                    if self.quitting:
+                        return
+                name, js = self._evq.popleft()
+            done = threading.Event()
+
+            def run(js=js):
+                try:
+                    self.window.evaluate_js(js)
+                except Exception:
+                    pass
+                finally:
+                    done.set()
+            threading.Thread(target=run, name="ui-event", daemon=True).start()
+            if not done.wait(self.EV_TIMEOUT):
+                # dropped by WebView2: that call never returns (its thread is left behind); carry on
+                self._ev_stuck += 1
+                if self._ev_stuck <= 5:
+                    entry = {"t": int(time.time()), "source": "app", "level": "warning",
+                             "line": f"The window didn't take a '{name}' update within {self.EV_TIMEOUT} s - skipped it"}
+                    self.logbuf.append(entry)
 
     def log(self, source, level, line):
         entry = {"t": int(time.time()), "source": source, "level": level, "line": line}
