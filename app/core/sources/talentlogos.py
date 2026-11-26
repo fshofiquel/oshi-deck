@@ -134,11 +134,16 @@ def process_image(data):
     return out.getvalue(), light
 
 
+_NAME_FILLER = {"the", "and", "channel", "official", "vtuber"}      # not a name: never the "first / last name"
+
+
 def own_logo(filename, page):
     """Is this wiki file the talent's own name logo? (see _OWN_LOGO_WORDS)"""
     words = re.findall(r"[a-z0-9]+", os.path.splitext(_norm(filename))[0].lower())
     name = {w for w in re.findall(r"[a-z0-9]+", (page or "").lower()) if len(w) >= 3}
-    if "logo" not in words or not name & set(words):
+    parts = [w for w in re.findall(r"[a-z0-9]+", (page or "").lower()) if len(w) >= 3 and w not in _NAME_FILLER]
+    # their first or last name must be in it (one shared generic word isn't enough)
+    if "logo" not in words or not parts or not {parts[0], parts[-1]} & set(words):
         return False
     return all(w in _OWN_LOGO_WORDS for w in words if w != "logo" and w not in name)
 
@@ -201,8 +206,10 @@ class TalentLogos(LookupJob):
     def _user_logos(self):
         """{"provider:id": {"src", "light", "own": True}} from data/talent-logos."""
         try:
-            files = {os.path.splitext(n)[0].strip().lower(): os.path.join(USER_DIR, n) for n in os.listdir(USER_DIR)
-                     if n.lower().endswith(USER_EXTS)}
+            # the same name as .png and .jpg: the .png wins (sorted so the .png comes last)
+            names = sorted((n for n in os.listdir(USER_DIR) if n.lower().endswith(USER_EXTS)),
+                           key=lambda n: (os.path.splitext(n)[0].lower(), n.lower().endswith(".png")))
+            files = {os.path.splitext(n)[0].strip().lower(): os.path.join(USER_DIR, n) for n in names}
         except OSError:
             return {}
         if not files:
@@ -222,7 +229,8 @@ class TalentLogos(LookupJob):
                 if stem and stem in files:
                     logo = self._user_logo(files[stem])
                     if logo:
-                        out[key] = logo
+                        # "set" = right-click > Set logo (Reset can remove it); "file" = a drop-in named after them
+                        out[key] = dict(logo, own="set" if stem == user_file_stem(key).lower() else "file")
                     break
         return out
 
@@ -250,6 +258,8 @@ class TalentLogos(LookupJob):
         """Your own logo for a channel, from an image file or an http(s) link.
         -> {"ok": bool, "message": str}"""
         source = (source or "").strip().strip('"')
+        if source.startswith(("\\\\", "//")):
+            return {"ok": False, "message": "Network paths aren't supported - copy the image to this PC first."}
         try:
             if re.match(r"https?://", source, re.I):
                 data = self._download(self._fs, source)
@@ -392,8 +402,10 @@ class TalentLogos(LookupJob):
 
     # ----------------------------------------------------------- lookup
     @staticmethod
-    def _download(session, url):
-        """Image bytes, or None when it's gone / too large; raises on network trouble."""
+    def _download(session, url, deadline=60):
+        """Image bytes, or None when it's gone / too large / takes longer than `deadline` seconds in all;
+        raises on network trouble."""
+        end = time.time() + deadline
         r = session.get(url, timeout=30, stream=True)
         try:
             if r.status_code in (403, 404, 410):
@@ -401,12 +413,13 @@ class TalentLogos(LookupJob):
             r.raise_for_status()
             if int(r.headers.get("Content-Length") or 0) > MAX_BYTES:
                 return None
-            data = b""
+            parts, size = [], 0
             for chunk in r.iter_content(65536):
-                data += chunk
-                if len(data) > MAX_BYTES:
+                parts.append(chunk)
+                size += len(chunk)
+                if size > MAX_BYTES or time.time() > end:
                     return None
-            return data
+            return b"".join(parts)
         finally:
             r.close()
 

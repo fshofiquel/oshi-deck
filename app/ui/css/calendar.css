@@ -97,3 +97,7 @@ main.content > header h2.with-logo img.talent-logo { height: 2.8rem; max-width: 
 #hover-card .hover-desc { margin-top: .55rem; padding-top: .45rem; border-top: 1px solid rgba(255, 255, 255, .08); font-size: .82rem; line-height: 1.45; color: var(--text); max-height: 9.5em; overflow: hidden; }
 #hover-card .hover-desc.loading { color: var(--text-hint); }
 #hover-card .hover-desc .spinner { width: .9em; height: .9em; vertical-align: -.1em; }
+#hover-card .hover-collab .hc-people { display: flex; flex-wrap: wrap; gap: .3rem .6rem; margin: .1rem 0 .2rem 1.3em; }
+#hover-card .hover-collab .hc-person { display: inline-flex; align-items: center; gap: .35em; color: var(--text-alt); white-space: nowrap; }
+#hover-card .hover-collab .hc-person img { width: 1.35em; height: 1.35em; border-radius: 50%; object-fit: cover; }
+#hover-card .hover-collab .hc-person i.fa { margin: 0; color: var(--text-hint); }

@@ -4,6 +4,11 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.19.3 - 2026-11-25
+- Hover card: a collab lists everyone in it - picture and full name each - instead of "A, B +2".
+- Stream cards: the pills re-fit when the window / sidebar / card size changes, and fitting them is lighter on long lists.
+- Talent logos: Set logo gives up on a download after a minute and refuses network paths; with the same name as .png and .jpg the .png is used; Reset logo is only offered for logos set with Set logo; a wiki file must contain the talent's first or last name. Fixed a rare error when a logo arrived while you were setting one.
+
 ## 1.19.2 - 2026-11-25
 - Code clean-up from a SonarQube review (unused parameters / variables, a redundant error type, small simplifications). Nothing should look or work differently.
 

@@ -56,7 +56,8 @@ class VTuberApi:
 
     def talent_logos(self):
         cur = self._app.talentlogos.logos()
-        self._app._logos_sent.update({k: v.get("src") for k, v in cur.items()})     # later: only new ones
+        with self._app._logos_lock:
+            self._app._logos_sent.update({k: v.get("src") for k, v in cur.items()})     # later: only new ones
         return cur
 
     def set_talent_logo(self, key, source):

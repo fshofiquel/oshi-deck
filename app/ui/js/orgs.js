@@ -234,16 +234,20 @@ function collabStrip(s) {
 }
 
 // the band's pills: icon-only when they don't fit next to the label, a 2nd line if even that doesn't
-function fitBand(band) {
-	if (!band) return;
-	band.classList.remove("compact", "wrap");
-	if (!band.querySelector(".band-pills") || band.scrollWidth <= band.clientWidth + 1) return;
-	band.classList.add("compact");
-	if (band.scrollWidth > band.clientWidth + 1) band.classList.add("wrap");
+// measured in batches (all writes, then all reads) so a long list costs 2-3 layouts, not one per card
+function fitBandList(bands) {
+	bands = bands.filter(b => b && b.querySelector(".band-pills"));
+	bands.forEach(b => b.classList.remove("compact", "wrap"));
+	const over = b => b.clientWidth > 0 && b.scrollWidth > b.clientWidth + 1;     // hidden bands: left as they are
+	const tight = bands.filter(over);
+	tight.forEach(b => b.classList.add("compact"));
+	tight.filter(over).forEach(b => b.classList.add("wrap"));
 }
+function fitBand(band) { fitBandList([band]); }
 function fitBands(root) {
-	for (const band of (root || document).querySelectorAll(".stream-item .org-band")) {
-		fitBand(band);
+	const bands = [...(root || document).querySelectorAll(".stream-item .org-band")];
+	fitBandList(bands);
+	for (const band of bands) {
 		band.querySelectorAll("img").forEach(img => { if (!img.complete) img.addEventListener("load", () => fitBand(band), { once: true }); });
 	}
 }
@@ -253,8 +257,18 @@ render = function (...a) {
 	fitBands(document.getElementById("content"));
 	return r;
 };
-let _fitTimer = null;
-window.addEventListener("resize", () => { clearTimeout(_fitTimer); _fitTimer = setTimeout(() => fitBands(document.getElementById("content")), 120); });
+// also when the content area changes size without a re-render (window, sidebar, card size, fonts)
+let _fitTimer = null, _fitWidth = 0;
+const _fitLater = () => { clearTimeout(_fitTimer); _fitTimer = setTimeout(() => fitBands(document.getElementById("content")), 120); };
+window.addEventListener("resize", _fitLater);
+if (typeof ResizeObserver === "function") {
+	const ro = new ResizeObserver(entries => {
+		const w = Math.round(entries[0].contentRect.width);
+		if (w !== _fitWidth) { _fitWidth = w; _fitLater(); }
+	});
+	const watch = () => { const c = document.getElementById("content"); if (c) ro.observe(c); };
+	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch); else watch();
+}
 
 function collabPills(s) {
 	let out = "";

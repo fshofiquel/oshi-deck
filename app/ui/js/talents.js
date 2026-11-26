@@ -34,7 +34,7 @@ function addTalentLogos(map) {
 		const old = S.talentLogos[key];
 		if (old && old.src.startsWith("blob:")) URL.revokeObjectURL(old.src);
 		const size = pngSize(v.src) || {};
-		S.talentLogos[key] = { src, light: !!v.light, w: size.w, h: size.h, own: !!v.own };
+		S.talentLogos[key] = { src, light: !!v.light, w: size.w, h: size.h, own: v.own || false };
 	}
 }
 
@@ -95,7 +95,7 @@ ROUTES["profile"] = function (p) {
 // right-click > Set logo... / Reset logo (followed channels; app.js adds these to its menus)
 function talentMenuItems(key, name) {
 	if (!key || !followOf(key)) return [];
-	const own = S.talentLogos[key] && S.talentLogos[key].own;
+	const own = S.talentLogos[key] && S.talentLogos[key].own === "set";      // a drop-in file isn't Reset here
 	return ["-", { icon: "fa-picture-o", label: "Set logo...", run: () => openLogoDialog(key, name) },
 		...(own ? [{ icon: "fa-undo", label: "Reset logo", run: async () => { const r = await api().reset_talent_logo(key); toast(r.message); } }] : [])];
 }

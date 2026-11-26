@@ -38,9 +38,13 @@ function hoverTalentHtml(key, p) {
 
 function hoverCollabHtml(s) {
 	const parts = [];
-	const mem = typeof collabMembers === "function" ? collabMembers(s) : [];
-	const names = [...new Set([...(s.guests || []), ...mem.map(x => x[1]).filter(Boolean)])];
-	if (names.length) parts.push(`<div><i class="fa fa-users"></i>With ${esc(names.slice(0, 6).join(", "))}${names.length > 6 ? ` +${names.length - 6}` : ""}</div>`);
+	// everyone in it, each with picture + full name (no "+N" here - this is where the names are read)
+	const people = typeof collabPeople === "function" ? collabPeople(s) : [];
+	if (people.length) {
+		parts.push(`<div class="hc-label"><i class="fa fa-users"></i>With ${people.length} ${people.length === 1 ? "talent" : "talents"}</div>
+			<div class="hc-people">${people.map(p => `<span class="hc-person">${p.avatar
+				? `<img src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : `<i class="fa fa-user-circle"></i>`}${esc(p.name)}</span>`).join("")}</div>`);
+	}
 	if (typeof collabGroups === "function") {
 		const g = collabGroups(), num = g.byKey[s.key];
 		const povs = num ? (g.members[num] || []).filter(k => k !== s.key)
@@ -60,7 +64,8 @@ showHoverCard = function (li) {
 	const key = channelKeyOf(s);
 	// the stream: language + all its tags, right under the title
 	const lang = s.lang && LANG_NAMES[s.lang] ? `<span class="flag-pill lang" title="${esc(LANG_NAMES[s.lang])} stream${s.lang_unusual ? " (not their usual language)" : ""}"><i class="fa fa-language"></i>${LANG_LABELS[s.lang]}</span>` : "";
-	const pills = lang + flagPills(streamFlags(s)) + (typeof collabPills === "function" ? collabPills(s) : "");
+	// the collab's people are listed in full further down (the card's short "A, B +2" pill isn't repeated)
+	const pills = lang + flagPills(streamFlags(s)) + (typeof statusPills === "function" ? statusPills(s) : "");
 	const title = card.querySelector(".title");
 	if (title && pills) title.insertAdjacentHTML("afterend", `<div class="hover-pills">${pills}</div>`);
 	// who else is in it

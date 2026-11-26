@@ -156,7 +156,9 @@ def test_own_logo():
              ("Dokibird Dokilond VRChat Thumbnail with Logo.png", "Dokibird", False),
              ("VShojo Logo - New.svg", "Kson", False), ("PRISM Project - Logo.png", "Rikudou Yura", False),
              ("Hololive Myth Official Logo by X.jpg", "Mori Calliope", False), ("Kson Official Logo.png", "Kson", True),
-             ("Usada Pekora 3D Model.png", "Usada Pekora", False)]
+             ("Usada Pekora 3D Model.png", "Usada Pekora", False),
+             ("Pekora Logo.png", "Usada Pekora", True), ("The Logo.png", "The Wildcard Club", False),
+             ("Club Logo.png", "The Wildcard Club", True)]
     for f, page, want in cases:
         check(f"{f} ({page})", talentlogos.own_logo(f, page), want)
 
@@ -187,7 +189,7 @@ def test_user_logos():
         lg = t.logos()
         check("drop-in by @handle and by name", sorted(lg), ["twitch:77", "youtube:UCaaaaaaaaaaaaaaaaaaaaaa"])
         check("dark own logo -> light backing", lg["youtube:UCaaaaaaaaaaaaaaaaaaaaaa"]["light"], True)
-        check("own logos are marked", lg["twitch:77"].get("own"), True)
+        check("drop-in logos are marked 'file'", lg["twitch:77"].get("own"), "file")
         src = os.path.join(scratch, "picked.png")
         with open(src, "wb") as fh:
             fh.write(_png(_logo((900, 300), (200, 40, 40, 255), (50, 50, 849, 249))))
@@ -195,7 +197,8 @@ def test_user_logos():
         check("Set logo from a file", r["ok"], True)
         saved = os.path.join(talentlogos.USER_DIR, "youtube_UCbbbbbbbbbbbbbbbbbbbbbb.png")
         check("saved as <provider>_<id>.png, trimmed + scaled", Image.open(saved).size, (640, 160))
-        check("it shows up", "youtube:UCbbbbbbbbbbbbbbbbbbbbbb" in t.logos(), True)
+        check("it shows up, marked 'set' (Reset can remove it)", t.logos().get("youtube:UCbbbbbbbbbbbbbbbbbbbbbb", {}).get("own"), "set")
+        check("a network path is refused", t.set_logo("youtube:UCbbbbbbbbbbbbbbbbbbbbbb", r"\\server\share\x.png")["ok"], False)
         check("a text file is refused", t.set_logo("youtube:UCbbbbbbbbbbbbbbbbbbbbbb",
                                                    os.path.join(talentlogos.USER_DIR, "notes.txt"))["ok"], False)
         check("nothing / a non-link is refused", t.set_logo("youtube:UCbbbbbbbbbbbbbbbbbbbbbb", "ftp://x")["ok"], False)
@@ -205,6 +208,15 @@ def test_user_logos():
         r = t.reset_logo("youtube:UCaaaaaaaaaaaaaaaaaaaaaa")
         check("Reset with a drop-in file by name: says so, file stays",
               (r["ok"], "still" in r["message"], "youtube:UCaaaaaaaaaaaaaaaaaaaaaa" in t.logos()), (True, True, True))
+        # Kson (Set logo removed above): drop-ins "kson.jpg" + "Kson.png" -> the .png wins
+        with open(os.path.join(talentlogos.USER_DIR, "kson.jpg"), "wb") as fh:
+            fh.write(_png(_logo((300, 100), (10, 200, 10, 255), (0, 0, 299, 99)).convert("RGB"), "JPEG"))
+        with open(os.path.join(talentlogos.USER_DIR, "Kson.png"), "wb") as fh:
+            fh.write(_png(_logo((300, 100), (200, 10, 10, 255), (0, 0, 299, 99))))
+        k = t.logos().get("youtube:UCbbbbbbbbbbbbbbbbbbbbbb") or {}
+        used = [path for path in t._user if os.path.basename(path).lower().startswith("kson")]
+        check("same name .png and .jpg: the .png is used, marked 'file'", (k.get("own"), [os.path.basename(x) for x in used]),
+              ("file", ["Kson.png"]))
     finally:
         talentlogos.CACHE_FILE, talentlogos.USER_DIR = real
         shutil.rmtree(scratch, ignore_errors=True)

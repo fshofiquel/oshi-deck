@@ -95,6 +95,7 @@ class App:
         # talents' name logos (Hololive Fan Wiki) for the cards, channel list and profiles
         self.talentlogos = TalentLogos(self.log, self._emit_talent_logos, self.vtwiki)
         self._logos_sent = {}         # key -> logo already sent to the UI (only new ones are sent)
+        self._logos_lock = threading.Lock()
         self.talentlogos.on_activity = lambda a: self.emit("talent-logos-activity", a)
         from core.monitoring.history import History
         self.history = History()      # past streams for the calendar (data/history.json)
@@ -423,12 +424,13 @@ class App:
     def _emit_talent_logos(self):
         """A new talent logo was found: send the UI only what it doesn't have yet."""
         cur = self.talentlogos.logos()
-        new = {k: v for k, v in cur.items() if self._logos_sent.get(k) != v.get("src")}
-        gone = {k: None for k in self._logos_sent if k not in cur}       # e.g. right-click > Reset logo
-        for k in gone:
-            del self._logos_sent[k]
-        if new or gone:
+        with self._logos_lock:
+            new = {k: v for k, v in cur.items() if self._logos_sent.get(k) != v.get("src")}
+            gone = {k: None for k in list(self._logos_sent) if k not in cur}       # e.g. right-click > Reset logo
+            for k in gone:
+                del self._logos_sent[k]
             self._logos_sent.update({k: v.get("src") for k, v in new.items()})
+        if new or gone:
             self.emit("talent-logos", {**new, **gone})
 
     def profiles_index(self):
