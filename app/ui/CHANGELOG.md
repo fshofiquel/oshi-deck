@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.23.0 - 2026-11-25
+- Posts (was Tweets): one feed with the talents' YouTube community posts and their tweets, newest first with day headings; chips for YouTube / X / members-only and by company. YouTube posts show all their images, polls with results and attached videos; members-only posts (with your YouTube sign-in, for channels you're a member of) are marked. Tweets stay optional (X sign-in).
+- Notifications for new community posts - members-only posts on their own, the rest grouped (Settings > Notifications > Posts).
+
 ## 1.22.0 - 2026-11-25
 - Graduated talents: their channels get a "Graduated" badge and nothing checks them any more (live status, notifications, profile / logo / tweet / new-channel lookups). Detected from their VTuber wiki page (retirement date) or Holodex (inactive); right-click > Mark as graduated / Mark as active to correct it.
 - Unfollowing a talent with several channels (e.g. YouTube + Twitch) unfollows all of them, after a confirmation listing them; right-click a single platform row to unfollow only that one.

@@ -170,3 +170,23 @@ li.tweet .tw-media.n1 img { max-height: 26rem; object-fit: contain; background: 
 .channel-item .grad-badge { margin-left: auto; padding: 0 .45em; border-radius: .3em; font-size: .75rem; font-weight: 600; background: #3b3350; color: #cdb8ff; white-space: nowrap; }
 .unfollow-list { list-style: none; margin: .3rem 0 .6rem; padding: 0; }
 .unfollow-list li { padding: .15rem 0; color: var(--text-alt); }
+
+/* Posts feed additions (js/discover.js): YouTube posts, members-only, polls, video, smaller tweets banner */
+.tw-intro.small { padding: .6rem .9rem; margin-bottom: .8rem; font-size: .9rem; }
+.tw-intro.small p { margin: 0 0 .4rem; }
+.tw-chips.orgs { margin-top: -.2rem; }
+.tw-chip i.fa { font-size: .9em; }
+li.tweet .tw-yt { margin-left: auto; color: #c33; }
+li.tweet.members { border-color: #3d5a2f; }
+li.tweet .post-members { padding: 0 .45em; border-radius: .3em; font-size: .72rem; font-weight: 700; background: #2ba640; color: #fff; white-space: nowrap; }
+li.tweet .post-poll { margin-top: .55rem; display: flex; flex-direction: column; gap: .3rem; }
+li.tweet .pp-choice { position: relative; display: flex; justify-content: space-between; gap: .6rem; padding: .35rem .6rem; border: 1px solid #3a3a3a; border-radius: .45rem; overflow: hidden; }
+li.tweet .pp-bar { position: absolute; left: 0; top: 0; bottom: 0; background: color-mix(in srgb, var(--accent) 35%, transparent); }
+li.tweet .pp-text, li.tweet .pp-pct { position: relative; color: var(--text-alt); }
+li.tweet .pp-pct { font-weight: 600; }
+li.tweet .pp-total { color: var(--text-hint); font-size: .8rem; }
+li.tweet .post-video { margin-top: .55rem; display: flex; gap: .6rem; align-items: center; padding: .4rem; border: 1px solid #3a3a3a; border-radius: .6rem; background: #1f1f1f; }
+li.tweet .post-video img { width: 8.5rem; aspect-ratio: 16 / 9; object-fit: cover; border-radius: .4rem; }
+li.tweet .post-video span { color: var(--text-alt); font-size: .9rem; }
+li.tweet .tw-m { position: relative; }
+li.tweet .pm-more { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); color: #fff; font-size: 1.4rem; font-weight: 700; }

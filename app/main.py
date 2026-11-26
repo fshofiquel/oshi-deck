@@ -112,6 +112,11 @@ class App:
         from core.sources.graduation import Graduation
         # graduated talents: a badge, and nothing checks them any more (data/graduated.json = your marks)
         self.graduation = Graduation(self.follows.all, self.talents, self.vtwiki, self.newchannels, self.holodex)
+        from core.sources.posts import Posts
+        # YouTube community posts (incl. members-only ones with your YouTube sign-in) for the Posts feed
+        self.posts = Posts(self.log, self._on_new_posts, self.innertube,
+                           lambda: [f"youtube:{f['id']}" for f in self.active_follows() if f.get("provider") == "youtube"])
+        self.posts.on_activity = lambda a: self.emit("posts-activity", a)
         from core.sources.tweets import Tweets
         # followed talents' own tweets via your X sign-in + gallery-dl (off until switched on)
         self.tweets = Tweets(self.settings, self.log, lambda n: self.emit("tweets", n),
@@ -467,6 +472,27 @@ class App:
             title, text = f"{len(fresh)} new channels of talents you follow", ", ".join(what(c) for c in fresh[:4])
         system.notify(title, text, None, f"{system.PROTOCOL}://open/user.followedChannels")
 
+    def _on_new_posts(self, new):
+        """New community posts: refresh the Posts feed; notify (members-only ones on their own)."""
+        self.emit("posts", len(new or []))
+        if not new or not self.settings.get("notify"):
+            return
+        members = [p for p in new if p.get("members_only")]
+        others = [p for p in new if not p.get("members_only")]
+        route = f"{system.PROTOCOL}://open/tweets"
+        if members and self.settings.get("notify_members_posts", True):
+            if len(members) == 1:
+                p = members[0]
+                system.notify(f"Members-only post: {p.get('channel') or ''}", (p.get("text") or "")[:180], None, route)
+            else:
+                system.notify(f"{len(members)} members-only posts", ", ".join(sorted({p.get("channel") or "" for p in members}))[:180], None, route)
+        if others and self.settings.get("notify_posts", True):
+            if len(others) == 1:
+                p = others[0]
+                system.notify(f"New post: {p.get('channel') or ''}", (p.get("text") or "")[:180], None, route)
+            else:
+                system.notify(f"{len(others)} new community posts", ", ".join(sorted({p.get("channel") or "" for p in others}))[:180], None, route)
+
     def new_channel_candidates(self):
         """New channels of followed talents - not of graduated ones."""
         grad = self.graduation.all()
@@ -717,7 +743,7 @@ class App:
             # grouped notification: show the app on that page
             route = text.split("/open/", 1)[1].strip("/")
             self.show_window()
-            if route in ("user.followedStreams", "user.followedUpcoming", "user.followedChannels", "calendar"):
+            if route in ("user.followedStreams", "user.followedUpcoming", "user.followedChannels", "calendar", "tweets"):
                 self.emit("goto", route)
         else:
             self.show_window()
@@ -1087,6 +1113,7 @@ def main():
         app.avatars.start(app.follows.all)
         app.newchannels.start(app.follows.all)
         app.tweets.start()
+        app.posts.start()
         try:
             keep = {f"{f['provider']}:{f['id']}" for f in app.follows.all()}
             if keep:                                   # an empty list (couldn't be read?) never deletes copies

@@ -104,10 +104,11 @@ window.__evt = (name, data) => {
 	if (name === "monitor" && !S._newChannelsAsked) { S._newChannelsAsked = true; loadNewChannels(); }
 };
 
-/* ------------------------------------------------------------------ Tweets
- * The followed talents' own tweets (core/sources/tweets.py, via your X sign-in + gallery-dl).
- * Off until switched on here; reads slowly on purpose. */
-S.tweets = { list: null, activity: null, org: "", loadedAt: 0 };
+/* ------------------------------------------------------------------- Posts
+ * One feed: the followed talents' own tweets (core/sources/tweets.py, via your X sign-in + gallery-dl,
+ * off until switched on) and their YouTube community posts (core/sources/posts.py, members-only ones
+ * too with your YouTube sign-in). Newest first, day headings, source + company chips. */
+S.tweets = { list: null, posts: null, activity: null, pactivity: null, org: "", src: "", loadedAt: 0 };
 
 function tweetAgo(ts) {
 	const s = Math.max(0, Date.now() / 1000 - ts);
@@ -116,35 +117,11 @@ function tweetAgo(ts) {
 	return Math.round(s / 86400) + "d";
 }
 function tweetText(t) {
-	// links clickable, the rest as plain text
+	// links clickable, the rest as plain text (escaped first)
 	return esc(t || "").replace(/https?:\/\/[^\s<]+?(?=&quot;|&#39;|[\s<]|$)/g, u => `<a data-action="open-url" data-url="${u}">${u.replace(/^https?:\/\//, "").slice(0, 40)}${u.length > 48 ? "..." : ""}</a>`).replace(/\n/g, "<br>");
 }
-function tweetOrg(t) { return (S.tags.channels[(t.key || "").split(":")[1]] || {}).org || ""; }
-function tweetCard(t) {
-	const key = t.key || "";
-	const f = followOf(key) || {};
-	const av = typeof avatarFor === "function" ? avatarFor(key, f.avatar) : f.avatar;
-	const name = t.name || f.name || t.handle;
-	const logo = typeof talentLogoImg === "function" ? talentLogoImg(key, name, "tw-logo") : "";
-	const media = (t.media || []).slice(0, 4);
-	const grid = media.length ? `<div class="tw-media n${media.length}">${media.map(u =>
-		`<div class="tw-m"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>`).join("")}</div>` : "";
-	const quote = t.quote && (t.quote.text || t.quote.handle)
-		? `<div class="tw-quote">${t.quote.handle ? `<div class="tw-qh">@${esc(t.quote.handle)}</div>` : ""}<div>${tweetText(t.quote.text)}</div></div>` : "";
-	return `<li class="tweet" data-action="open-url" data-url="${esc(t.url)}" title="Open on X">
-		<div class="tw-left">${av ? `<img class="tw-av" src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<div class="tw-av"></div>`}</div>
-		<div class="tw-body">
-			<div class="tw-head">
-				<span class="tw-name">${esc(name)}</span>${logo}
-				<span class="tw-meta">@${esc(t.handle)} &middot; <span title="${esc(fmtDate(t.date))}">${tweetAgo(t.date)}</span></span>
-				<i class="fa fa-twitter tw-x"></i>
-			</div>
-			${t.is_reply && t.reply_to ? `<div class="tw-reply"><i class="fa fa-reply"></i> Replying to @${esc(t.reply_to)}</div>` : ""}
-			<div class="tw-text">${tweetText(t.text)}</div>
-			${quote}${grid}
-		</div></li>`;
-}
-function tweetDay(ts) {
+function postOrg(p) { return (S.tags.channels[(p.key || "").split(":")[1]] || {}).org || ""; }
+function postDay(ts) {
 	const d = new Date(ts * 1000), t = new Date();
 	const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
 	const diff = Math.round((day(t) - day(d)) / 86400000);
@@ -152,64 +129,119 @@ function tweetDay(ts) {
 	if (diff === 1) return "Yesterday";
 	return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
 }
+function mediaGrid(urls) {
+	const list = (urls || []).slice(0, 4);
+	if (!list.length) return "";
+	const more = (urls || []).length > 4 ? `<span class="pm-more">+${urls.length - 4}</span>` : "";
+	return `<div class="tw-media n${list.length}">${list.map((u, i) => `<div class="tw-m"><img src="${esc(u)}" alt="" loading="lazy" referrerpolicy="no-referrer">${i === 3 ? more : ""}</div>`).join("")}</div>`;
+}
+function pollHtml(poll) {
+	if (!poll || !(poll.choices || []).length) return "";
+	const rows = poll.choices.map(c => {
+		const pct = typeof c.percent === "number" ? Math.max(0, Math.min(100, c.percent)) : null;
+		return `<div class="pp-choice"><div class="pp-bar" style="width:${pct == null ? 0 : pct}%"></div>
+			<span class="pp-text">${esc(c.text)}</span>${pct == null ? "" : `<span class="pp-pct">${Math.round(pct)}%</span>`}</div>`;
+	}).join("");
+	return `<div class="post-poll">${rows}${poll.total ? `<div class="pp-total">${esc(poll.total)}</div>` : ""}</div>`;
+}
+
+// one card for both kinds: {kind: "x"|"yt", key, name, handle, date, text, url, media, quote, reply, poll, video, members}
+function postCard(p) {
+	const f = followOf(p.key || "") || {};
+	const av = typeof avatarFor === "function" ? avatarFor(p.key || "", f.avatar) : f.avatar;
+	const name = p.name || f.name || p.handle || "";
+	const logo = typeof talentLogoImg === "function" ? talentLogoImg(p.key || "", name, "tw-logo") : "";
+	const meta = p.kind === "x" ? `@${esc(p.handle)} &middot; ` : "";
+	const icon = p.kind === "x" ? `<i class="fa fa-twitter tw-x" title="X"></i>` : `<i class="fa fa-youtube-play tw-yt" title="YouTube community post"></i>`;
+	const quote = p.quote && (p.quote.text || p.quote.handle)
+		? `<div class="tw-quote">${p.quote.handle ? `<div class="tw-qh">@${esc(p.quote.handle)}</div>` : ""}<div>${tweetText(p.quote.text)}</div></div>` : "";
+	const video = p.video && p.video.id ? `<div class="post-video" data-action="open-url" data-url="${esc("https://www.youtube.com/watch?v=" + p.video.id)}">
+		<img src="${esc("https://i.ytimg.com/vi/" + p.video.id + "/mqdefault.jpg")}" alt="" loading="lazy"><span><i class="fa fa-play-circle"></i> ${esc(p.video.title || "Video")}</span></div>` : "";
+	return `<li class="tweet ${p.members ? "members" : ""}" data-action="open-url" data-url="${esc(p.url)}" title="${p.kind === "x" ? "Open on X" : "Open on YouTube"}">
+		<div class="tw-left">${av ? `<img class="tw-av" src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<div class="tw-av"></div>`}</div>
+		<div class="tw-body">
+			<div class="tw-head">
+				<span class="tw-name">${esc(name)}</span>${logo}
+				${p.members ? `<span class="post-members" title="Members-only post"><i class="fa fa-star"></i> Members</span>` : ""}
+				<span class="tw-meta">${meta}<span title="${esc(fmtDate(p.date))}">${tweetAgo(p.date)}</span></span>
+				${icon}
+			</div>
+			${p.reply ? `<div class="tw-reply"><i class="fa fa-reply"></i> Replying to @${esc(p.reply)}</div>` : ""}
+			<div class="tw-text">${tweetText(p.text)}</div>
+			${quote}${pollHtml(p.poll)}${video}${mediaGrid(p.media)}
+		</div></li>`;
+}
+
+function feedItems() {
+	const tweets = (S.tweets.list || []).map(t => ({ kind: "x", key: t.key, name: t.name, handle: t.handle, date: t.date || 0, id: "x" + t.id,
+		text: t.text, url: t.url, media: t.media, quote: t.quote, reply: t.is_reply ? t.reply_to : null }));
+	const posts = (S.tweets.posts || []).map(p => ({ kind: "yt", key: p.key, name: p.channel, date: p.date || 0, id: "y" + p.id,
+		text: p.text, url: p.url, media: p.images, poll: p.poll, video: p.video, members: !!p.members_only }));
+	return tweets.concat(posts).sort((a, b) => b.date - a.date || String(b.id).localeCompare(String(a.id)));
+}
 
 async function loadTweets(force) {
 	if (!force && Date.now() - S.tweets.loadedAt < 30000) return;
 	S.tweets.loadedAt = Date.now();
 	try {
-		const [list, activity] = await Promise.all([api().tweets(null), api().tweets_activity()]);
+		const [list, posts, activity, pactivity] = await Promise.all([api().tweets(null), api().posts(), api().tweets_activity(), api().posts_activity()]);
 		S.tweets.list = list || [];
+		S.tweets.posts = posts || [];
 		S.tweets.activity = activity;
-	} catch (e) { S.tweets.list = S.tweets.list || []; }
+		S.tweets.pactivity = pactivity;
+	} catch (e) { S.tweets.list = S.tweets.list || []; S.tweets.posts = S.tweets.posts || []; }
 	if (S.route.name === "tweets") render(false);
 }
-
 function tweetStatus(a) {
 	a = a || {};
-	return `<p class="tw-status">${a.error ? `<i class="fa fa-exclamation-triangle"></i> ${esc(a.error)}`
-		: `${a.done || 0} of ${a.total || 0} accounts read${a.busy ? " - reading..." : ""} &middot; ${a.found || 0} tweets`}</p>`;
+	const p = S.tweets.pactivity || {};
+	const yt = `YouTube: ${p.done || 0} of ${p.total || 0} channels${p.busy ? " - reading..." : ""}${p.signed_in === false ? ` (signed out - members-only posts need your YouTube sign-in)` : ""}`;
+	const x = !a.enabled ? "X: off" : a.error ? `<i class="fa fa-exclamation-triangle"></i> X: ${esc(a.error)}`
+		: `X: ${a.done || 0} of ${a.total || 0} accounts${a.busy ? " - reading..." : ""}`;
+	return `<p class="tw-status">${yt} &middot; ${x}</p>`;
 }
 
 function renderTweets() {
 	loadTweets(false);
 	const on = !!S.settings.tweets_enabled, signed = !!S.xSignedIn;
-	const head = `<header><h2>Tweets</h2>${quickBar(
-		(on ? `<div class="check-box ${S.settings.tweets_replies ? "checked" : ""}" data-action="tw-replies" title="Also their replies to other people"><i></i><div><div>Replies to others</div></div></div>` : "")
+	const head = `<header><h2>Posts</h2>${quickBar(
+		(on ? `<div class="check-box ${S.settings.tweets_replies ? "checked" : ""}" data-action="tw-replies" title="Also their replies to other people on X"><i></i><div><div>X replies to others</div></div></div>` : "")
 		+ `<button type="button" class="btn btn-default" data-action="tw-refresh" title="Refresh"><i class="fa fa-refresh"></i></button>`)}</header>`;
-	if (!on || !signed) {
-		return head + `<section class="tw-intro">
-			<p>The <b>own tweets</b> of the talents you follow (no retweets; quote tweets and their threads included), newest first.</p>
-			<p>It reads X <b>through the X account you sign in with here</b>. X doesn't officially allow this, so it goes slowly on purpose
-			(one account about every 25 s, each about every 3 hours, a 15-minute pause if X pushes back) - still, <b>use a spare X account</b>,
-			not your main one. Their X accounts come from their VTuber wiki / official pages.</p>
-			<div class="tw-steps">
-				${signed ? `<span class="result ok"><i class="fa fa-check"></i> Signed in to X</span>`
-					: `<button type="button" class="btn btn-primary icon-and-text" data-action="x-login"><i class="fa fa-sign-in"></i>1. Sign in to X</button>`}
-				<button type="button" class="btn ${on ? "btn-success" : "btn-default"} icon-and-text" data-action="tw-enable" ${signed ? "" : "disabled"}>
-					<i class="fa fa-power-off"></i>${on ? "On" : "2. Turn the tweet feed on"}</button>
-			</div></section>`;
-	}
+	// tweets aren't set up: a small banner (YouTube posts show anyway)
+	const banner = on && signed ? "" : `<section class="tw-intro small">
+		<p><i class="fa fa-twitter"></i> <b>Tweets</b> can join this feed too: it reads X <b>through the X account you sign in with</b>,
+		slowly on purpose - X doesn't officially allow this, so <b>use a spare X account</b>.</p>
+		<div class="tw-steps">
+			${signed ? `<span class="result ok"><i class="fa fa-check"></i> Signed in to X</span>`
+				: `<button type="button" class="btn btn-primary icon-and-text small" data-action="x-login"><i class="fa fa-sign-in"></i>1. Sign in to X</button>`}
+			<button type="button" class="btn ${on ? "btn-success" : "btn-default"} icon-and-text small" data-action="tw-enable" ${signed ? "" : "disabled"}>
+				<i class="fa fa-power-off"></i>${on ? "Tweets on" : "2. Turn tweets on"}</button>
+		</div></section>`;
 	const status = tweetStatus(S.tweets.activity || {});
-	let list = S.tweets.list;
-	if (list === null) return head + `<div class="tw-wrap">${status}<div class="loading-big"><span class="spinner"></span></div></div>`;
-	// newest first, always (the backend sorts too - this keeps the page right whatever order data arrives in)
-	list = list.slice().sort((a, b) => (b.date || 0) - (a.date || 0) || String(b.id).localeCompare(String(a.id)));
+	if (S.tweets.posts === null) return head + `<div class="tw-wrap">${banner}${status}<div class="loading-big"><span class="spinner"></span></div></div>`;
+	let list = feedItems();
+	const src = S.tweets.src;
+	const nX = list.filter(p => p.kind === "x").length, nY = list.filter(p => p.kind === "yt").length, nM = list.filter(p => p.members).length;
+	const srcChip = (id, label, n, icon) => `<button type="button" class="tw-chip ${src === id ? "on" : ""}" data-action="tw-src" data-src="${id}">${icon ? `<i class="fa ${icon}"></i> ` : ""}${label} <small>${n}</small></button>`;
+	const srcChips = `<div class="tw-chips">${srcChip("", "All", list.length)}${srcChip("yt", "YouTube", nY, "fa-youtube-play")}${srcChip("x", "X", nX, "fa-twitter")}${nM ? srcChip("members", "Members-only", nM, "fa-star") : ""}</div>`;
+	if (src === "x" || src === "yt") list = list.filter(p => p.kind === src);
+	if (src === "members") list = list.filter(p => p.members);
 	const counts = {};
-	list.forEach(t => { const o = tweetOrg(t); if (o) counts[o] = (counts[o] || 0) + 1; });
-	const chips = Object.keys(counts).length > 1 ? `<div class="tw-chips">
-		<button type="button" class="tw-chip ${S.tweets.org ? "" : "on"}" data-action="tw-org" data-org="">All <small>${list.length}</small></button>
+	list.forEach(p => { const o = postOrg(p); if (o) counts[o] = (counts[o] || 0) + 1; });
+	const orgChips = Object.keys(counts).length > 1 ? `<div class="tw-chips orgs">
+		<button type="button" class="tw-chip ${S.tweets.org ? "" : "on"}" data-action="tw-org" data-org="">All companies</button>
 		${Object.keys(counts).sort().map(o => `<button type="button" class="tw-chip ${S.tweets.org === o ? "on" : ""}" data-action="tw-org" data-org="${esc(o)}">${esc(o)} <small>${counts[o]}</small></button>`).join("")}
 	</div>` : "";
-	if (S.tweets.org) list = list.filter(t => tweetOrg(t) === S.tweets.org);
+	if (S.tweets.org) list = list.filter(p => postOrg(p) === S.tweets.org);
 	let html = "", day = "";
-	for (const t of list) {
-		const d = tweetDay(t.date || 0);
+	for (const p of list.slice(0, 400)) {
+		const d = postDay(p.date || 0);
 		if (d !== day) { html += `<li class="tw-day">${esc(d)}</li>`; day = d; }
-		html += tweetCard(t);
+		html += postCard(p);
 	}
 	const body = list.length ? `<ul class="tweets">${html}</ul>`
-		: `<p class="cal-empty">No tweets yet - the first ones show up as accounts are read (it's slow on purpose).</p>`;
-	return head + `<div class="tw-wrap">${chips}${status}${body}</div>`;
+		: `<p class="cal-empty">Nothing yet - posts show up as channels are read (a channel every few seconds; tweets slower on purpose).</p>`;
+	return head + `<div class="tw-wrap">${banner}${srcChips}${orgChips}${status}${body}</div>`;
 }
 ROUTES["tweets"] = renderTweets;
 
@@ -218,19 +250,27 @@ Object.assign(ACTIONS, {
 	"tw-replies": async () => { S.settings = await api().save_settings({ tweets_replies: !S.settings.tweets_replies }); render(false); },
 	"tw-refresh": () => loadTweets(true),
 	"tw-org": el => { S.tweets.org = el.dataset.org || ""; render(false); },
+	"tw-src": el => { S.tweets.src = el.dataset.src || ""; render(false); },
 });
-document.addEventListener("change", e => {
-	if (e.target.matches("[data-tw-org]")) { S.tweets.org = e.target.value; render(false); }
-});
+
+// Settings > Notifications: community posts
+const _renderSettingsNoPosts = ROUTES["settings"];
+ROUTES["settings"] = function (p) {
+	let html = _renderSettingsNoPosts(p);
+	if (p.tab === "notifications") {
+		html += `<fieldset><legend>Posts</legend>${row("fa-comment", "YouTube community posts", "New posts of the channels you follow (Posts page). Members-only posts need your YouTube sign-in and a membership.",
+			chk("notify_members_posts", "Notify me about members-only posts") + chk("notify_posts", "Notify me about all new community posts (grouped)"))}</fieldset>`;
+	}
+	return html;
+};
+
 const _evtBeforeTweets = window.__evt;
 window.__evt = (name, data) => {
-	if (name === "tweets") { if (S.route.name === "tweets") loadTweets(true); return; }
-	if (name === "tweets-activity") {
-		const had = S.tweets.activity;
-		S.tweets.activity = data;
+	if (name === "tweets" || name === "posts") { S.tweets.loadedAt = 0; if (S.route.name === "tweets") loadTweets(true); return; }
+	if (name === "tweets-activity" || name === "posts-activity") {
+		if (name === "tweets-activity") S.tweets.activity = data; else S.tweets.pactivity = data;
 		const line = document.querySelector(".tw-status");
-		if (S.route.name === "tweets" && line && had && !!had.enabled === !!(data && data.enabled)) line.outerHTML = tweetStatus(data);
-		else if (S.route.name === "tweets") render(false);
+		if (S.route.name === "tweets" && line) line.outerHTML = tweetStatus(S.tweets.activity || {});
 		return;
 	}
 	_evtBeforeTweets(name, data);

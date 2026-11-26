@@ -103,6 +103,13 @@ class VTuberApi:
         """The followed talents' recent own tweets, newest first (core/sources/tweets.py)."""
         return self._app.tweets.feed(since=since)
 
+    def posts(self):
+        """YouTube community posts of the followed (active) channels, newest first."""
+        return self._app.posts.feed()
+
+    def posts_activity(self):
+        return self._app.posts.activity()
+
     def tweets_activity(self):
         return self._app.tweets.activity()
 

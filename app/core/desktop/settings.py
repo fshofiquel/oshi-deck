@@ -118,6 +118,8 @@ def _defaults():
         "notify_new_channels": True,  # a followed talent has a channel you don't follow (e.g. a new Twitch)
         "tweets_enabled": False,      # tweet feed through your X sign-in (Tweets page; off until switched on)
         "tweets_replies": False,      # also their replies to other people
+        "notify_posts": True,         # new YouTube community posts (grouped per check)
+        "notify_members_posts": True, # members-only posts of channels you're a member of
         "notify_click": "launch",     # launch | browser | window
         "upcoming_hours": 24,
         # gui
