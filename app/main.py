@@ -424,9 +424,12 @@ class App:
         """A new talent logo was found: send the UI only what it doesn't have yet."""
         cur = self.talentlogos.logos()
         new = {k: v for k, v in cur.items() if self._logos_sent.get(k) != v.get("src")}
-        if new:
+        gone = {k: None for k in self._logos_sent if k not in cur}       # e.g. right-click > Reset logo
+        for k in gone:
+            del self._logos_sent[k]
+        if new or gone:
             self._logos_sent.update({k: v.get("src") for k, v in new.items()})
-            self.emit("talent-logos", new)
+            self.emit("talent-logos", {**new, **gone})
 
     def profiles_index(self):
         """{key: True} for channels with a profile (the UI opens their profile page on a click)."""

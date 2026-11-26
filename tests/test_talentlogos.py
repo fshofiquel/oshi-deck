@@ -148,14 +148,77 @@ class _VT:
         self.cache, self._lock = cache, threading.Lock()
 
 
+def test_own_logo():
+    print("own_logo (VTuber Fandom wiki file names, real ones from 2026-11-25)")
+    cases = [("Projekt-Melody-Logo.png", "Projekt Melody", True), ("Logo pikamee.png", "Amano Pikamee", True),
+             ("File:Dokibird Logo.png", "Dokibird", True), ("Kizuna AI - Nobangumi Logo.png", "Kizuna Ai", False),
+             ("Liliana Vampaia Rogue persona logo by Pat.png", "Liliana Vampaia", False),
+             ("Dokibird Dokilond VRChat Thumbnail with Logo.png", "Dokibird", False),
+             ("VShojo Logo - New.svg", "Kson", False), ("PRISM Project - Logo.png", "Rikudou Yura", False),
+             ("Hololive Myth Official Logo by X.jpg", "Mori Calliope", False), ("Kson Official Logo.png", "Kson", True),
+             ("Usada Pekora 3D Model.png", "Usada Pekora", False)]
+    for f, page, want in cases:
+        check(f"{f} ({page})", talentlogos.own_logo(f, page), want)
+
+
+def test_user_logos():
+    print("your own logos (data/talent-logos, scratch folder)")
+    base = os.path.join(HERE, "..", "data", "tmp")
+    os.makedirs(base, exist_ok=True)
+    scratch = tempfile.mkdtemp(prefix="test_userlogos_", dir=base)
+    real = talentlogos.CACHE_FILE, talentlogos.USER_DIR
+    talentlogos.CACHE_FILE = os.path.join(scratch, "talentlogos.json")
+    talentlogos.USER_DIR = os.path.join(scratch, "talent-logos")
+    try:
+        follows = [{"provider": "youtube", "id": "UCaaaaaaaaaaaaaaaaaaaaaa", "name": "Nimi Nightmare", "handle": "@niminightmare"},
+                   {"provider": "twitch", "id": "77", "name": "Nachoneko", "handle": "nachoneko"},
+                   {"provider": "youtube", "id": "UCbbbbbbbbbbbbbbbbbbbbbb", "name": "Kson"}]
+        t = talentlogos.TalentLogos(lambda *a: None, lambda: None, _VT({}))
+        t._follows_fn = lambda: follows
+        check("no folder: nothing", t.logos(), {})
+        os.makedirs(talentlogos.USER_DIR)
+        with open(os.path.join(talentlogos.USER_DIR, "@NimiNightmare.png"), "wb") as fh:
+            fh.write(_png(_logo((400, 200), (20, 20, 20, 255), (10, 10, 389, 189))))
+        with open(os.path.join(talentlogos.USER_DIR, "nachoneko.webp"), "wb") as fh:
+            img = _logo((300, 100), (250, 250, 250, 255), (0, 0, 299, 99))
+            buf = io.BytesIO(); img.save(buf, "WEBP"); fh.write(buf.getvalue())
+        with open(os.path.join(talentlogos.USER_DIR, "notes.txt"), "w") as fh:
+            fh.write("not an image")
+        lg = t.logos()
+        check("drop-in by @handle and by name", sorted(lg), ["twitch:77", "youtube:UCaaaaaaaaaaaaaaaaaaaaaa"])
+        check("dark own logo -> light backing", lg["youtube:UCaaaaaaaaaaaaaaaaaaaaaa"]["light"], True)
+        check("own logos are marked", lg["twitch:77"].get("own"), True)
+        src = os.path.join(scratch, "picked.png")
+        with open(src, "wb") as fh:
+            fh.write(_png(_logo((900, 300), (200, 40, 40, 255), (50, 50, 849, 249))))
+        r = t.set_logo("youtube:UCbbbbbbbbbbbbbbbbbbbbbb", src)
+        check("Set logo from a file", r["ok"], True)
+        saved = os.path.join(talentlogos.USER_DIR, "youtube_UCbbbbbbbbbbbbbbbbbbbbbb.png")
+        check("saved as <provider>_<id>.png, trimmed + scaled", Image.open(saved).size, (640, 160))
+        check("it shows up", "youtube:UCbbbbbbbbbbbbbbbbbbbbbb" in t.logos(), True)
+        check("a text file is refused", t.set_logo("youtube:UCbbbbbbbbbbbbbbbbbbbbbb",
+                                                   os.path.join(talentlogos.USER_DIR, "notes.txt"))["ok"], False)
+        check("nothing / a non-link is refused", t.set_logo("youtube:UCbbbbbbbbbbbbbbbbbbbbbb", "ftp://x")["ok"], False)
+        r = t.reset_logo("youtube:UCbbbbbbbbbbbbbbbbbbbbbb")
+        check("Reset logo removes it", (r["ok"], os.path.exists(saved), "youtube:UCbbbbbbbbbbbbbbbbbbbbbb" in t.logos()),
+              (True, False, False))
+        r = t.reset_logo("youtube:UCaaaaaaaaaaaaaaaaaaaaaa")
+        check("Reset with a drop-in file by name: says so, file stays",
+              (r["ok"], "still" in r["message"], "youtube:UCaaaaaaaaaaaaaaaaaaaaaa" in t.logos()), (True, True, True))
+    finally:
+        talentlogos.CACHE_FILE, talentlogos.USER_DIR = real
+        shutil.rmtree(scratch, ignore_errors=True)
+
+
 def test_class():
     print("TalentLogos class (scratch folder, stubbed network)")
     base = os.path.join(HERE, "..", "data", "tmp")
     os.makedirs(base, exist_ok=True)
     scratch = tempfile.mkdtemp(prefix="test_talentlogos_", dir=base)
-    real = talentlogos.CACHE_FILE, talentlogos.LOGO_DIR
+    real = talentlogos.CACHE_FILE, talentlogos.LOGO_DIR, talentlogos.USER_DIR
     talentlogos.CACHE_FILE = os.path.join(scratch, "talentlogos.json")
     talentlogos.LOGO_DIR = os.path.join(scratch, "logos")
+    talentlogos.USER_DIR = os.path.join(scratch, "talent-logos")
     try:
         follows = [{"provider": "youtube", "id": PEKORA_ID, "name": "Pekora", "added": 2},
                    {"provider": "youtube", "id": MIKO_ID, "name": "Miko", "added": 1},
@@ -185,10 +248,25 @@ def test_class():
                     "size": len(logo_png), "descriptionurl": "https://hololive.wiki/wiki/File:Channel_Logo_-_Usada_Pekora_01.png"}]}]}})
             return _Resp(content=logo_png, headers={"Content-Length": str(len(logo_png))})
         t._s.get = fake_get
+        fcalls = []
+
+        def fake_fandom(url, params=None, timeout=None, stream=False):
+            # the VTuber Fandom wiki: only "Someone" (the Twitch follow) has an own logo
+            fcalls.append(params.get("prop") if params else url)
+            if params and params.get("prop") == "images":
+                imgs = ([{"title": "File:Someone Logo.png"}, {"title": "File:VShojo Logo - New.svg"}]
+                        if params["titles"].startswith("Someone|") else [{"title": "File:Hololive Myth Official Logo.png"}])
+                return _Resp(js={"query": {"pages": {"1": {"title": params["titles"].split("|")[0], "images": imgs}}}})
+            if params and params.get("prop") == "imageinfo":
+                check("Fandom: the own logo is asked for", params["titles"], "File:Someone Logo.png")
+                return _Resp(js={"query": {"pages": {"2": {"imageinfo": [{"url": "https://static.example/Someone_Logo.png",
+                                                                         "mime": "image/png", "size": len(logo_png)}]}}}})
+            return _Resp(content=logo_png, headers={"Content-Length": str(len(logo_png))})
+        t._fs.get = fake_fandom
         a = t.activity()
-        check("activity before", (a["done"], a["total"], a["found"], a["busy"]), (0, 2, 0, True))
+        check("activity before", (a["done"], a["total"], a["found"], a["busy"]), (0, 3, 0, True))
         check("newest follow first", t._next()[0], "youtube:" + PEKORA_ID)
-        for _ in range(2):
+        for _ in range(3):
             key, args, label = t._next()
             entry = t._fetch(*args)
             t._store(key, entry)
@@ -206,15 +284,20 @@ def test_class():
         miss = t.cache["youtube:" + MIKO_ID]
         check("miss entry (wrong channel)", {k: v for k, v in miss.items() if k != "fetched"},
               {"page": "Sakura Miko", "file": None, "light": False, "source": None, "miss": True})
-        check("on_update only for the hit", updates, [1])
+        check("on_update only for the hits", updates, [1, 1])
+        check("Fandom asked for Miko (no own logo) and the Twitch follow", fcalls,
+              ["images", "images", "imageinfo", "https://static.example/Someone_Logo.png"])
+        tw = t.cache["twitch:5"]
+        check("Twitch follow: Fandom hit", (tw["miss"], tw["file"], tw["source"]),
+              (False, "talent_twitch_5.png", "https://virtualyoutuber.fandom.com/wiki/File:Someone_Logo.png"))
         lg = t.logos()
-        check("logos(): only the hit", sorted(lg), ["youtube:" + PEKORA_ID])
+        check("logos(): only the hits", sorted(lg), sorted(["youtube:" + PEKORA_ID, "twitch:5"]))
         v = lg["youtube:" + PEKORA_ID]
         check("logos(): data URL + light", (v["src"].startswith("data:image/png;base64,"), v["light"]), (True, False))
         a = t.activity()
-        check("activity after", (a["done"], a["total"], a["found"], a["busy"]), (2, 2, 1, False))
+        check("activity after", (a["done"], a["total"], a["found"], a["busy"]), (3, 3, 2, False))
         with open(talentlogos.CACHE_FILE, encoding="utf-8") as fh:
-            check("file layout", sorted(json.load(fh)["channels"]), sorted(["youtube:" + PEKORA_ID, "youtube:" + MIKO_ID]))
+            check("file layout", sorted(json.load(fh)["channels"]), sorted(["youtube:" + PEKORA_ID, "youtube:" + MIKO_ID, "twitch:5"]))
         t2 = talentlogos.TalentLogos(None, None, vt)
         check("cache reloads", t2.cache["youtube:" + PEKORA_ID], hit)
         t.cache["youtube:" + MIKO_ID]["fetched"] -= talentlogos.MISS_TTL + 10
@@ -224,7 +307,7 @@ def test_class():
         check("hit not due after 14 days", t._next(), None)
         os.remove(path)
         t3 = talentlogos.TalentLogos(None, None, vt)
-        check("logos(): missing file skipped", t3.logos(), {})
+        check("logos(): missing file skipped", "youtube:" + PEKORA_ID in t3.logos(), False)
 
         # a missing page, a non-image download
         def missing(url, params=None, timeout=None, stream=False):
@@ -255,13 +338,15 @@ def test_class():
             fh.write("{broken")
         check("broken cache -> empty", talentlogos.TalentLogos(None, None, vt).cache, {})
     finally:
-        talentlogos.CACHE_FILE, talentlogos.LOGO_DIR = real
+        talentlogos.CACHE_FILE, talentlogos.LOGO_DIR, talentlogos.USER_DIR = real
         shutil.rmtree(scratch, ignore_errors=True)
 
 
 def main():
     test_parse()
     test_images()
+    test_own_logo()
+    test_user_logos()
     test_class()
     print("\nALL OK" if not failures else f"\n{failures} FAILED")
     return 1 if failures else 0

@@ -32,6 +32,18 @@ class VTuberApi:
         self._app._logos_sent.update({k: v.get("src") for k, v in cur.items()})     # later: only new ones
         return cur
 
+    def set_talent_logo(self, key, source):
+        """Right-click > Set logo: an image file path or an http(s) link."""
+        r = self._app.talentlogos.set_logo(key, source)
+        if r.get("ok"):
+            self._app._emit_talent_logos()
+        return r
+
+    def reset_talent_logo(self, key):
+        r = self._app.talentlogos.reset_logo(key)
+        self._app._emit_talent_logos()
+        return r
+
     def profiles_activity(self):
         return self._app.profiles.activity()
 

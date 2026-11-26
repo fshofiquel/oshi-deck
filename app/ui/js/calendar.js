@@ -248,7 +248,7 @@ function renderProfile(p) {
 		? `<ul class="cal-streams">${nowList.map(calStreamRow).join("")}${(S.profile.past || []).map(calStreamRow).join("")}</ul>`
 		: `<p class="cal-empty">No streams recorded yet (the history starts with version 1.17).</p>`;
 	const [provider, id] = key.split(":");
-	return `<header><h2>${esc(d.name || f.name || key)}${d.name_native ? ` <small>${esc(d.name_native)}</small>` : ""}</h2>
+	return `<header data-context="channel" data-provider="${esc(provider)}" data-id="${esc(id)}" data-name="${esc(d.name || f.name || "")}" data-handle="${esc(f.handle || "")}"><h2>${esc(d.name || f.name || key)}${d.name_native ? ` <small>${esc(d.name_native)}</small>` : ""}</h2>
 		${quickBar((provider === "youtube" ? `<button type="button" class="btn btn-default icon-and-text" data-action="profile-channel" data-id="${esc(id)}"><i class="fa fa-youtube-play"></i>Channel videos</button>` : ""))}</header>
 		<div class="profile">
 			${d.image ? `<div class="profile-art"><img src="${esc(d.image)}" alt="" referrerpolicy="no-referrer"></div>` : ""}

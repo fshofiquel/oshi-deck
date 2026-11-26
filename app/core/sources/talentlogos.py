@@ -13,6 +13,14 @@ in the background (one channel every ~4 s, 3 small requests each):
 3. the image itself: trimmed of transparent borders, scaled to at most 160 px high, saved as PNG.
    "light" = the logo is mostly dark, so the UI should put a light backing behind it.
 
+Without a Hololive Fan Wiki logo (other companies, indies, Twitch), the VTuber Fandom wiki page
+vtwiki.py matched (and its "/Gallery" tab) is searched for the talent's OWN name logo - a file named
+just "<talent name> Logo" (own_logo(): agency / unit / show logos, fan logos and thumbnails don't
+count). That page was already confirmed to be this channel's by vtwiki.
+
+Your own logos win over both: an image in data/talent-logos named after the channel ("<name>.png",
+"@handle.png", "<channel id>.png") or set with right-click > Set logo (saved as "<provider>_<id>.png").
+
 Hits are refreshed after 60 days, misses retried after 14 days.
 """
 import base64
@@ -26,7 +34,14 @@ import requests
 
 from core.common.job import LookupJob
 from core.desktop.settings import DATA_DIR
-from core.sources.vtwiki import LOGO_DIR
+from core.sources.vtwiki import API as FANDOM_API, LOGO_DIR
+
+USER_DIR = os.path.join(DATA_DIR, "talent-logos")     # your own logos (drop-in / right-click > Set logo)
+USER_EXTS = (".png", ".jpg", ".jpeg", ".webp")
+# besides the talent's name and "logo", a file name may only contain these words to count as their own
+# name logo ("Projekt-Melody-Logo.png", "Logo pikamee.png" - not "Kizuna AI - Nobangumi Logo.png")
+_OWN_LOGO_WORDS = {"official", "new", "transparent", "text", "wordmark", "name", "channel", "ch", "white", "black",
+                   "color", "colour", "clean", "full", "main", "the", "v2", "1", "2", "01", "02"}
 
 API = "https://hololive.wiki/w/api.php"
 CACHE_FILE = os.path.join(DATA_DIR, "talentlogos.json")
@@ -119,6 +134,20 @@ def process_image(data):
     return out.getvalue(), light
 
 
+def own_logo(filename, page):
+    """Is this wiki file the talent's own name logo? (see _OWN_LOGO_WORDS)"""
+    words = re.findall(r"[a-z0-9]+", os.path.splitext(_norm(filename))[0].lower())
+    name = {w for w in re.findall(r"[a-z0-9]+", (page or "").lower()) if len(w) >= 3}
+    if "logo" not in words or not name & set(words):
+        return False
+    return all(w in _OWN_LOGO_WORDS for w in words if w != "logo" and w not in name)
+
+
+def user_file_stem(key):
+    """"youtube:UC..." -> "youtube_UC..." (the file right-click > Set logo writes)."""
+    return re.sub(r"[^A-Za-z0-9_-]", "_", key.replace(":", "_", 1))
+
+
 def file_name(key):
     return "talent_" + re.sub(r"[^A-Za-z0-9_-]", "_", key) + ".png"
 
@@ -139,6 +168,9 @@ class TalentLogos(LookupJob):
         self._s = requests.Session()
         # the wiki asks automated clients for a descriptive User-Agent (no personal details sent)
         self._s.headers["User-Agent"] = UA
+        self._fs = requests.Session()       # the VTuber Fandom wiki (fallback)
+        self._fs.headers["User-Agent"] = UA
+        self._user = {}                     # own logo path -> (mtime, size, data URL, light)
         self._follows_fn = lambda: []
         self._started = False
         self._data = {}                     # file name -> data: URL (or None)
@@ -162,7 +194,99 @@ class TalentLogos(LookupJob):
             src = self._data_url(name)
             if src:
                 out[k] = {"src": src, "light": light}
+        out.update(self._user_logos())
         return out
+
+    # ---------------------------------------------------------- own logos
+    def _user_logos(self):
+        """{"provider:id": {"src", "light", "own": True}} from data/talent-logos."""
+        try:
+            files = {os.path.splitext(n)[0].strip().lower(): os.path.join(USER_DIR, n) for n in os.listdir(USER_DIR)
+                     if n.lower().endswith(USER_EXTS)}
+        except OSError:
+            return {}
+        if not files:
+            return {}
+        try:
+            follows = list(self._follows_fn() or [])
+        except Exception:
+            follows = []
+        out = {}
+        for f in follows:
+            if not f.get("provider") or not f.get("id"):
+                continue
+            key = f"{f['provider']}:{f['id']}"
+            handle = (f.get("handle") or "").strip().lower()
+            for stem in (user_file_stem(key).lower(), str(f["id"]).lower(), handle, handle.lstrip("@"),
+                         (f.get("name") or "").strip().lower()):
+                if stem and stem in files:
+                    logo = self._user_logo(files[stem])
+                    if logo:
+                        out[key] = logo
+                    break
+        return out
+
+    def _user_logo(self, path):
+        try:
+            st = os.stat(path)
+        except OSError:
+            return None
+        c = self._user.get(path)
+        if not c or c[:2] != (st.st_mtime, st.st_size):
+            try:
+                with open(path, "rb") as fh:
+                    png, light = process_image(fh.read(MAX_BYTES + 1))
+                src = "data:image/png;base64," + base64.b64encode(png).decode() if len(png) < MAX_DATA_URL else None
+            except (OSError, ValueError) as e:
+                src, light = None, False
+                try:
+                    self.log("talentlogos", "warning", f"Own logo {os.path.basename(path)}: {e}")
+                except Exception:
+                    pass
+            c = self._user[path] = (st.st_mtime, st.st_size, src, light)
+        return {"src": c[2], "light": c[3], "own": True} if c[2] else None
+
+    def set_logo(self, key, source):
+        """Your own logo for a channel, from an image file or an http(s) link.
+        -> {"ok": bool, "message": str}"""
+        source = (source or "").strip().strip('"')
+        try:
+            if re.match(r"https?://", source, re.I):
+                data = self._download(self._fs, source)
+                if data is None:
+                    return {"ok": False, "message": "Couldn't download that image (not found or too large)."}
+            elif source and os.path.isfile(source):
+                with open(source, "rb") as fh:
+                    data = fh.read(MAX_BYTES + 1)
+            else:
+                return {"ok": False, "message": "Choose an image file or paste an image link (http/https)."}
+            png, _ = process_image(data)
+        except ValueError as e:
+            return {"ok": False, "message": f"That isn't a usable image ({e})."}
+        except (OSError, requests.RequestException) as e:
+            return {"ok": False, "message": f"Couldn't read the image: {e}"}
+        os.makedirs(USER_DIR, exist_ok=True)
+        path = os.path.join(USER_DIR, user_file_stem(key) + ".png")
+        with open(path + ".tmp", "wb") as fh:
+            fh.write(png)
+        os.replace(path + ".tmp", path)
+        self._user.pop(path, None)
+        return {"ok": True, "message": "Logo set"}
+
+    def reset_logo(self, key):
+        """Remove the logo set with Set logo. -> {"ok", "message"} (a drop-in file named after the
+        channel's name / handle stays - it's yours to delete)."""
+        path = os.path.join(USER_DIR, user_file_stem(key) + ".png")
+        try:
+            os.remove(path)
+        except FileNotFoundError:
+            pass
+        except OSError as e:
+            return {"ok": False, "message": f"Couldn't remove it: {e}"}
+        self._user.pop(path, None)
+        still = self._user_logos().get(key)
+        return {"ok": True, "message": "A file in data\\talent-logos named after this channel still sets its logo."
+                if still else "Logo reset"}
 
     def activity(self):
         cands = self._candidates()
@@ -201,11 +325,11 @@ class TalentLogos(LookupJob):
     def _candidates(self):
         pages = self._pages()
         try:
-            follows = [f for f in (self._follows_fn() or []) if f.get("provider") == "youtube" and f.get("id")]
+            follows = [f for f in (self._follows_fn() or []) if f.get("provider") in ("youtube", "twitch") and f.get("id")]
         except Exception:
             follows = []
-        return {f"youtube:{f['id']}": (f, pages[f"youtube:{f['id']}"])
-                for f in follows if f"youtube:{f['id']}" in pages}
+        return {f"{f['provider']}:{f['id']}": (f, pages[f"{f['provider']}:{f['id']}"])
+                for f in follows if f"{f['provider']}:{f['id']}" in pages}
 
     def _due(self):
         cands = self._candidates()
@@ -234,10 +358,14 @@ class TalentLogos(LookupJob):
         if job is None:
             return None
         key, follow, page = job
-        return key, (follow["id"], page), page
+        return key, (key, page), page
 
-    def _fetch(self, channel_id, page):
-        return self.lookup(channel_id, page)
+    def _fetch(self, key, page):
+        provider, cid = key.split(":", 1)
+        entry = self.lookup(cid, page) if provider == "youtube" else None
+        if entry is None or entry.get("miss"):
+            entry = self.lookup_fandom(key, page, entry)
+        return entry
 
     def _failed(self, label, error):
         try:
@@ -263,6 +391,58 @@ class TalentLogos(LookupJob):
             self.on_update()
 
     # ----------------------------------------------------------- lookup
+    @staticmethod
+    def _download(session, url):
+        """Image bytes, or None when it's gone / too large; raises on network trouble."""
+        r = session.get(url, timeout=30, stream=True)
+        try:
+            if r.status_code in (403, 404, 410):
+                return None
+            r.raise_for_status()
+            if int(r.headers.get("Content-Length") or 0) > MAX_BYTES:
+                return None
+            data = b""
+            for chunk in r.iter_content(65536):
+                data += chunk
+                if len(data) > MAX_BYTES:
+                    return None
+            return data
+        finally:
+            r.close()
+
+    def lookup_fandom(self, key, page, prev=None):
+        """The talent's own name logo from their VTuber Fandom wiki page or its Gallery tab
+        (own_logo()); `prev` = the Hololive Fan Wiki miss, kept when nothing is found here."""
+        now = time.time()
+        none = prev or {"fetched": now, "page": None, "file": None, "light": False, "source": None, "miss": True}
+        r = self._fs.get(FANDOM_API, params={"action": "query", "format": "json", "prop": "images", "imlimit": "max",
+                                             "titles": f"{page}|{page}/Gallery"}, timeout=20)
+        r.raise_for_status()
+        pages = ((r.json().get("query") or {}).get("pages") or {})
+        files = [i.get("title", "") for p in (pages.values() if isinstance(pages, dict) else pages)
+                 for i in (p.get("images") or [])]
+        cands = sorted({f for f in files if own_logo(f, page)}, key=len)
+        if not cands:
+            return none
+        r = self._fs.get(FANDOM_API, params={"action": "query", "format": "json", "prop": "imageinfo",
+                                             "iiprop": "url|mime|size", "titles": cands[0]}, timeout=20)
+        r.raise_for_status()
+        pages = (r.json().get("query") or {}).get("pages") or {}
+        pg = next(iter(pages.values() if isinstance(pages, dict) else pages), {})
+        info = (pg.get("imageinfo") or [None])[0]
+        if not info or not info.get("url") or info.get("mime") not in MIMES or (info.get("size") or 0) > MAX_BYTES:
+            return none
+        data = self._download(self._fs, info["url"])
+        if data is None:
+            return none
+        try:
+            png, light = process_image(data)
+        except ValueError:
+            return none
+        return {"fetched": now, "page": page, "file": file_name(key), "light": light,
+                "source": info.get("descriptionurl") or "https://virtualyoutuber.fandom.com/wiki/File:" + quote(_norm(cands[0]).replace(" ", "_")),
+                "miss": False, "_png": png}
+
     def _api(self, **params):
         r = self._s.get(API, params={**params, "format": "json", "formatversion": 2}, timeout=20)
         r.raise_for_status()
@@ -293,20 +473,9 @@ class TalentLogos(LookupJob):
             return miss(title)
         if info.get("mime") not in MIMES or (info.get("size") or 0) > MAX_BYTES:
             return miss(title)
-        r = self._s.get(info["url"], timeout=30, stream=True)
-        try:
-            if r.status_code in (403, 404, 410):
-                return miss(title)
-            r.raise_for_status()
-            if int(r.headers.get("Content-Length") or 0) > MAX_BYTES:
-                return miss(title)
-            data = b""
-            for chunk in r.iter_content(65536):
-                data += chunk
-                if len(data) > MAX_BYTES:
-                    return miss(title)
-        finally:
-            r.close()
+        data = self._download(self._s, info["url"])
+        if data is None:
+            return miss(title)
         try:
             png, light = process_image(data)
         except ValueError as e:

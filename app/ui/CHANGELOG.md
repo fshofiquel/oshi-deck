@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.18.1 - 2026-11-25
+- Talent logos for more than hololive: talents' own name logos are also taken from the Virtual YouTuber wiki (their page and its Gallery tab - only files that are clearly their name logo, not agency or show logos; few indies have one there).
+- Your own talent logos: right-click a channel or stream > Set logo... (an image file or a link), Reset logo undoes it; or put an image named after the channel (name, @handle or channel id) into data\talent-logos. They win over the wiki logos.
+
 ## 1.18.0 - 2026-11-25
 - Talent logos: each talent's own name logo (e.g. Pekora's) instead of their plain name on stream cards, in Followed > Channels, the hover card and the profile page. From the Hololive Fan Wiki (the logo the talent's wiki page shows, only when the page names the exact channel) - about 85 hololive / HOLOSTARS talents so far; others keep their name. Looked up slowly in the background. Switch it off in Settings > Gui.
 

@@ -1310,6 +1310,7 @@ document.addEventListener("contextmenu", e => {
 				? { icon: "fa-heart", label: "Unfollow channel", run: async () => { S.follows = await api().unfollow(stream.provider, stream.channel_id); render(false); } }
 				: { icon: "fa-heart-o", label: "Follow channel", run: async () => { S.follows = await api().follow({ provider: stream.provider, id: stream.channel_id, name: stream.channel, handle: stream.handle }); toast("Following " + stream.channel); render(false); } },
 			...(stream.channel_key ? [{ icon: "fa-ban", label: "Block channel", run: () => blockChannel(stream.channel_key, stream.channel) }] : []),
+			...(typeof talentMenuItems === "function" ? talentMenuItems(stream.channel_key, stream.channel) : []),
 		];
 		showContextMenu(e.clientX, e.clientY, items);
 		return;
@@ -1328,6 +1329,7 @@ document.addEventListener("contextmenu", e => {
 				? { icon: "fa-heart", label: "Unfollow", run: async () => { S.follows = await api().unfollow(c.provider, c.id); render(false); } }
 				: { icon: "fa-heart-o", label: "Follow", run: async () => { S.follows = await api().follow(c); render(false); } },
 			{ icon: "fa-ban", label: "Block channel", run: () => blockChannel(`${c.provider}:${c.id}`, c.name) },
+			...(typeof talentMenuItems === "function" ? talentMenuItems(`${c.provider}:${c.id}`, c.name) : []),
 		]);
 	}
 });

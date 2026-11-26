@@ -63,7 +63,8 @@ class WindowApi:
     def browse_file(self, kind="exe", current=""):
         types = {"exe": ("Executable (*.exe)", "All files (*.*)"),
                  "json": ("JSON files (*.json)", "All files (*.*)"),
-                 "txt": ("Text files (*.txt)", "All files (*.*)")}.get(kind, ("All files (*.*)",))
+                 "txt": ("Text files (*.txt)", "All files (*.*)"),
+                 "image": ("Images (*.png;*.jpg;*.jpeg;*.webp)", "All files (*.*)")}.get(kind, ("All files (*.*)",))
         directory = os.path.dirname(current) if current and os.path.isdir(os.path.dirname(current)) else ""
         res = self._app.window.create_file_dialog(webview.FileDialog.OPEN, directory=directory, file_types=types)
         return res[0] if res else ""
