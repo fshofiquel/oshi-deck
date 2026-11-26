@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.25.3 - 2026-11-25
+- Holodex tags: the counter now shows the channels that still need their one-time re-read (from before 1.22) instead of saying all are done while it keeps looking them up.
+- Fixed: a Holodex lookup that failed for one of those channels was retried every few seconds; a failed lookup now waits 6 hours like any other.
+
 ## 1.25.2 - 2026-11-25
 - Fixed: the app could freeze - "Checking followed channels" stuck at 100%, the stream list not updating (since 1.24.0). The Holodex lookup asked for the current streams while holding its own lock; since 1.24.0 that list includes other-platform streams, which ask which talents graduated, which needs the Holodex data - so it waited for itself forever, and everything else waited behind it.
 - Fixed: the window could open small after closing it maximized (the sizes it went through while closing were saved).

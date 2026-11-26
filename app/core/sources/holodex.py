@@ -94,6 +94,18 @@ class Holodex(BackgroundJob):
             mentions = {vid: v["mentions"] for vid, v in self.cache["videos"].items() if v.get("mentions")}
         return {"channels": ch, "videos": vids, "mentions": mentions}
 
+    @staticmethod
+    def _needs_lookup(c, now):
+        """A channel entry (or None) that's due: never looked up, a tracked one from before "inactive"
+        was recorded (once more), or its time is up. A failed lookup waits RETRY_AFTER either way."""
+        if c is None:
+            return True
+        if not c.get("ok", True):
+            return now - c.get("fetched", 0) > RETRY_AFTER
+        if c.get("tracked") and "inactive" not in c:
+            return True
+        return now - c.get("fetched", 0) > CHANNEL_TTL
+
     def activity(self):
         """Progress of the tag lookups, for the panel on the Followed pages."""
         try:
@@ -103,7 +115,8 @@ class Holodex(BackgroundJob):
         now = time.time()
         with self._lock:
             cache = self.cache["channels"]
-            looked = sum(1 for f in follows if f["id"] in cache)
+            # "looked up" = up to date (the ones due once more - e.g. from before 1.22 - count as to do)
+            looked = sum(1 for f in follows if not self._needs_lookup(cache.get(f["id"]), now))
             tracked = sum(1 for f in follows if cache.get(f["id"], {}).get("tracked"))
             topics = len(self.cache["videos"])
         return {"enabled": bool(self.key()), "total": len(follows), "looked_up": looked, "tracked": tracked,
@@ -194,10 +207,7 @@ class Holodex(BackgroundJob):
             cache = self.cache["channels"]
             due = None
             for f in follows:
-                c = cache.get(f["id"])
-                # a tracked channel looked up before "inactive" was recorded: once more, soon
-                stale = c is not None and c.get("tracked") and "inactive" not in c
-                if c is None or stale or now - c.get("fetched", 0) > (CHANNEL_TTL if c.get("ok", True) else RETRY_AFTER):
+                if self._needs_lookup(cache.get(f["id"]), now):
                     due = f["id"]
                     break
         if not due:
@@ -207,7 +217,15 @@ class Holodex(BackgroundJob):
         name = next((f.get("name") for f in follows if f["id"] == due), due)
         self.action = f"Looking up {name}" + (" (live now)" if due in live else "")
         self._emit_activity()
-        r = self._get(f"/channels/{due}")
+        try:
+            r = self._get(f"/channels/{due}")
+        except PermissionError:
+            raise
+        except Exception:
+            # network trouble: this channel waits RETRY_AFTER (else it'd be retried every few seconds)
+            with self._lock:
+                self.cache["channels"][due] = dict(self.cache["channels"].get(due) or {}, fetched=now, ok=False)
+            raise
         entry = {"fetched": now}
         if r.status_code == 404:
             entry.update(tracked=False)                       # not a Holodex channel: no tags

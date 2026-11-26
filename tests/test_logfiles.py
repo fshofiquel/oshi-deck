@@ -70,6 +70,27 @@ try:
     t.join(5)
     check(not t.is_alive() and seen and all(seen), "Holodex asks for follows / live streams without holding its lock")
 
+    # what's still to look up (the counter and the loop use the same rule)
+    nl = holodex.Holodex._needs_lookup
+    check(nl(None, now) and nl({"tracked": True, "fetched": now}, now), "never looked up / from before 1.22: due")
+    check(not nl({"tracked": True, "inactive": False, "fetched": now}, now), "up to date: not due")
+    check(not nl({"tracked": True, "fetched": now, "ok": False}, now)
+          and nl({"tracked": True, "fetched": now - holodex.RETRY_AFTER - 1, "ok": False}, now),
+          "a failed lookup waits a few hours, even one from before 1.22")
+    # a lookup that raises (network) isn't retried every few seconds
+    h._follows_fn = lambda: [{"provider": "youtube", "id": "UCx", "name": "X"}]
+    h._live_fn = lambda: [{"provider": "youtube", "channel_id": "UCx"}]
+
+    def boom(*a, **k):
+        raise OSError("network down")
+    h._get = boom
+    try:
+        h._channel_step()
+    except OSError:
+        pass
+    e = h.cache["channels"].get("UCx") or {}
+    check(e.get("ok") is False and not nl(e, time.time()), "network error: that channel waits, not retried at once")
+
     # graduation never waits long for another job's lock
     class Busy:
         def __init__(self):
