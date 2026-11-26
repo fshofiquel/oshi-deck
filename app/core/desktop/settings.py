@@ -120,6 +120,10 @@ def _defaults():
         "tweets_replies": False,      # also their replies to other people
         "notify_posts": True,         # new YouTube community posts (grouped per check)
         "notify_members_posts": True, # members-only posts of channels you're a member of
+        "backup_dir": "",             # backups: "" = data/backups/full (core/desktop/backup.py)
+        "backup_keys": True,          # API keys in the backup's settings.json
+        "gdrive_client_id": "",       # your own Google "Desktop app" OAuth client (Settings > Backups)
+        "gdrive_client_secret": "",
         "notify_click": "launch",     # launch | browser | window
         "upcoming_hours": 24,
         # gui

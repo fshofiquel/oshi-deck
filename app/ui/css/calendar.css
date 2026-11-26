@@ -190,3 +190,30 @@ li.tweet .post-video img { width: 8.5rem; aspect-ratio: 16 / 9; object-fit: cove
 li.tweet .post-video span { color: var(--text-alt); font-size: .9rem; }
 li.tweet .tw-m { position: relative; }
 li.tweet .pm-more { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); color: #fff; font-size: 1.4rem; font-weight: 700; }
+
+/* Posts: which kind of post it is (js/discover.js postCard) */
+li.tweet { border-left-width: 4px; }
+li.tweet.src-x { border-left-color: #8b98a5; }
+li.tweet.src-yt { border-left-color: #e62117; }
+li.tweet.src-yt.members { border-left-color: #2ba640; }
+li.tweet .post-src { margin-left: auto; flex-shrink: 0; padding: .05rem .5rem; border-radius: 1rem; font-size: .75rem; font-weight: 600; white-space: nowrap; }
+li.tweet .post-src.x { background: #2a2f35; color: #e7e9ea; }
+li.tweet .post-src.yt { background: #3a1616; color: #ff6b62; }
+li.tweet .post-src i.fa { margin-right: .2em; }
+
+/* every account of a talent on their card (js/talentlink.js) */
+.channel-item .talent-platform img.tp-icon { width: 1em; height: 1em; object-fit: contain; border-radius: .2em; }
+.channel-item .talent-platform.extra .tp-name { color: var(--text-hint); }
+.channel-item .talent-platform.notfollowed { opacity: .85; }
+.channel-item .talent-platform .tp-follow { margin-left: auto; padding: 0 .5em; line-height: 1.5; font-size: .75rem; }
+
+/* Settings > Backups (js/backup.js) */
+.bk-status { margin-bottom: .4rem; color: var(--text-alt); }
+.bk-status .fa-check-circle { color: #2ba640; }
+.bk-file { color: var(--text-hint); font-size: .85em; margin-left: .3em; }
+.bk-err { color: #f0a020; margin: .3rem 0; }
+.bk-hint { color: var(--text-hint); font-size: .9em; }
+.bk-row { display: flex; align-items: center; gap: .6rem; margin: .4rem 0; flex-wrap: wrap; }
+.bk-setup { margin-top: .5rem; }
+.bk-setup summary { cursor: pointer; color: var(--accent-light); }
+.bk-setup pre { white-space: pre-wrap; font: inherit; font-size: .85rem; line-height: 1.5; color: var(--text-alt); background: #1f1f1f; padding: .6rem .8rem; border-radius: .4rem; max-height: 24rem; overflow: auto; }

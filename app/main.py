@@ -117,6 +117,17 @@ class App:
         self.posts = Posts(self.log, self._on_new_posts, self.innertube,
                            lambda: [f"youtube:{f['id']}" for f in self.active_follows() if f.get("provider") == "youtube"])
         self.posts.on_activity = lambda a: self.emit("posts-activity", a)
+        from core.desktop.backup import Backup
+        from core.desktop.gdrive import GDrive
+        # backups of your follows / talents / settings: a local folder, and your Google Drive when signed in
+        self.gdrive = GDrive(self.settings, self.log, on_signed_in=lambda st: self.emit("backup", self.backup_status()))
+        self.backup = Backup(self.settings, self.log, on_update=lambda st: self.emit("backup", self.backup_status()))
+        self.backup.after_backup = lambda path: self.gdrive.upload(path) if self.gdrive.is_signed_in() else None
+        from core.sources.otherlive import OtherLive
+        # followed accounts on Kick / TwitCasting / bilibili / SOOP / SHOWROOM...: live checks via Streamlink
+        self.otherlive = OtherLive(self.settings, self.log, self._on_other_live, self.active_follows)
+        self.otherlive.on_activity = lambda a: self.emit("otherlive-activity", a)
+        self._other_live_keys = set()
         from core.sources.tweets import Tweets
         # followed talents' own tweets via your X sign-in + gallery-dl (off until switched on)
         self.tweets = Tweets(self.settings, self.log, lambda n: self.emit("tweets", n),
@@ -132,7 +143,7 @@ class App:
         self.holodex.on_streams = self.monitor.add_candidates
         self.monitor.covered_fn = self.holodex.covers
         # Holodex placeholders (events, other platforms, announced streams) join the stream list
-        self.monitor.extra_fn = lambda: self.holodex.placeholders + self.holodex.guests
+        self.monitor.extra_fn = lambda: self.holodex.placeholders + self.holodex.guests + self.otherlive.streams()
         self._ph_seen = {}            # Holodex extra key -> status, for their notifications
         self._ph_baselined = set()    # Holodex batches ("placeholder", "guest") seen once since start
         self._notified = self._load_notified()     # "live:<key>" / "soon:<key>" -> time (14 days)
@@ -492,6 +503,24 @@ class App:
                 system.notify(f"New post: {p.get('channel') or ''}", (p.get("text") or "")[:180], None, route)
             else:
                 system.notify(f"{len(others)} new community posts", ", ".join(sorted({p.get("channel") or "" for p in others}))[:180], None, route)
+
+    def _on_other_live(self):
+        """An account on another platform went live / offline: refresh the lists, announce new ones."""
+        try:
+            live = self.otherlive.streams()
+        except Exception:
+            return
+        keys = {s["key"] for s in live}
+        state = self.otherlive.state
+        new = [s for s in live if s["key"] not in self._other_live_keys
+               and (state.get(s["key"]) or {}).get("seen_offline")]
+        self._other_live_keys = keys
+        self.emit("monitor", self.ui_state())
+        if new:
+            self._on_went_live(new)
+
+    def backup_status(self):
+        return {"backup": self.backup.status(), "drive": self.gdrive.status()}
 
     def new_channel_candidates(self):
         """New channels of followed talents - not of graduated ones."""
@@ -1114,6 +1143,8 @@ def main():
         app.newchannels.start(app.follows.all)
         app.tweets.start()
         app.posts.start()
+        app.backup.start()
+        app.otherlive.start()
         try:
             keep = {f"{f['provider']}:{f['id']}" for f in app.follows.all()}
             if keep:                                   # an empty list (couldn't be read?) never deletes copies

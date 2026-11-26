@@ -4,6 +4,12 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.24.0 - 2026-11-25
+- Talents (was Followed > Channels): each talent's card lists all their accounts - the channels you follow with their live status, their X account, and accounts found on their wiki / official pages that you don't follow yet (with a Follow button).
+- Other platforms: talents' Kick, TwitCasting, bilibili, SOOP, SHOWROOM, OPENREC and niconico accounts are found too and offered under New channels. Followed ones on Kick, TwitCasting, bilibili (live rooms), SOOP and SHOWROOM are checked for going live through Streamlink and show up in Followed streams with a notification; niconico / OPENREC / bilibili profile pages can't be checked that way.
+- Posts: every card says clearly whether it's a Tweet or a YouTube post (label + coloured edge).
+- Backups: daily and after you change your follows, into data\backups\full or a folder you pick (last 30 days); optionally uploaded to your own Google Drive - no Drive app needed, sign in once with your own Google OAuth client (Settings > Main > Backups, step-by-step setup included). Sign-ins are never included; API keys optionally.
+
 ## 1.23.1 - 2026-11-25
 - Fixed: graduated talents tracked by Holodex (e.g. Kiryu Coco, Ceres Fauna) didn't get the Graduated badge - Holodex data from before 1.22 counted as "still active". Channels and wiki pages looked up before 1.22 are now read again first, so all graduated talents are found within about the first hour.
 

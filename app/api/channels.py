@@ -5,6 +5,19 @@ from appinfo import LIVESTREAM_MONITOR_FILE
 from core.sources import twitch, youtube
 
 
+def _other_platform_account(text):
+    """A Kick / TwitCasting / bilibili / OPENREC / SHOWROOM / SOOP / niconico account link -> a follow
+    entry {provider, id, name, handle, url} (checked for going live through Streamlink: core/sources/otherlive.py)."""
+    from core.sources import newchannels, platforms
+    n = newchannels.normalise(text)
+    if not n or n[0] in ("youtube", "twitch", "x") or n[0] not in platforms.PLATFORMS:
+        return None
+    pid, kind, value = n
+    cid = f"{kind}:{value}" if pid == "bilibili" else value          # bilibili: "room:N" / "uid:N"
+    return {"provider": pid, "id": cid, "name": value, "handle": value, "avatar": "",
+            "url": newchannels.account_url(pid, cid)}
+
+
 class ChannelsApi:
 
     # ---- follows
@@ -17,7 +30,10 @@ class ChannelsApi:
         if not text:
             return {"ok": False, "message": "Enter a channel"}
         try:
-            if "twitch.tv" in text.lower() or text.lower().startswith("twitch:"):
+            other = _other_platform_account(text)
+            if other:
+                entry = other
+            elif "twitch.tv" in text.lower() or text.lower().startswith("twitch:"):
                 entry = twitch.resolve_channel(text)
             else:
                 entry = youtube.resolve_channel(text)

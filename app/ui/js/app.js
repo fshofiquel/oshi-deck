@@ -64,12 +64,16 @@ function fmtTime(sec) {
 function fmtFullDate(ts) {
 	return ts ? new Date(ts * 1000).toLocaleDateString([], { weekday: "long", year: "numeric", month: "long", day: "numeric" }) : "";
 }
-function providerIcon(p) { return p === "twitch" ? "fa-twitch" : p === "event" ? "fa-calendar-check-o" : p === "web" ? "fa-external-link" : "fa-youtube-play"; }
+function providerIcon(p) { return p === "twitch" ? "fa-twitch" : p === "event" ? "fa-calendar-check-o" : p === "web" ? "fa-external-link" : !p || p === "youtube" ? "fa-youtube-play" : "fa-television"; }
 const PROVIDER_NAMES = { youtube: "YouTube", twitch: "Twitch", event: "Event", twitcasting: "TwitCasting", niconico: "niconico",
 	bilibili: "bilibili", x: "X Spaces", web: "Elsewhere (opens in the browser)", kick: "Kick", soop: "SOOP", openrec: "OPENREC", showroom: "SHOWROOM" };
 function providerName(p) { return PROVIDER_NAMES[p] || "YouTube"; }
 function channelUrl(provider, id, handle) {
 	if (provider === "twitch") return `https://www.twitch.tv/${handle || id}`;
+	if (provider && provider !== "youtube") {          // Kick, TwitCasting, bilibili...: the follow's own account URL
+		const f = S.follows.find(x => x.provider === provider && x.id === id);
+		return (f && f.url) || "";
+	}
 	return `https://www.youtube.com/channel/${id}`;
 }
 function toast(text) {
@@ -454,7 +458,7 @@ function renderFollowedChannels() {
 	const sortBtn = `<button type="button" class="btn btn-default" data-action="cycle-channel-sort" title="Sort by: ${sortTitles[S.channelSort]}"><i class="fa fa-sort"></i></button>`;
 	const groupBtn = `<button type="button" class="btn ${S.channelGroups ? "btn-primary active" : "btn-default"}" data-action="toggle-channel-groups" title="${S.channelGroups ? "Grouped by company and generation - click for one list" : "Group by company and generation"}"><i class="fa fa-sitemap"></i></button>`;
 	const addBtn = `<button type="button" class="btn btn-default" data-action="goto" data-route="settings" data-tab="channels" title="Add / import channels"><i class="fa fa-plus"></i></button>`;
-	return `<header><h2>Followed Channels</h2>${headlineTotals(list.length)}
+	return `<header><h2>Talents</h2>${headlineTotals(list.length)}
 		${quickBar(providerFilterButtons() + sortBtn + groupBtn + addBtn)}</header>
 		${checkingLine()}
 		${list.length && S.channelGroups ? groupedChannels(list)
@@ -1113,8 +1117,8 @@ const ACTIONS = {
 		}
 		const c = channelFromEl(el);
 		if (!c) return;
-		if (c.provider === "twitch") api().open_url(channelUrl(c.provider, c.id, c.handle));
-		else go("channel", { id: c.id, tab: "streams" });
+		if (c.provider === "youtube") go("channel", { id: c.id, tab: "streams" });
+		else { const u = channelUrl(c.provider, c.id, c.handle); if (u) api().open_url(u); }
 	},
 	"channel-logo": el => {
 		const c = channelFromEl(el);

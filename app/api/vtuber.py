@@ -96,6 +96,12 @@ class VTuberApi:
             if (want_id and str(e.get("id", "")).lower() == want_id) or (want_h and got_h == want_h):
                 self._app.talents.link(cand["from_key"], f"{e['provider']}:{e['id']}")
                 self._app._emit_talents()
+            if e.get("provider") not in ("youtube", "twitch") and cand.get("name"):
+                # an account on another platform: named after the talent, not its bare id
+                from core.sources import platforms
+                e["name"] = f"{cand['name']} ({platforms.name(e['provider'])})"
+                self._app.follows.update_meta(e["provider"], e["id"], name=e["name"])
+                r["follows"] = self._app.follows.all()
         r["new_channels"] = self._app.new_channel_candidates()
         return r
 
@@ -132,6 +138,46 @@ class VTuberApi:
             self._app.follows.remove(provider, cid)
         self._app._emit_talents()
         return self._app.follows.all()
+
+    def talent_accounts(self):
+        """{"x": {followed key: X handle}, "found": [new-channel candidates]} for the talent cards."""
+        grad = self._app.graduation.all()
+        return {"x": {k: h for k, h in (self._app.newchannels.x_handles() or {}).items()},
+                "found": [c for c in self._app.newchannels.candidates() if c.get("from_key") not in grad]}
+
+    # ---- backups (core/desktop/backup.py) + Google Drive (core/desktop/gdrive.py)
+    def backup_status(self):
+        return self._app.backup_status()
+
+    def backup_now(self):
+        r = self._app.backup.run("manual")
+        r["status"] = self._app.backup_status()
+        return r
+
+    def drive_sign_in(self):
+        """Starts the Google sign-in; the page opens in your browser (the app gets the answer locally)."""
+        r = self._app.gdrive.begin_sign_in()
+        if r.get("url"):
+            import webbrowser
+            webbrowser.open(r["url"])
+        return r
+
+    def drive_sign_out(self):
+        r = self._app.gdrive.sign_out()
+        r["status"] = self._app.backup_status()
+        return r
+
+    def drive_setup_text(self):
+        from core.desktop import gdrive
+        d = gdrive.__doc__ or ""
+        i = d.find("SETUP")
+        return d[i:] if i >= 0 else ""
+
+    def pick_folder(self, current=""):
+        import webview
+        directory = current if current and os.path.isdir(current) else ""
+        res = self._app.window.create_file_dialog(webview.FileDialog.FOLDER, directory=directory)
+        return res[0] if res else ""
 
     def talent_logos(self):
         cur = self._app.talentlogos.logos()

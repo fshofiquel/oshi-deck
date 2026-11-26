@@ -27,13 +27,27 @@ CACHE_FILE = os.path.join(DATA_DIR, "newchannels.json")
 TTL = 7 * 86400
 SPACING = 8.0
 
-_URL = re.compile(r"(?:https?://)?(?:[\w-]+\.)*(?:youtube\.com|youtu\.be|twitch\.tv|x\.com|twitter\.com)/[^\s\]\[|<>()\"'{}]*",
+_URL = re.compile(r"(?:https?://)?(?:[\w-]+\.)*(?:youtube\.com|youtu\.be|twitch\.tv|x\.com|twitter\.com|kick\.com|twitcasting\.tv|bilibili\.com|nicovideo\.jp|openrec\.tv|showroom-live\.com|sooplive\.co\.kr|sooplive\.com|afreecatv\.com)/[^\s\]\[|<>()\"'{}]*",
                   re.I)
 _YT_ID = re.compile(r"UC[\w-]{20,24}$")
 _TW_RESERVED = {"videos", "directory", "downloads", "jobs", "turbo", "settings", "p", "store", "about",
                 "login", "signup", "user", "popout", "embed", "clips", "friends", "subscriptions"}
 _X_RESERVED = {"intent", "share", "i", "home", "hashtag", "search", "explore", "settings", "login",
                "tos", "privacy", "messages", "notifications", "compose", "status"}
+# the other streaming platforms: accounts only, no pages of the site itself
+_KICK_RESERVED = {"categories", "category", "browse", "video", "videos", "clips", "clip", "search", "dashboard",
+                  "following", "terms-of-service", "privacy-policy", "community-guidelines", "about", "settings",
+                  "login", "signup", "support", "api", "kick", "emotes", "home", "subscriptions", "stream"}
+_TC_RESERVED = {"search", "tag", "hashtag", "index.php", "about", "login", "signup", "ranking", "rankings",
+                "explore", "privacy", "terms", "support", "movie", "tos", "app", "rss", "notice", "category",
+                "livecategory", "livesearch", "cast", "faq"}
+_SOOP_RESERVED = {"directory", "live", "search", "about", "main", "login", "signup", "station", "player", "vod",
+                  "my", "category", "ranking", "event", "notice", "help", "app"}
+_SHOWROOM_RESERVED = {"r", "room", "onlive", "event", "timetable", "search", "ranking", "follow", "premium_live",
+                      "login", "about", "terms", "help", "campaign", "academy", "lounge", "notice", "payment",
+                      "user", "s", "organizer_event", "genre", "api", "idol", "official", "sns", "profile",
+                      "gift", "avatar", "program", "news", "app", "support"}
+_OTHER_PIDS = ("twitcasting", "bilibili", "kick", "soop", "openrec", "showroom", "niconico")
 # company / group channels that talent pages link to - never "a talent's own channel"
 # company X accounts that pages list next to the talent's own
 _ORG_X = {"hololivetv", "hololive_en", "hololive_id", "holostarstv", "holostars_en", "nijisanji_app", "nijisanji_en",
@@ -54,7 +68,7 @@ def normalise(url):
     if not m:
         return None
     host, path = m.group(1).lower(), m.group(2) or ""
-    host = re.sub(r"^(?:www|m|mobile|music|gaming)\.", "", host)
+    host = re.sub(r"^(?:www|m|mobile|music|gaming|web)\.", "", host)
     parts = [p for p in path.split("/") if p]
     if not parts:
         return None
@@ -73,12 +87,48 @@ def normalise(url):
         if re.fullmatch(r"\w{1,15}", first) and first.lower() not in _X_RESERVED:
             return ("x", "handle", first.lower())
         return None
+    return _normalise_other(host, parts)
+
+
+def _normalise_other(host, parts):
+    """Accounts on the other streaming platforms: (platform id, "account", id); bilibili keeps
+    "uid" / "room"; niconico ids are "user/<n>" or "ch/<name>". A single broadcast / site page -> None."""
+    first = parts[0]
+    low = first.lower()
+    if host == "kick.com":
+        if re.fullmatch(r"[\w-]{1,25}", first) and low not in _KICK_RESERVED:
+            return ("kick", "account", low)
+    elif host == "twitcasting.tv":
+        if re.fullmatch(r"(?:c:)?[\w.-]{2,40}", first, re.I) and low not in _TC_RESERVED:
+            return ("twitcasting", "account", low)
+    elif host in ("space.bilibili.com", "live.bilibili.com"):
+        if first.isdigit():
+            return ("bilibili", "uid" if host.startswith("space") else "room", first)
+    elif host == "nicovideo.jp":
+        if low == "user" and len(parts) > 1 and parts[1].isdigit():
+            return ("niconico", "account", f"user/{parts[1]}")
+    elif host == "ch.nicovideo.jp":
+        if re.fullmatch(r"[\w-]{2,40}", first) and low not in ("video", "article", "live", "search", "portal",
+                                                               "ch", "blomaga", "about", "channel"):
+            return ("niconico", "account", f"ch/{low}")
+    elif host == "openrec.tv":
+        if low == "user" and len(parts) > 1 and re.fullmatch(r"[\w.-]{2,40}", parts[1]):
+            return ("openrec", "account", parts[1].lower())
+    elif host == "showroom-live.com":
+        key = parts[1] if low == "r" and len(parts) > 1 else first
+        if re.fullmatch(r"[\w-]{2,60}", key) and (low == "r" or low not in _SHOWROOM_RESERVED):
+            return ("showroom", "account", key)
+    elif re.fullmatch(r"(?:(?:ch|play|bj)\.)?(?:sooplive\.(?:co\.kr|com)|afreecatv\.com)", host):
+        if re.fullmatch(r"[a-z0-9_]{3,20}", low) and low not in _SOOP_RESERVED:
+            return ("soop", "account", low)
     return None
 
 
 def link_key(link):
     """(provider, kind, value) -> "youtube:@handle" | "youtube:UC.." | "twitch:login" | "x:handle"."""
     p, k, v = link
+    if p == "bilibili":
+        return f"{p}:{k}:{v}"
     return f"{p}:@{v}" if p == "youtube" and k == "handle" else f"{p}:{v}"
 
 
@@ -87,6 +137,13 @@ def key_link(key):
     p, _, v = (key or "").partition(":")
     if p == "youtube":
         return (p, "handle", v[1:].lower()) if v.startswith("@") else (p, "id", v)
+    if p == "bilibili":
+        k, _, n = v.partition(":")
+        return (p, k if k in ("uid", "room") else "room", n or k)
+    if p == "showroom":
+        return (p, "account", v)
+    if p in _OTHER_PIDS:
+        return (p, "account", v.lower())
     return (p, "login" if p == "twitch" else "handle", v.lower())
 
 
@@ -118,6 +175,14 @@ def matches(link, follows):
                 return True
         elif p == "twitch" and (fh == v or fid.lower() == v or (not fh and (f.get("name") or "").lower() == v)):
             return True
+        elif p in _OTHER_PIDS:
+            want = v.lower()
+            have = {fid.lower(), fh}
+            if p == "bilibili":                    # a follow's id may be "room:123" / "uid:123" or just 123
+                have = {h.split(":", 1)[1] if h.startswith(("room:", "uid:")) else h for h in have
+                        if not h.startswith(("room:", "uid:")) or h.startswith(k + ":")}
+            if want in have:
+                return True
     return False
 
 
@@ -131,7 +196,36 @@ def _url(link):
         return f"https://www.youtube.com/@{v}" if k == "handle" else f"https://www.youtube.com/channel/{v}"
     if p == "twitch":
         return f"https://www.twitch.tv/{v}"
+    if p in _OTHER_PIDS:
+        return account_url(p, f"{k}:{v}" if p == "bilibili" else v)
     return f"https://x.com/{v}"
+
+
+def account_url(pid, value):
+    """Canonical account page of a platform account ("" for an unknown platform). value is the id as
+    normalise() gives it; bilibili: "room:<n>" / "uid:<n>" (a bare number = a live room); niconico:
+    "user/<n>" / "ch/<name>"."""
+    v = str(value or "").strip()
+    if not v:
+        return ""
+    if pid == "kick":
+        return f"https://kick.com/{v}"
+    if pid == "twitcasting":
+        return f"https://twitcasting.tv/{v}"
+    if pid == "bilibili":
+        k, _, n = v.partition(":")
+        if not n:
+            k, n = "room", k
+        return f"https://space.bilibili.com/{n}" if k == "uid" else f"https://live.bilibili.com/{n}"
+    if pid == "niconico":
+        return f"https://ch.nicovideo.jp/{v[3:]}" if v.startswith("ch/") else f"https://www.nicovideo.jp/{v}"
+    if pid == "openrec":
+        return f"https://www.openrec.tv/user/{v}"
+    if pid == "showroom":
+        return f"https://www.showroom-live.com/r/{v}"
+    if pid == "soop":
+        return f"https://play.sooplive.co.kr/{v}"
+    return ""
 
 
 def retirement(value):
@@ -225,14 +319,16 @@ class NewChannels(LookupJob):
         for page, keys in self._talents(follows).items():
             for l in self._talent_links(page, keys):
                 key = link_key(l)
-                if l[0] not in ("youtube", "twitch") or _is_org(l) or key.lower() in dismissed \
+                if l[0] == "x" or _is_org(l) or key.lower() in dismissed \
                         or key in seen or matches(l, follows):
                     continue
                 seen.add(key)
                 out.append({"talent": page, "name": names.get(keys[0]) or page, "from_key": keys[0],
                             "provider": l[0], "url": _url(l), "key": key,
-                            "handle": f"@{l[2]}" if l[1] == "handle" else None,
+                            "handle": f"@{l[2]}" if l[1] == "handle" else (l[2] if l[0] in _OTHER_PIDS else None),
                             "channel_id": l[2] if l[1] == "id" else None})
+                if l[0] == "bilibili":
+                    out[-1]["kind"] = l[1]
         return out
 
     def dismiss(self, key):
@@ -282,10 +378,10 @@ class NewChannels(LookupJob):
         with self._lock:
             known = dict(self.cache["talents"])
         talents = self._talents(self._follows())
-        # read before graduation was recorded (no "graduated" field): read again first
+        # read before graduation / other platforms were recorded: read again first
         for page, keys in talents.items():
             k = known.get(page)
-            if k is not None and "graduated" not in k:
+            if k is not None and ("graduated" not in k or "others" not in k):
                 return page, (page, keys), page
         for page, keys in talents.items():
             if now - (known.get(page) or {}).get("fetched", 0) > TTL:
@@ -298,7 +394,7 @@ class NewChannels(LookupJob):
         links = parse_links(_field(wt, "channel")) + parse_links(_field(wt, "social_media"))
         links += [l for l in self._profile_links(keys) if l not in links]
         return {"fetched": time.time(), "x": _x_of(links), "graduated": retirement(_field(wt, "retirement_date")),
-                "links": [link_key(l) for l in links if l[0] in ("youtube", "twitch")]}
+                "others": True, "links": [link_key(l) for l in links if l[0] != "x"]}
 
     def _wikitext(self, title):
         r = self._s.get(WIKI_API, params={"action": "query", "prop": "revisions", "titles": title,

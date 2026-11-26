@@ -8,6 +8,13 @@ S.talentGroups = {};         // main key -> [channel keys]
 S.talentMap = {};            // channel key -> main key
 S.avatars = {};              // channel key -> blob: URL of the local avatar copy
 S.graduated = {};            // channel key -> why it counts as graduated (core/sources/graduation.py)
+S.talentAccounts = { x: {}, found: [] };   // their X accounts + found accounts you don't follow yet
+
+// a platform's icon: Font Awesome for YouTube / Twitch, the app's own images for the others
+function platIcon(p) {
+	if (typeof PLATFORM_ICONS !== "undefined" && PLATFORM_ICONS.includes(p)) return `<img class="tp-icon" src="img/platforms/${p}.png" alt="">`;
+	return `<i class="fa ${providerIcon(p)}"></i>`;
+}
 
 function canonicalKey(key) { return (key && S.talentMap[key]) || key; }
 
@@ -63,7 +70,22 @@ function platformRow(c) {
 	return `<div class="talent-platform" data-action="tp-open" data-key="${esc(key)}" title="${esc(c.name || "")}"
 		data-context="channel" data-provider="${esc(c.provider)}" data-id="${esc(c.id)}" data-name="${esc(c.name || "")}"
 		data-handle="${esc(c.handle || "")}" data-avatar="${esc(c.avatar || "")}">
-		<i class="fa ${providerIcon(c.provider)}"></i><span class="tp-name">${esc(c.handle || c.name || c.id)}</span>${state}</div>`;
+		${platIcon(c.provider)}<span class="tp-name">${esc(c.handle || c.name || c.id)}</span>${state}</div>`;
+}
+// their X account and the accounts found on their pages that you don't follow (Follow button)
+function extraRows(keys) {
+	const ks = new Set(keys);
+	let out = "";
+	const xh = keys.map(k => S.talentAccounts.x[k]).find(Boolean);
+	if (xh) out += `<div class="talent-platform extra" data-action="open-url" data-url="${esc("https://x.com/" + xh)}" title="Their X account">
+		${platIcon("x")}<span class="tp-name">@${esc(xh)}</span><span class="tp-off">X</span></div>`;
+	for (const c of S.talentAccounts.found || []) {
+		if (!ks.has(c.from_key)) continue;
+		out += `<div class="talent-platform extra notfollowed" data-action="open-url" data-url="${esc(c.url)}" title="${esc(c.url)}">
+			${platIcon(c.provider)}<span class="tp-name">${esc(c.handle || c.channel_id || c.url)}</span>
+			<button type="button" class="btn btn-success small tp-follow" data-action="nc-follow" data-key="${esc(c.key)}" title="Follow this account too"><i class="fa fa-heart-o"></i> Follow</button></div>`;
+	}
+	return out;
 }
 
 const _channelItemNoLink = channelItem;
@@ -74,9 +96,14 @@ channelItem = function (c, opts) {
 	if (local && c.avatar) html = html.replace(`<img src="${esc(c.avatar)}"`, () => `<img src="${esc(local)}"`);
 	const grad = c && (S.graduated[key] || (c._linked || []).map(x => S.graduated[followKey(x)]).find(Boolean));
 	if (grad) html = html.replace(/<\/header>/, () => `<span class="grad-badge" title="${esc(grad)} - not checked any more (right-click > Mark as active)"><i class="fa fa-graduation-cap"></i> Graduated</span></header>`);
-	if (c && c._linked && c._linked.length) {
-		const rows = [c, ...c._linked].map(platformRow).join("");
-		html = html.replace(/(<div class="text">[\s\S]*?<\/header>)/, (m) => m + `<div class="talent-platforms">${rows}</div>`);
+	// every account of the talent: followed channels (live status), their X, found accounts to follow
+	if (c && !(opts && opts.search)) {
+		const group = [c, ...(c._linked || [])];
+		const extra = extraRows(group.map(followKey));
+		if (group.length > 1 || extra) {
+			const rows = group.map(platformRow).join("") + extra;
+			html = html.replace(/(<div class="text">[\s\S]*?<\/header>)/, (m) => m + `<div class="talent-platforms">${rows}</div>`);
+		}
 	}
 	return html;
 };
@@ -177,11 +204,15 @@ async function loadTalentsAndAvatars() {
 	try { setTalents(await api().talents()); } catch (e) { /* backend not ready */ }
 	try { addAvatars(await api().avatars()); } catch (e) { /* backend not ready */ }
 	await loadGraduated();
+	try { S.talentAccounts = (await api().talent_accounts()) || S.talentAccounts; } catch (e) { /* not ready */ }
 	render(false);
 }
 const _evtBeforeLink = window.__evt;
 window.__evt = (name, data) => {
 	if (name === "talents") { setTalents(data); render(false); return; }
+	if (name === "newchannels") {
+		api().talent_accounts().then(a => { S.talentAccounts = a || S.talentAccounts; if (S.route.name === "user.followedChannels") render(false); }).catch(() => {});
+	}
 	if (name === "avatars") {
 		addAvatars(data);
 		if (S.route.name === "user.followedChannels") render(false);

@@ -169,7 +169,7 @@ Object.assign(ACTIONS, {
 	"open-profile": el => {
 		const key = typeof canonicalKey === "function" ? canonicalKey(el.dataset.key) : el.dataset.key;
 		if (key && S.profileKeys[key]) { S.profile.key = null; return go("profile", { key }); }      // fresh data
-		const [provider, id] = (key || "").split(":");
+		const i = (key || "").indexOf(":"), provider = key.slice(0, i), id = key.slice(i + 1);
 		if (provider === "youtube" && id) return go("channel", { id, tab: "streams" });
 		// no profile, not YouTube (Twitch...): the channel / stream in the browser
 		const s = streamFromEl(el), f = key && followOf(key);
@@ -227,7 +227,7 @@ function renderProfile(p) {
 		facts.push(`<tr><th>Debut</th><td>${esc(dd.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }))}
 			${years > 0 ? `<span class="soon">${ordinal(years)} anniversary ${inDays(n)}</span>` : ""}${srcBadge(d.debut.src)}</td></tr>`);
 	}
-	const g = channelGroup(ytIdOf({ channel_key: key, provider: key.split(":")[0], channel_id: key.split(":")[1] }));
+	const g = channelGroup(ytIdOf({ channel_key: key, provider: key.slice(0, key.indexOf(":")), channel_id: key.slice(key.indexOf(":") + 1) }));
 	const logo = g && groupLogo(g);
 	if (g) facts.push(`<tr><th>Group</th><td>${logo ? `<img class="group-logo ${logo.dark ? "dark" : ""}" src="${esc(logo.src)}" alt="">` : ""}${esc(g.org ? g.org + " › " : "")}${esc(g.label)}</td></tr>`);
 	const pl = (S.monitor.channel_langs || {})[key];
@@ -247,7 +247,7 @@ function renderProfile(p) {
 	const streamsHtml = nowList.length || (S.profile.past || []).length
 		? `<ul class="cal-streams">${nowList.map(calStreamRow).join("")}${(S.profile.past || []).map(calStreamRow).join("")}</ul>`
 		: `<p class="cal-empty">No streams recorded yet (the history starts with version 1.17).</p>`;
-	const [provider, id] = key.split(":");
+	const provider = key.slice(0, key.indexOf(":")), id = key.slice(key.indexOf(":") + 1);
 	return `<header data-context="channel" data-provider="${esc(provider)}" data-id="${esc(id)}" data-name="${esc(d.name || f.name || "")}" data-handle="${esc(f.handle || "")}"><h2>${esc(d.name || f.name || key)}${d.name_native ? ` <small>${esc(d.name_native)}</small>` : ""}</h2>
 		${quickBar((provider === "youtube" ? `<button type="button" class="btn btn-default icon-and-text" data-action="profile-channel" data-id="${esc(id)}"><i class="fa fa-youtube-play"></i>Channel videos</button>` : ""))}</header>
 		<div class="profile">

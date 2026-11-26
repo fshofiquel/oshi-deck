@@ -45,6 +45,7 @@ Object.assign(ACTIONS, {
 			S.newChannels = r.new_channels || S.newChannels.filter(c => c.key !== el.dataset.key);
 			delete S.newChannelErrors[el.dataset.key];
 			toast(`Following ${(r.entry && r.entry.name) || "the channel"}`);
+			if (typeof S.talentAccounts !== "undefined") { try { S.talentAccounts = (await api().talent_accounts()) || S.talentAccounts; } catch (e) { /* later */ } }
 		} else {
 			S.newChannelErrors[el.dataset.key] = r.message || "Couldn't follow it";
 		}
@@ -83,7 +84,7 @@ const _renderSettingsNoDiscover = ROUTES["settings"];
 ROUTES["settings"] = function (p) {
 	let html = _renderSettingsNoDiscover(p);
 	if (p.tab === "notifications") {
-		html += `<fieldset><legend>Talents</legend>${row("fa-plus-circle", "New channels", "When a talent you follow turns out to have a channel you don't follow (e.g. they started streaming on Twitch). Checked weekly from their VTuber wiki and official pages; the list is at the top of Followed &rsaquo; Channels.",
+		html += `<fieldset><legend>Talents</legend>${row("fa-plus-circle", "New channels", "When a talent you follow turns out to have a channel you don't follow (e.g. they started streaming on Twitch). Checked weekly from their VTuber wiki and official pages; the list is at the top of Followed &rsaquo; Talents.",
 			chk("notify_new_channels", "Notify me about new channels of talents I follow"))}</fieldset>`;
 	}
 	return html;
@@ -120,7 +121,7 @@ function tweetText(t) {
 	// links clickable, the rest as plain text (escaped first)
 	return esc(t || "").replace(/https?:\/\/[^\s<]+?(?=&quot;|&#39;|[\s<]|$)/g, u => `<a data-action="open-url" data-url="${u}">${u.replace(/^https?:\/\//, "").slice(0, 40)}${u.length > 48 ? "..." : ""}</a>`).replace(/\n/g, "<br>");
 }
-function postOrg(p) { return (S.tags.channels[(p.key || "").split(":")[1]] || {}).org || ""; }
+function postOrg(p) { const k = p.key || ""; return (S.tags.channels[k.slice(k.indexOf(":") + 1)] || {}).org || ""; }
 function postDay(ts) {
 	const d = new Date(ts * 1000), t = new Date();
 	const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
@@ -152,12 +153,13 @@ function postCard(p) {
 	const name = p.name || f.name || p.handle || "";
 	const logo = typeof talentLogoImg === "function" ? talentLogoImg(p.key || "", name, "tw-logo") : "";
 	const meta = p.kind === "x" ? `@${esc(p.handle)} &middot; ` : "";
-	const icon = p.kind === "x" ? `<i class="fa fa-twitter tw-x" title="X"></i>` : `<i class="fa fa-youtube-play tw-yt" title="YouTube community post"></i>`;
+	const icon = p.kind === "x" ? `<span class="post-src x" title="A tweet on X"><i class="fa fa-twitter"></i> Tweet</span>`
+		: `<span class="post-src yt" title="A YouTube community post"><i class="fa fa-youtube-play"></i> YouTube post</span>`;
 	const quote = p.quote && (p.quote.text || p.quote.handle)
 		? `<div class="tw-quote">${p.quote.handle ? `<div class="tw-qh">@${esc(p.quote.handle)}</div>` : ""}<div>${tweetText(p.quote.text)}</div></div>` : "";
 	const video = p.video && p.video.id ? `<div class="post-video" data-action="open-url" data-url="${esc("https://www.youtube.com/watch?v=" + p.video.id)}">
 		<img src="${esc("https://i.ytimg.com/vi/" + p.video.id + "/mqdefault.jpg")}" alt="" loading="lazy"><span><i class="fa fa-play-circle"></i> ${esc(p.video.title || "Video")}</span></div>` : "";
-	return `<li class="tweet ${p.members ? "members" : ""}" data-action="open-url" data-url="${esc(p.url)}" title="${p.kind === "x" ? "Open on X" : "Open on YouTube"}">
+	return `<li class="tweet src-${p.kind} ${p.members ? "members" : ""}" data-action="open-url" data-url="${esc(p.url)}" title="${p.kind === "x" ? "Open on X" : "Open on YouTube"}">
 		<div class="tw-left">${av ? `<img class="tw-av" src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<div class="tw-av"></div>`}</div>
 		<div class="tw-body">
 			<div class="tw-head">
