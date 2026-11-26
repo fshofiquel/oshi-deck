@@ -36,8 +36,14 @@ class Graduation:
             return {}
         lock = getattr(job, "_lock", None)
         if lock is not None:
-            with lock:
+            # never wait long for another job's lock: called from many places, a wait here must not
+            # be able to freeze them all (a slightly stale answer is fine; it's asked again in 3 s)
+            if not lock.acquire(timeout=2):
+                return {}
+            try:
                 return dict(c)
+            finally:
+                lock.release()
         return dict(c)
 
     def all(self):

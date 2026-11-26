@@ -182,16 +182,17 @@ class Holodex(BackgroundJob):
     def _channel_step(self):
         """Look up at most ONE followed channel per call (calls are a few seconds apart)."""
         now = time.time()
+        # asked BEFORE taking the lock: these call into the monitor / graduation, which read this
+        # job's cache under the same lock (1.24.0 - 1.25.1: a deadlock that froze the checks)
+        try:
+            live = {x.get("channel_id") for x in self._live_fn() if x.get("provider") == "youtube"}
+        except Exception:
+            live = set()
+        follows = [f for f in self._follows_fn() if f.get("provider") == "youtube"]
+        follows.sort(key=lambda f: f["id"] not in live)
         with self._lock:
             cache = self.cache["channels"]
             due = None
-            # channels that are live / upcoming right now first, so their tags show up soonest
-            try:
-                live = {x.get("channel_id") for x in self._live_fn() if x.get("provider") == "youtube"}
-            except Exception:
-                live = set()
-            follows = [f for f in self._follows_fn() if f.get("provider") == "youtube"]
-            follows.sort(key=lambda f: f["id"] not in live)
             for f in follows:
                 c = cache.get(f["id"])
                 # a tracked channel looked up before "inactive" was recorded: once more, soon

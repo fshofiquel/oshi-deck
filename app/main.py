@@ -73,6 +73,7 @@ class App:
         self._evq_cv = threading.Condition()
         self._ev_thread = None
         self._ev_stuck = 0
+        self._window_at_close = None
         self.quitting = False
         self.logbuf = collections.deque(maxlen=2000)
         self.tray = None
@@ -901,6 +902,8 @@ class App:
             self.frame.set_maximized(expand)
 
     def _on_maximized(self, maximized):
+        if self.quitting:
+            return                  # closing: the window leaves maximized on its way out
         # called on the window's UI thread: report from another thread (emit waits for the UI thread)
         def report():
             w = dict(self.settings.get("window") or {})
@@ -930,7 +933,19 @@ class App:
                          creationflags=0x08000000)              # no console window
         self.quit()
 
+    def remember_window(self):
+        """The window's state as you left it - taken before closing, because the window shrinks / leaves
+        maximized while it's torn down and those last resizes must not be saved."""
+        if self._window_at_close is None:
+            w = dict(self.settings.get("window") or {})
+            try:
+                w["maximized"] = self.expanded
+            except Exception:
+                pass
+            self._window_at_close = w
+
     def quit(self):
+        self.remember_window()
         self.quitting = True
         self.monitor.stop()
         try:
@@ -1084,6 +1099,7 @@ def main():
         if app.settings.get("close_to_tray") and app.tray:
             app.window.hide()
             return False
+        app.remember_window()
         app.quitting = True
         app.monitor.stop()
         if app.tray:
@@ -1091,6 +1107,8 @@ def main():
         return True
 
     def on_resized(width, height):
+        if app.quitting:
+            return                  # being closed: not a size you picked
         if app.expanded:
             return                  # don't remember the maximized size as the normal size
         try:
@@ -1235,7 +1253,14 @@ def main():
         threading.Thread(target=account_startup, name="account", daemon=True).start()
 
     webview.start(started, gui="edgechromium", http_server=True, private_mode=False, storage_path=WEBVIEW_DIR)
+    if app._window_at_close:
+        app.settings.data["window"] = app._window_at_close
     app.settings.save()
+    try:
+        from core.desktop import logfiles
+        logfiles.save(app.logbuf)                # data/logs, newest 30 / 14 days kept
+    except Exception:
+        pass
     os._exit(0)
 
 
