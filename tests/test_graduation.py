@@ -57,6 +57,10 @@ try:
     check(PEKO not in graduation.Graduation(lambda: follows, talents, vtwiki, newch, holodex, path=os.path.join(scratch, "z.json")).all(),
           "a channel Holodex sees active isn't graduated by the wiki date")
     newch.cache["talents"]["Usada Pekora"]["graduated"] = None
+    # a Holodex entry from before the "inactive" field existed must NOT count as "active" (it hid Coco & co.)
+    old_hd = Job({"channels": {"UCcoco": {"tracked": True}}})
+    gx = graduation.Graduation(lambda: follows, talents, vtwiki, newch, old_hd, path=os.path.join(scratch, "w.json"))
+    check(gx.all().get(COCO_YT) == "Graduated (2021/07/01)", "an old Holodex entry (no 'inactive' yet) doesn't hide the wiki date")
     a = g.all()
     check(a.get(COCO_YT) == "Graduated (2021/07/01)", f"wiki retirement date: {a.get(COCO_YT)}")
     check(COCO_TW in a, "the talent's other channel (Twitch) counts too")

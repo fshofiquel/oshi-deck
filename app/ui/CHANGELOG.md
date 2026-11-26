@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.23.1 - 2026-11-25
+- Fixed: graduated talents tracked by Holodex (e.g. Kiryu Coco, Ceres Fauna) didn't get the Graduated badge - Holodex data from before 1.22 counted as "still active". Channels and wiki pages looked up before 1.22 are now read again first, so all graduated talents are found within about the first hour.
+
 ## 1.23.0 - 2026-11-25
 - Posts (was Tweets): one feed with the talents' YouTube community posts and their tweets, newest first with day headings; chips for YouTube / X / members-only and by company. YouTube posts show all their images, polls with results and attached videos; members-only posts (with your YouTube sign-in, for channels you're a member of) are marked. Tweets stay optional (X sign-in).
 - Notifications for new community posts - members-only posts on their own, the rest grouped (Settings > Notifications > Posts).

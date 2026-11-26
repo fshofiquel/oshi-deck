@@ -281,7 +281,13 @@ class NewChannels(LookupJob):
         now = time.time()
         with self._lock:
             known = dict(self.cache["talents"])
-        for page, keys in self._talents(self._follows()).items():
+        talents = self._talents(self._follows())
+        # read before graduation was recorded (no "graduated" field): read again first
+        for page, keys in talents.items():
+            k = known.get(page)
+            if k is not None and "graduated" not in k:
+                return page, (page, keys), page
+        for page, keys in talents.items():
             if now - (known.get(page) or {}).get("fetched", 0) > TTL:
                 return page, (page, keys), page
         return None

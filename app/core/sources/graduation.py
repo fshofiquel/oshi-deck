@@ -74,9 +74,9 @@ class Graduation:
         def holodex_state(k):
             """"inactive" / "active" (tracked by Holodex and not inactive) / None (unknown)."""
             h = hd.get(k[8:]) if k.startswith("youtube:") else None
-            if not isinstance(h, dict) or not h.get("tracked"):
-                return None
-            return "inactive" if h.get("inactive") else "active"
+            if not isinstance(h, dict) or not h.get("tracked") or "inactive" not in h:
+                return None                         # unknown (e.g. looked up before this was recorded)
+            return "inactive" if h["inactive"] else "active"
 
         with self._lock:
             marks = dict(self.marks)

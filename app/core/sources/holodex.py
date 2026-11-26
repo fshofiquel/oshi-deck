@@ -194,7 +194,9 @@ class Holodex(BackgroundJob):
             follows.sort(key=lambda f: f["id"] not in live)
             for f in follows:
                 c = cache.get(f["id"])
-                if c is None or now - c.get("fetched", 0) > (CHANNEL_TTL if c.get("ok", True) else RETRY_AFTER):
+                # a tracked channel looked up before "inactive" was recorded: once more, soon
+                stale = c is not None and c.get("tracked") and "inactive" not in c
+                if c is None or stale or now - c.get("fetched", 0) > (CHANNEL_TTL if c.get("ok", True) else RETRY_AFTER):
                     due = f["id"]
                     break
         if not due:
