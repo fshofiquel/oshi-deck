@@ -190,6 +190,72 @@ function shortName(n) {
 	const t = String(n || "").split(/\s+\/\s+|／/)[0].replace(/\s*(?:Ch\.|channel\b).*$/i, "").replace(/\s*[【\[(（].*$/, "").replace(/\s+-\s.*$/, "").trim();
 	return t || n;
 }
+// event / announced / likely: small pills for the band
+function statusPills(s) {
+	let out = "";
+	if (s.placeholder === "event") out += `<span class="flag-pill event" title="Event (from Holodex)"><i class="fa fa-calendar-check-o"></i><span class="long">EVENT</span></span>`;
+	if (s.placeholder === "scheduled-yt-stream") out += `<span class="flag-pill announced" title="Announced - the stream page doesn't exist yet (click opens the announcement)"><i class="fa fa-bullhorn"></i><span class="long">ANNOUNCED</span></span>`;
+	if (s.certainty === "likely") out += `<span class="flag-pill likely" title="Holodex marks this as likely, not confirmed">LIKELY</span>`;
+	return out;
+}
+// the others in a stream: [{name, avatar}] (Holodex mentions, your talents as guests)
+function collabPeople(s) {
+	const out = [];
+	for (const m of collabMembers(s)) {
+		const f = S.follows.find(x => x.provider === "youtube" && x.id === m[0]);
+		out.push({ name: (f && f.name) || m[1] || "", avatar: (f && f.avatar) || m[2] || "" });
+	}
+	for (const n of s.guests || []) {
+		if (out.some(p => p.name === n)) continue;
+		const f = S.follows.find(x => x.name === n);
+		out.push({ name: n, avatar: (f && f.avatar) || "" });
+	}
+	return out.filter(p => p.name);
+}
+// a row of small round avatars (+N), in the collab's colour; names on mouse-over and in the hover card
+const STRIP_MAX = 7;
+function collabStrip(s) {
+	const people = collabPeople(s);
+	const g = collabGroups(), num = g.byKey[s.key];
+	if (!people.length && !num) return "";
+	const color = num ? COLLAB_COLORS[(num - 1) % COLLAB_COLORS.length] : "#5a5a5a";
+	const avs = people.slice(0, STRIP_MAX).map(p => p.avatar
+		? `<img class="cs-av" src="${esc(p.avatar)}" alt="" title="${esc(p.name)}" referrerpolicy="no-referrer" loading="lazy">`
+		: `<span class="cs-av initials" title="${esc(p.name)}">${esc((shortName(p.name) || "?").slice(0, 1))}</span>`).join("");
+	const more = people.length > STRIP_MAX ? `<span class="cs-more" title="${esc(people.slice(STRIP_MAX).map(p => p.name).join(", "))}">+${people.length - STRIP_MAX}</span>` : "";
+	let pov = "";
+	if (num && s.status === "live") {
+		const live = (g.members[num] || []).filter(k => { const x = S.monitor.streams.find(y => y.key === k); return x && x.status === "live"; });
+		if (live.length > 1) pov = `<button type="button" class="flag-pill btn-pov" data-action="collab-povs" data-group="${num}" title="Watch all ${live.length} POVs together in Multi-stream"><i class="fa fa-object-group"></i>${live.length} POVs</button>`;
+	}
+	const tip = people.length ? "With " + people.map(p => p.name).join(", ") : "POV of collab " + num;
+	return `<div class="collab-strip" style="--collab:${color}" title="${esc(tip + (num ? " - cards with the same colour are POVs of the same collab" : ""))}">
+		<i class="fa fa-users"></i>${num ? `<span class="cs-num">${num}</span>` : ""}${avs}${more}${pov}</div>`;
+}
+
+// the band's pills: icon-only when they don't fit next to the label, a 2nd line if even that doesn't
+function fitBand(band) {
+	if (!band) return;
+	band.classList.remove("compact", "wrap");
+	if (!band.querySelector(".band-pills") || band.scrollWidth <= band.clientWidth + 1) return;
+	band.classList.add("compact");
+	if (band.scrollWidth > band.clientWidth + 1) band.classList.add("wrap");
+}
+function fitBands(root) {
+	for (const band of (root || document).querySelectorAll(".stream-item .org-band")) {
+		fitBand(band);
+		band.querySelectorAll("img").forEach(img => { if (!img.complete) img.addEventListener("load", () => fitBand(band), { once: true }); });
+	}
+}
+const _renderNoFit = render;
+render = function (...a) {
+	const r = _renderNoFit.apply(this, a);
+	fitBands(document.getElementById("content"));
+	return r;
+};
+let _fitTimer = null;
+window.addEventListener("resize", () => { clearTimeout(_fitTimer); _fitTimer = setTimeout(() => fitBands(document.getElementById("content")), 120); });
+
 function collabPills(s) {
 	let out = "";
 	if (s.placeholder === "event") out += `<span class="flag-pill event" title="Event (from Holodex)"><i class="fa fa-calendar-check-o"></i><span class="long">EVENT</span></span>`;
@@ -235,22 +301,23 @@ streamItem = function (s) {
 	if (!s || !["youtube", "twitch"].includes(s.provider)) return html;
 	const fl = streamFlags(s);
 	const f = S.settings.org_frames !== false ? orgFrame(s) : null;
-	const pills = langPill(s) + flagPills(fl) + collabPills(s);
+	const pills = langPill(s) + flagPills(fl) + statusPills(s);      // small pills: on the band
+	const strip = collabStrip(s);                                       // who's in it: a row below
 	if (isBig(fl)) {
 		// glow in the colour of the most important event (karaoke last)
 		const top = fl.events.length ? BIG_EVENTS.find(e => e.id === fl.events[0]).color : KARAOKE_COLOR;
 		html = html.replace('<li class="stream-item', `<li style="--event-color:${top}" class="stream-item big-event ${fl.karaoke ? "karaoke" : ""} ${fl.unarchived ? "unarchived" : ""}`);
 	}
-	if (!f && !pills) {
+	if (!f && !pills && !strip) {
 		return PLATFORM_ICONS.includes(s.provider)
 			? html.replace(/<i class="fa [^"]* provider"[^>]*><\/i>/, `<img class="provider platform-icon" src="img/platforms/${s.provider}.png" title="${esc(providerName(s.provider))}" alt="">`)
 			: html;
 	}
 	// the band sits between the channel name and the thumbnail, so nothing covers the picture
-	// the label on the coloured band; the pills get a row of their own below it (it wraps, so a wide
-	// company / generation logo never pushes them out of sight)
-	const band = (f ? `<div class="org-band" style="--org-grad: ${f.grad}">${f.badge}</div>` : "")
-		+ (pills ? `<div class="pill-row">${pills}</div>` : "");
+	// label left, small pills right; fitBands() turns them icon-only when they don't fit next to the
+	// label, and lets the band grow a 2nd line only if even that isn't enough - never cut off
+	const band = (f || pills ? `<div class="org-band ${f ? "" : "neutral"}" style="--org-grad: ${f ? f.grad : "linear-gradient(90deg, #2c2c2c, #2c2c2c)"}">${f ? f.badge : ""}${pills ? `<div class="band-pills">${pills}</div>` : ""}</div>` : "")
+		+ strip;
 	html = html.replace(/<\/header>/, m => m + band);          // a function: names with $ stay as they are
 	if (PLATFORM_ICONS.includes(s.provider)) {
 		html = html.replace(/<i class="fa [^"]* provider"[^>]*><\/i>/, `<img class="provider platform-icon" src="img/platforms/${s.provider}.png" title="${esc(providerName(s.provider))}" alt="">`);

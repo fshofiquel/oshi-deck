@@ -256,7 +256,8 @@ class Holodex(BackgroundJob):
                         continue
                     seen.add(v["id"])
                     # topic + who's in it (Holodex "mentions": the talents of a collab)
-                    men = [[m["id"], (follows.get(m["id"]) or {}).get("name") or m.get("english_name") or m.get("name") or ""]
+                    men = [[m["id"], (follows.get(m["id"]) or {}).get("name") or m.get("english_name") or m.get("name") or "",
+                            m.get("photo") or ""]
                            for m in (v.get("mentions") or []) if m.get("id")]
                     entry = {"topic": v.get("topic_id"), "fetched": now}
                     if men:

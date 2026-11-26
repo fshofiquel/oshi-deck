@@ -86,7 +86,7 @@
 .stream-item .org-band > .org-badge .org-group img.group-logo { height: 100%; width: auto; max-width: 6em; object-fit: contain; display: block; }
 .stream-item .org-band > .org-badge .org-group.dark img.group-logo { background: #111; border-radius: .2em; padding: .08em .25em; box-sizing: border-box; }
 .stream-item .org-band > .org-badge .org-group:hover { opacity: .75; }
-.stream-item .pill-row .flag-pill.lang, #hover-card .flag-pill.lang { background: #0e7c72; }
+.stream-item .band-pills .flag-pill.lang, #hover-card .flag-pill.lang { background: #0e7c72; }
 #hover-card .hover-langs { margin-left: auto; padding: 0 .45em; border-radius: .3em; background: #0e7c72; color: #fff; font-size: .78rem; font-weight: 600; }
 #hover-card .hover-org { display: flex; align-items: center; gap: .35em; margin: 0 0 .45rem; font-size: .85rem; color: var(--text-alt); }
 #hover-card .hover-org i.fa { opacity: .7; }
