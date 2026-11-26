@@ -128,6 +128,7 @@ def _defaults():
         "hover_card": True,
         "blocked_channels": [],       # [{key: "youtube:UC..." | "twitch:123", name}] never shown / notified
         "org_frames": True,           # company colour strip + logo on stream cards (Holodex org)
+        "talent_logos": True,         # talents' name logos instead of their names (Hololive Fan Wiki / VTuber wiki)
         "twitch_click": "browser",    # browser | streamlink
         "sort": "viewers",            # viewers | uptime | name
         "window": {"width": 1200, "height": 720, "maximized": False},

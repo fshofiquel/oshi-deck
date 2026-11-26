@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.18.0 - 2026-11-25
+- Talent logos: each talent's own name logo (e.g. Pekora's) instead of their plain name on stream cards, in Followed > Channels, the hover card and the profile page. From the Hololive Fan Wiki (the logo the talent's wiki page shows, only when the page names the exact channel) - about 85 hololive / HOLOSTARS talents so far; others keep their name. Looked up slowly in the background. Switch it off in Settings > Gui.
+
 ## 1.17.1 - 2026-11-25
 - Under the hood: the code is reorganised (folders by area, shared building blocks for saving files and background lookups, the app's functions split by feature). Nothing should look or work differently - if something does, it's a bug.
 - Fixed: if the VTuber wiki or Holodex cache couldn't be saved (e.g. disk full), its background lookups could stop until a restart.

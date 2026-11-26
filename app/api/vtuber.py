@@ -27,6 +27,11 @@ class VTuberApi:
         return self._app.channel_history(key)
 
 
+    def talent_logos(self):
+        cur = self._app.talentlogos.logos()
+        self._app._logos_sent.update({k: v.get("src") for k, v in cur.items()})     # later: only new ones
+        return cur
+
     def profiles_activity(self):
         return self._app.profiles.activity()
 

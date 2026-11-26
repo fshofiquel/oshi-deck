@@ -85,12 +85,17 @@ class App:
         self.updates = UpdateWatch(self.emit, self.log)       # daily component update check
         from core.sources.vtwiki import VTWiki
         # oshi marks; a newly matched wiki page also lets its talent's profile be looked up
-        self.vtwiki = VTWiki(self.log, lambda info: (self.emit("wiki", info), self.profiles.poke()))
+        self.vtwiki = VTWiki(self.log, lambda info: (self.emit("wiki", info), self.profiles.poke(), self.talentlogos.poke()))
         self.vtwiki.on_activity = lambda a: self.emit("wiki-activity", a)
         from core.sources.profiles import Profiles
         # talent profiles (official site, else the VTuber wiki): profile page, calendar dates, birthday notifications
         self.profiles = Profiles(self.settings, self.log, lambda: self.emit("profiles", self.profiles_index()), self.vtwiki)
         self.profiles.on_activity = lambda a: self.emit("profiles-activity", a)
+        from core.sources.talentlogos import TalentLogos
+        # talents' name logos (Hololive Fan Wiki) for the cards, channel list and profiles
+        self.talentlogos = TalentLogos(self.log, self._emit_talent_logos, self.vtwiki)
+        self._logos_sent = {}         # key -> logo already sent to the UI (only new ones are sent)
+        self.talentlogos.on_activity = lambda a: self.emit("talent-logos-activity", a)
         from core.monitoring.history import History
         self.history = History()      # past streams for the calendar (data/history.json)
         self.monitor = Monitor(self.settings, self.follows, self._on_monitor, self._on_went_live, self.log,
@@ -414,6 +419,14 @@ class App:
                 continue
             streams.append(dict(h, status="ended"))
         return {"streams": self.flagged(streams), "dates": self.talent_dates(start, end)}
+
+    def _emit_talent_logos(self):
+        """A new talent logo was found: send the UI only what it doesn't have yet."""
+        cur = self.talentlogos.logos()
+        new = {k: v for k, v in cur.items() if self._logos_sent.get(k) != v.get("src")}
+        if new:
+            self._logos_sent.update({k: v.get("src") for k, v in new.items()})
+            self.emit("talent-logos", new)
 
     def profiles_index(self):
         """{key: True} for channels with a profile (the UI opens their profile page on a click)."""
@@ -989,6 +1002,7 @@ def main():
         if app.settings.get("org_frames", True):
             app.vtwiki.start(app.follows.all, lambda: app.monitor.state()["streams"])
         app.profiles.start(app.follows.all, lambda: app.monitor.state()["streams"])
+        app.talentlogos.start(app.follows.all)
 
         def account_startup():
             try:
