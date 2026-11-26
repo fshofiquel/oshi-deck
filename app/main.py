@@ -133,6 +133,10 @@ class App:
         self.tweets = Tweets(self.settings, self.log, lambda n: self.emit("tweets", n),
                              self._active_x_handles, X_COOKIES)
         self.tweets.on_activity = lambda a: self.emit("tweets-activity", a)
+        from core.sources.spaces import Spaces
+        # X Spaces the talents tweeted a link to: live ones in Followed streams (needs the tweet feed)
+        self.spaces = Spaces(self.settings, self.log, self._on_spaces, self.tweets, X_COOKIES, avatar_fn=self._avatar_of)
+        self._spaces_live = set()
         self.talentlogos.on_activity = lambda a: self.emit("talent-logos-activity", a)
         from core.monitoring.history import History
         self.history = History()      # past streams for the calendar (data/history.json)
@@ -143,7 +147,8 @@ class App:
         self.holodex.on_streams = self.monitor.add_candidates
         self.monitor.covered_fn = self.holodex.covers
         # Holodex placeholders (events, other platforms, announced streams) join the stream list
-        self.monitor.extra_fn = lambda: self.holodex.placeholders + self.holodex.guests + self.otherlive.streams()
+        self.monitor.extra_fn = lambda: (self.holodex.placeholders + self.holodex.guests + self.otherlive.streams()
+                                         + self.spaces.streams())
         self._ph_seen = {}            # Holodex extra key -> status, for their notifications
         self._ph_baselined = set()    # Holodex batches ("placeholder", "guest") seen once since start
         self._notified = self._load_notified()     # "live:<key>" / "soon:<key>" -> time (14 days)
@@ -503,6 +508,23 @@ class App:
                 system.notify(f"New post: {p.get('channel') or ''}", (p.get("text") or "")[:180], None, route)
             else:
                 system.notify(f"{len(others)} new community posts", ", ".join(sorted({p.get("channel") or "" for p in others}))[:180], None, route)
+
+    def _avatar_of(self, key):
+        f = next((x for x in self.follows.all() if f"{x['provider']}:{x['id']}" == key), None)
+        return (f or {}).get("avatar") or ""
+
+    def _on_spaces(self):
+        """A Space went live / ended: refresh the lists; announce the ones that just went live."""
+        try:
+            live = self.spaces.streams()
+        except Exception:
+            return
+        new = [s for s in live if s["key"] not in self._spaces_live]
+        self._spaces_live = {s["key"] for s in live}
+        self.emit("monitor", self.ui_state())
+        self.emit("spaces", self.spaces.states())
+        if new:
+            self._on_went_live(new)
 
     def _on_other_live(self):
         """An account on another platform went live / offline: refresh the lists, announce new ones."""
@@ -1145,6 +1167,7 @@ def main():
         app.posts.start()
         app.backup.start()
         app.otherlive.start()
+        app.spaces.start()
         try:
             keep = {f"{f['provider']}:{f['id']}" for f in app.follows.all()}
             if keep:                                   # an empty list (couldn't be read?) never deletes copies

@@ -116,6 +116,10 @@ class VTuberApi:
     def posts_activity(self):
         return self._app.posts.activity()
 
+    def space_states(self):
+        """{space id: live | upcoming | ended} of Spaces linked in recent tweets."""
+        return self._app.spaces.states()
+
     def tweets_activity(self):
         return self._app.tweets.activity()
 

@@ -110,6 +110,16 @@ window.__evt = (name, data) => {
  * off until switched on) and their YouTube community posts (core/sources/posts.py, members-only ones
  * too with your YouTube sign-in). Newest first, day headings, source + company chips. */
 S.tweets = { list: null, posts: null, activity: null, pactivity: null, org: "", src: "", loadedAt: 0 };
+S.spaceStates = {};          // space id -> live | upcoming | ended (core/sources/spaces.py)
+const SPACE_LINK = /(?:x|twitter)\.com\/i\/spaces\/([A-Za-z0-9]{6,})/i;
+function spaceBox(p) {
+	const m = p.kind === "x" && SPACE_LINK.exec(p.text || "");
+	if (!m) return "";
+	const sid = m[1], st = S.spaceStates[sid];
+	const label = st === "live" ? "Live now" : st === "upcoming" ? "Scheduled" : st === "ended" ? "Ended" : "X Space";
+	return `<div class="post-space ${esc(st || "")}"><i class="fa fa-microphone"></i> <b>${esc(label)}</b> <span>X Space</span>
+		${st === "live" ? `<button type="button" class="btn btn-success small" data-action="space-listen" data-sid="${esc(sid)}" data-name="${esc(p.name || "")}"><i class="fa fa-headphones"></i> Listen</button>` : ""}</div>`;
+}
 
 function tweetAgo(ts) {
 	const s = Math.max(0, Date.now() / 1000 - ts);
@@ -170,7 +180,7 @@ function postCard(p) {
 			</div>
 			${p.reply ? `<div class="tw-reply"><i class="fa fa-reply"></i> Replying to @${esc(p.reply)}</div>` : ""}
 			<div class="tw-text">${tweetText(p.text)}</div>
-			${quote}${pollHtml(p.poll)}${video}${mediaGrid(p.media)}
+			${spaceBox(p)}${quote}${pollHtml(p.poll)}${video}${mediaGrid(p.media)}
 		</div></li>`;
 }
 
@@ -186,7 +196,8 @@ async function loadTweets(force) {
 	if (!force && Date.now() - S.tweets.loadedAt < 30000) return;
 	S.tweets.loadedAt = Date.now();
 	try {
-		const [list, posts, activity, pactivity] = await Promise.all([api().tweets(null), api().posts(), api().tweets_activity(), api().posts_activity()]);
+		const [list, posts, activity, pactivity, spaces] = await Promise.all([api().tweets(null), api().posts(), api().tweets_activity(), api().posts_activity(), api().space_states()]);
+		S.spaceStates = spaces || {};
 		S.tweets.list = list || [];
 		S.tweets.posts = posts || [];
 		S.tweets.activity = activity;
@@ -253,6 +264,8 @@ Object.assign(ACTIONS, {
 	"tw-refresh": () => loadTweets(true),
 	"tw-org": el => { S.tweets.org = el.dataset.org || ""; render(false); },
 	"tw-src": el => { S.tweets.src = el.dataset.src || ""; render(false); },
+	"space-listen": el => launch({ key: "x:space:" + el.dataset.sid, provider: "x", status: "live",
+		url: "https://x.com/i/spaces/" + el.dataset.sid, channel: el.dataset.name || "X Space", title: "X Space" }),
 });
 
 // Settings > Notifications: community posts
@@ -269,6 +282,7 @@ ROUTES["settings"] = function (p) {
 const _evtBeforeTweets = window.__evt;
 window.__evt = (name, data) => {
 	if (name === "tweets" || name === "posts") { S.tweets.loadedAt = 0; if (S.route.name === "tweets") loadTweets(true); return; }
+	if (name === "spaces") { S.spaceStates = data || {}; if (S.route.name === "tweets") render(false); return; }
 	if (name === "tweets-activity" || name === "posts-activity") {
 		if (name === "tweets-activity") S.tweets.activity = data; else S.tweets.pactivity = data;
 		const line = document.querySelector(".tw-status");

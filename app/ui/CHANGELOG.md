@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.25.0 - 2026-11-25
+- X Spaces: when a talent you follow tweets a Space link, the app checks (with your X sign-in) whether the Space is live, scheduled or over. Live Spaces show up in Followed streams with a notification and play like other streams; in Posts the tweet gets a Space box with its state and a Listen button while it's live. Needs the tweet feed on; Spaces nobody tweeted a link to aren't found.
+
 ## 1.24.0 - 2026-11-25
 - Talents (was Followed > Channels): each talent's card lists all their accounts - the channels you follow with their live status, their X account, and accounts found on their wiki / official pages that you don't follow yet (with a Follow button).
 - Other platforms: talents' Kick, TwitCasting, bilibili, SOOP, SHOWROOM, OPENREC and niconico accounts are found too and offered under New channels. Followed ones on Kick, TwitCasting, bilibili (live rooms), SOOP and SHOWROOM are checked for going live through Streamlink and show up in Followed streams with a notification; niconico / OPENREC / bilibili profile pages can't be checked that way.

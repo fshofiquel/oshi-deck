@@ -217,3 +217,11 @@ li.tweet .post-src i.fa { margin-right: .2em; }
 .bk-setup { margin-top: .5rem; }
 .bk-setup summary { cursor: pointer; color: var(--accent-light); }
 .bk-setup pre { white-space: pre-wrap; font: inherit; font-size: .85rem; line-height: 1.5; color: var(--text-alt); background: #1f1f1f; padding: .6rem .8rem; border-radius: .4rem; max-height: 24rem; overflow: auto; }
+
+/* X Spaces in tweets (js/discover.js spaceBox) */
+li.tweet .post-space { margin-top: .5rem; display: flex; align-items: center; gap: .5rem; padding: .45rem .7rem; border-radius: .6rem; background: #1f1f2b; border: 1px solid #3b3550; color: var(--text-alt); }
+li.tweet .post-space i.fa-microphone { color: #a991f7; }
+li.tweet .post-space.live { border-color: #7c5cff; background: #241d3d; }
+li.tweet .post-space.live b { color: #fff; }
+li.tweet .post-space span { color: var(--text-hint); font-size: .85em; }
+li.tweet .post-space .btn { margin-left: auto; }
