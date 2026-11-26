@@ -239,7 +239,7 @@ def parse_items(root):
                 elif k in ("reelShelfRenderer", "shortsLockupViewModel", "richShelfRenderer") and o is not root:
                     if k == "richShelfRenderer":
                         walk(v)
-                    continue
+                    # Shorts shelves: skipped
                 else:
                     walk(v)
         elif isinstance(o, list):

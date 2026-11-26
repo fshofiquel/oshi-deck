@@ -276,7 +276,7 @@ class Holodex(BackgroundJob):
                              for m in (v.get("mentions") or []) if m.get("id") in follows]
                     if names:
                         from core.monitoring.streamflags import flags
-                        g = _guest_stream(v, names, now)
+                        g = _guest_stream(v, names)
                         g.update(flags(g["title"], v.get("topic_id")))
                         guests.append(g)
         except Exception:
@@ -387,7 +387,7 @@ def _iso(t):
         return None
 
 
-def _guest_stream(v, guests, now):
+def _guest_stream(v, guests):
     from core.sources import youtube
     ch = v.get("channel") or {}
     vid = v["id"]

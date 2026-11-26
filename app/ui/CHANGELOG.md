@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.19.2 - 2026-11-25
+- Code clean-up from a SonarQube review (unused parameters / variables, a redundant error type, small simplifications). Nothing should look or work differently.
+
 ## 1.19.1 - 2026-11-25
 - Stream cards: the small pills (karaoke, events, language, members-only...) are back on the company band, on its right. When they don't fit next to the label they turn icon-only (full text in the tooltip and the hover card); only if even that doesn't fit, the band gets a 2nd line - nothing is cut off.
 - Collabs get a row of their own: small profile pictures of everyone in it (+N for more), in the collab's colour, with the POVs button. Point at a picture for the name; the hover card lists them all.

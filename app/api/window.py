@@ -50,7 +50,7 @@ class WindowApi:
 
 
     def open_url(self, url):
-        if url and (url.startswith("https://") or url.startswith("http://")):
+        if url and (url.startswith(("https://", "http://"))):
             webbrowser.open(url)
         return True
 

@@ -12,8 +12,8 @@ import uuid
 
 from core.desktop.settings import TMP_DIR
 
-_BASE = dict(quiet=True, no_warnings=True, skip_download=True, noprogress=True,
-             ignore_no_formats_error=True, socket_timeout=20)
+_BASE = {"quiet": True, "no_warnings": True, "skip_download": True, "noprogress": True,
+         "ignore_no_formats_error": True, "socket_timeout": 20}
 
 
 _CHANNEL_ID_RE = re.compile(r"(UC[0-9A-Za-z_-]{22})")
@@ -21,6 +21,7 @@ _VIDEO_ID_RE = re.compile(r"(?:v=|youtu\.be/|/live/|/shorts/|/embed/)([0-9A-Za-z
 
 
 class _Silent:
+    # yt-dlp's logger interface: its messages are deliberately dropped (errors come back as exceptions)
     def debug(self, msg): pass
     def info(self, msg): pass
     def warning(self, msg): pass

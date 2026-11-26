@@ -538,7 +538,7 @@ class App:
         if len(group) == 1:
             self._notify_one(group[0])
         else:
-            self._notify_group(group, "live", "user.followedStreams")
+            self._notify_group(group, "user.followedStreams")
 
     def _soon_loop(self):
         """Upcoming streams: one notification notify_soon_minutes before they start."""
@@ -565,7 +565,7 @@ class App:
         for s in due:
             self._notify_one(s, soon=max(1, round((s["scheduled_at"] - now) / 60)))
 
-    def _notify_group(self, group, status, route):
+    def _notify_group(self, group, route):
         # karaoke streams get their own notification even when several go live at once
         singing = [x for x in group if self._karaoke(x)["karaoke"] or self._karaoke(x)["events"]]
         for x in singing:

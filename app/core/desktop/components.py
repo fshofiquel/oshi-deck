@@ -128,7 +128,7 @@ def _write_manifest(path, manifest):
 def update_ubol():
     cur_dir = extension_dir("uBOLite")
     key = _manifest(cur_dir).get("key")
-    tag, z = _download_zip("uBlockOrigin/uBOL-home", lambda n: n.endswith(".edge.zip"))
+    _, z = _download_zip("uBlockOrigin/uBOL-home", lambda n: n.endswith(".edge.zip"))
     new = _extract(z, "uBOLite")
     m = _manifest(new)
     if key:
@@ -174,7 +174,7 @@ def _patch_livetl(new_dir, cur_dir):
 
 def update_livetl():
     cur_dir = extension_dir("LiveTL")
-    tag, z = _download_zip("LiveTL/LiveTL", lambda n: n == "LiveTL-Chrome.zip")
+    _, z = _download_zip("LiveTL/LiveTL", lambda n: n == "LiveTL-Chrome.zip")
     new = _extract(z, "LiveTL")
     try:
         _patch_livetl(new, cur_dir)
@@ -195,7 +195,7 @@ def deno_check():
     exe = _deno()
     if not exe:
         return {"ok": False, "message": "deno isn't installed (yt-dlp needs it for YouTube)."}
-    code, out = _run([exe, "--version"])
+    _, out = _run([exe, "--version"])
     cur = _ver(out)
     try:
         new = _ver(_gh_latest("denoland/deno").get("tag_name"))
@@ -223,7 +223,7 @@ def deno_update():
 # ------------------------------------------------------------------ mpv
 def _mpv_build_date(exe):
     com = os.path.join(os.path.dirname(exe), "mpv.com")
-    code, out = _run([com if os.path.isfile(com) else exe, "--no-config", "--version"])
+    _, out = _run([com if os.path.isfile(com) else exe, "--no-config", "--version"])
     m = re.search(r"built on (\w{3})\s+(\d+)\s+(\d{4})", out)
     if not m:
         return None, out.splitlines()[0] if out else None
@@ -297,7 +297,7 @@ def mpv_update(exe):
     updater = os.path.join(folder, "updater.bat")
     if not os.path.isfile(updater):
         return {"ok": False, "message": "This mpv has no updater.bat - use the release page."}
-    code, out = _run(["tasklist", "/FI", "IMAGENAME eq mpv.exe"])
+    _, out = _run(["tasklist", "/FI", "IMAGENAME eq mpv.exe"])
     if "mpv.exe" in out:
         return {"ok": False, "message": "mpv is running - close all players first, then update."}
     _mpv_updater_settings(folder)

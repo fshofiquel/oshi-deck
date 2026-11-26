@@ -263,7 +263,7 @@ class TalentLogos(LookupJob):
             png, _ = process_image(data)
         except ValueError as e:
             return {"ok": False, "message": f"That isn't a usable image ({e})."}
-        except (OSError, requests.RequestException) as e:
+        except OSError as e:                    # also requests' errors (RequestException is an OSError)
             return {"ok": False, "message": f"Couldn't read the image: {e}"}
         os.makedirs(USER_DIR, exist_ok=True)
         path = os.path.join(USER_DIR, user_file_stem(key) + ".png")
@@ -357,7 +357,7 @@ class TalentLogos(LookupJob):
         job = self._due()
         if job is None:
             return None
-        key, follow, page = job
+        key, _, page = job
         return key, (key, page), page
 
     def _fetch(self, key, page):

@@ -55,13 +55,13 @@ class History:
         except FileNotFoundError:
             return
         except (OSError, ValueError) as e:
-            self._keep_unreadable(e)
+            self._keep_unreadable()
             return
         self.entries = {k: v for k, v in entries.items() if isinstance(v, dict) and v.get("key")}
         for i, e in sorted(self.entries.items(), key=lambda x: x[1].get("started_at") or 0):
             self._current[e["key"]] = i
 
-    def _keep_unreadable(self, err):
+    def _keep_unreadable(self):
         stamp = time.strftime("%Y%m%d-%H%M%S", time.localtime(self.clock()))
         dest = os.path.join(os.path.dirname(self.path), f"history-unreadable-{stamp}.json")
         try:
