@@ -101,3 +101,14 @@ main.content > header h2.with-logo img.talent-logo { height: 2.8rem; max-width: 
 #hover-card .hover-collab .hc-person { display: inline-flex; align-items: center; gap: .35em; color: var(--text-alt); white-space: nowrap; }
 #hover-card .hover-collab .hc-person img { width: 1.35em; height: 1.35em; border-radius: 50%; object-fit: cover; }
 #hover-card .hover-collab .hc-person i.fa { margin: 0; color: var(--text-hint); }
+
+/* a talent's channels on several platforms (js/talentlink.js) */
+.channel-item .talent-platforms { display: flex; flex-direction: column; gap: .15rem; margin: .15rem 0 .25rem; font-size: .85rem; }
+.channel-item .talent-platform { display: flex; align-items: center; gap: .45em; cursor: pointer; color: var(--text-alt); }
+.channel-item .talent-platform:hover .tp-name { text-decoration: underline; color: #fff; }
+.channel-item .talent-platform .tp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 12rem; }
+.channel-item .talent-platform .tp-live { color: var(--live); font-weight: 600; }
+.channel-item .talent-platform .tp-live i { font-size: .7em; }
+.channel-item .talent-platform .tp-up { color: var(--accent-light); }
+.channel-item .talent-platform .tp-off { color: var(--text-hint); }
+.link-select { width: 100%; height: 2.4rem; font: inherit; color: var(--text-alt); background: var(--input-bg); border: 1px solid var(--input-border); }

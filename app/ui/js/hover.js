@@ -61,7 +61,7 @@ showHoverCard = function (li) {
 	const s = streamFromEl(li);
 	if (!card || !s) return;
 	card.dataset.key = s.key;
-	const key = channelKeyOf(s);
+	const key = typeof canonicalKey === "function" ? canonicalKey(channelKeyOf(s)) : channelKeyOf(s);
 	// the stream: language + all its tags, right under the title
 	const lang = s.lang && LANG_NAMES[s.lang] ? `<span class="flag-pill lang" title="${esc(LANG_NAMES[s.lang])} stream${s.lang_unusual ? " (not their usual language)" : ""}"><i class="fa fa-language"></i>${LANG_LABELS[s.lang]}</span>` : "";
 	// the collab's people are listed in full further down (the card's short "A, B +2" pill isn't repeated)

@@ -40,7 +40,7 @@ function addTalentLogos(map) {
 
 function talentLogo(key) {
 	if (!key || S.settings.talent_logos === false) return null;
-	const t = S.talentLogos[key];
+	const t = S.talentLogos[key] || (typeof canonicalKey === "function" ? S.talentLogos[canonicalKey(key)] : null);
 	return t && t.src ? t : null;
 }
 function talentLogoImg(key, name, cls = "") {

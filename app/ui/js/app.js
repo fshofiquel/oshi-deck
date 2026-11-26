@@ -190,7 +190,16 @@ function updateChrome() {
 
 function bindImages(root) {
 	$$("img[data-fallback]", root).forEach(img => {
-		img.addEventListener("error", () => {
+		img.addEventListener("error", function retry() {
+			// image servers rate-limit a page full of avatars (HTTP 429): try twice more before giving up
+			const n = Number(img.dataset.retry || 0);
+			if (n < 2 && !img.src.startsWith("data:") && !img.src.startsWith("blob:")) {
+				img.dataset.retry = n + 1;
+				const src = img.src;
+				img.addEventListener("error", retry, { once: true });
+				setTimeout(() => { img.src = "about:blank"; img.src = src; }, 2000 * (n + 1) + Math.random() * 1500);
+				return;
+			}
 			const div = document.createElement("div");
 			div.className = "previewError";
 			if (img.dataset.fallback === "logo") div.innerHTML = `<i class="fa ${img.dataset.icon || "fa-user"}"></i>`;
@@ -430,12 +439,14 @@ function renderFollowedUpcoming() {
 
 function renderFollowedChannels() {
 	const rank = c => {
-		const k = followKey(c);
-		if (S.monitor.streams.some(s => s.channel_key === k && s.status === "live")) return 0;
-		if (S.monitor.streams.some(s => s.channel_key === k && s.status === "upcoming")) return 1;
+		// a talent with several channels (js/talentlink.js): live / upcoming on any of them counts
+		const ks = [followKey(c), ...((c._linked || []).map(followKey))];
+		if (S.monitor.streams.some(s => ks.includes(s.channel_key) && s.status === "live")) return 0;
+		if (S.monitor.streams.some(s => ks.includes(s.channel_key) && s.status === "upcoming")) return 1;
 		return 2;
 	};
 	let list = filtered(S.follows);
+	if (typeof mergeTalents === "function") list = mergeTalents(list);     // one entry per talent
 	if (S.channelSort === "added") list = list.slice().sort((a, b) => (b.added || 0) - (a.added || 0));
 	else if (S.channelSort === "name") list = list.slice().sort((a, b) => (a.name || "").localeCompare(b.name || ""));
 	else list = list.slice().sort((a, b) => rank(a) - rank(b) || (a.name || "").localeCompare(b.name || ""));

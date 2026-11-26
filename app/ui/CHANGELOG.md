@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.20.0 - 2026-11-25
+- Talents across platforms: a talent's YouTube and Twitch channels belong together (matched via their VTuber wiki page; right-click > Link with... / Unlink to change it; kept in data\talents.json, your followed list is unchanged). Followed > Channels shows each talent once with a row per platform and its status (e.g. live on Twitch); their Twitch streams get the talent's company, generation, logo, hover info and profile - no more Twitch channels under "No group".
+- Avatars are kept on this PC (data\cache\avatars, small copies, refreshed when a channel changes its picture): the channel list no longer shows placeholders because the image servers refused too many requests at once. Not-yet-copied pictures are retried before a placeholder shows.
+
 ## 1.19.3 - 2026-11-25
 - Hover card: a collab lists everyone in it - picture and full name each - instead of "A, B +2".
 - Stream cards: the pills re-fit when the window / sidebar / card size changes, and fitting them is lighter on long lists.

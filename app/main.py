@@ -85,7 +85,8 @@ class App:
         self.updates = UpdateWatch(self.emit, self.log)       # daily component update check
         from core.sources.vtwiki import VTWiki
         # oshi marks; a newly matched wiki page also lets its talent's profile be looked up
-        self.vtwiki = VTWiki(self.log, lambda info: (self.emit("wiki", info), self.profiles.poke(), self.talentlogos.poke()))
+        self.vtwiki = VTWiki(self.log, lambda info: (self.emit("wiki", info), self.profiles.poke(), self.talentlogos.poke(),
+                                                     self._emit_talents()))
         self.vtwiki.on_activity = lambda a: self.emit("wiki-activity", a)
         from core.sources.profiles import Profiles
         # talent profiles (official site, else the VTuber wiki): profile page, calendar dates, birthday notifications
@@ -96,6 +97,14 @@ class App:
         self.talentlogos = TalentLogos(self.log, self._emit_talent_logos, self.vtwiki)
         self._logos_sent = {}         # key -> logo already sent to the UI (only new ones are sent)
         self._logos_lock = threading.Lock()
+        from core.sources.avatars import Avatars
+        # local copies of followed channels' avatars (the image servers rate-limit a page full of them)
+        self.avatars = Avatars(self.log, self._emit_avatar)
+        from core.sources.talents import Talents
+        # a talent's channels on several platforms belong together (data/talents.json)
+        self.talents = Talents(self.vtwiki, self.follows.all)
+        self._talents_sent = None
+        self._talents_lock = threading.Lock()
         self.talentlogos.on_activity = lambda a: self.emit("talent-logos-activity", a)
         from core.monitoring.history import History
         self.history = History()      # past streams for the calendar (data/history.json)
@@ -420,6 +429,23 @@ class App:
                 continue
             streams.append(dict(h, status="ended"))
         return {"streams": self.flagged(streams), "dates": self.talent_dates(start, end)}
+
+    def _emit_avatar(self, key):
+        src = self.avatars.avatars().get(key)
+        if src:
+            self.emit("avatars", {key: src})
+
+    def _emit_talents(self):
+        """Which followed channels are the same talent - sent when it changed."""
+        try:
+            groups = self.talents.groups()
+        except Exception:
+            return
+        with self._talents_lock:
+            if groups == self._talents_sent:
+                return
+            self._talents_sent = groups
+        self.emit("talents", groups)
 
     def _emit_talent_logos(self):
         """A new talent logo was found: send the UI only what it doesn't have yet."""
@@ -1008,6 +1034,13 @@ def main():
             app.vtwiki.start(app.follows.all, lambda: app.monitor.state()["streams"])
         app.profiles.start(app.follows.all, lambda: app.monitor.state()["streams"])
         app.talentlogos.start(app.follows.all)
+        app.avatars.start(app.follows.all)
+        try:
+            keep = {f"{f['provider']}:{f['id']}" for f in app.follows.all()}
+            if keep:                                   # an empty list (couldn't be read?) never deletes copies
+                app.avatars.prune(keep)                # unfollowed channels' copies
+        except Exception:
+            pass
 
         def account_startup():
             try:

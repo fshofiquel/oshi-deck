@@ -54,6 +54,26 @@ class VTuberApi:
                 _DESCRIPTIONS.pop(next(iter(_DESCRIPTIONS)), None)
         return text
 
+    def avatars(self):
+        """Local copies of the followed channels' avatars: {key: data URL}."""
+        return self._app.avatars.avatars()
+
+    def talents(self):
+        """{main key: [channels]} for talents followed on several channels."""
+        g = self._app.talents.groups()
+        self._app._talents_sent = g
+        return g
+
+    def link_channels(self, a, b):
+        self._app.talents.link(a, b)
+        self._app._emit_talents()
+        return self._app.talents.groups()
+
+    def unlink_channel(self, key):
+        self._app.talents.unlink(key)
+        self._app._emit_talents()
+        return self._app.talents.groups()
+
     def talent_logos(self):
         cur = self._app.talentlogos.logos()
         with self._app._logos_lock:

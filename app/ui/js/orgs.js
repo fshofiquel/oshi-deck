@@ -203,7 +203,8 @@ function collabPeople(s) {
 	const out = [];
 	for (const m of collabMembers(s)) {
 		const f = S.follows.find(x => x.provider === "youtube" && x.id === m[0]);
-		out.push({ name: (f && f.name) || m[1] || "", avatar: (f && f.avatar) || m[2] || "" });
+		const av = (f && f.avatar) || m[2] || "";
+		out.push({ name: (f && f.name) || m[1] || "", avatar: typeof avatarFor === "function" ? avatarFor(f ? `youtube:${m[0]}` : "", av) : av });
 	}
 	for (const n of s.guests || []) {
 		if (out.some(p => p.name === n)) continue;

@@ -167,7 +167,7 @@ Object.assign(ACTIONS, {
 		if (s.url) api().open_url(s.url);
 	},
 	"open-profile": el => {
-		const key = el.dataset.key;
+		const key = typeof canonicalKey === "function" ? canonicalKey(el.dataset.key) : el.dataset.key;
 		if (key && S.profileKeys[key]) { S.profile.key = null; return go("profile", { key }); }      // fresh data
 		const [provider, id] = (key || "").split(":");
 		if (provider === "youtube" && id) return go("channel", { id, tab: "streams" });
@@ -270,7 +270,8 @@ const _openChannelNoProfile = ACTIONS["open-channel"];
 ACTIONS["open-channel"] = el => {
 	const s = streamFromEl(el);
 	const c = s ? null : channelFromEl(el);
-	const key = s ? channelKeyOf(s) : c ? `${c.provider}:${c.id}` : null;
+	const raw = s ? channelKeyOf(s) : c ? `${c.provider}:${c.id}` : null;
+	const key = typeof canonicalKey === "function" ? canonicalKey(raw) : raw;      // Twitch -> the talent's main channel
 	if (key && S.profileKeys[key]) { S.profile.key = null; return go("profile", { key }); }
 	return _openChannelNoProfile(el);
 };
