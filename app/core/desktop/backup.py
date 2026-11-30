@@ -21,7 +21,7 @@ FILES = ["follows.json", "talents.json", "graduated.json", "newchannels.json", "
          "history.json", "progress.json", "notified.json"]
 FOLDERS = ["talent-logos", "group-logos"]
 CHANGE_WATCH = ["follows.json", "talents.json", "graduated.json"]     # a change here -> a backup soon
-KEY_FIELDS = ("youtube_api_key", "holodex_key", "gdrive_client_secret")
+KEY_FIELDS = ("youtube_api_key", "holodex_key", "gdrive_client_secret", "deepl_key")
 PREFIX = "StreamlinkYouTubeGUI-backup-"
 KEEP_DAYS = 30
 DAILY = 86400

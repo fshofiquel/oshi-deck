@@ -1,4 +1,5 @@
-"""Checks the post translation (core/sources/translate.py): parsing Google's answer, caching, errors.
+"""Checks the post translation (core/sources/translate.py): DeepL's official API with your key - endpoint by
+key type, parsing, caching, error messages; no key = no request.
 
 Run:  python tests/test_translate.py      (no network: the HTTP session is stubbed)
 """
@@ -20,19 +21,21 @@ def check(cond, msg):
     ok &= bool(cond)
 
 
-answer = [[["Hello. ", "こんにちは。", None, None, 10], ["We will stream!", "配信します！", None, None, 3]], None, "ja"]
-check(translate.parse(answer) == ("Hello. We will stream!", "ja"), "segments joined, source language read")
-for bad in (None, {}, [], [None]):
+answer = {"translations": [{"detected_source_language": "JA", "text": "Good morning~ I slept well"}]}
+check(translate.parse(answer) == ("Good morning~ I slept well", "ja"), "DeepL answer read (language lower case)")
+for bad in (None, {}, {"translations": []}, {"translations": [{"text": ""}]}):
     try:
         translate.parse(bad)
         check(False, f"bad answer {bad!r} rejected")
     except translate.TranslateError:
         check(True, f"bad answer {bad!r} rejected")
+check(translate.endpoint("abc:fx").startswith("https://api-free.deepl.com/")
+      and translate.endpoint("abc").startswith("https://api.deepl.com/"), "free keys -> api-free, paid -> api")
 
 
 class Resp:
-    def __init__(self, code, data=None, text=""):
-        self.status_code, self._data, self.text = code, data, text
+    def __init__(self, code, data=None):
+        self.status_code, self._data = code, data
         self.ok = code == 200
 
     def json(self):
@@ -40,51 +43,40 @@ class Resp:
 
 
 class Session:
-    """gtx answers with .gtx, the extension endpoint with .ext."""
     def __init__(self):
-        self.calls, self.gtx, self.ext = [], Resp(200, answer), Resp(200, [["Hello (ext)", "ja"]])
+        self.calls, self.next = [], Resp(200, answer)
 
-    def post(self, url, params=None, data=None, timeout=None):
-        self.calls.append(("gtx", data["q"]))
-        return self.gtx
-
-    def get(self, url, params=None, timeout=None):
-        self.calls.append(("ext", params["q"]))
-        return self.ext
+    def post(self, url, json=None, headers=None, timeout=None):
+        self.calls.append((url, json, headers))
+        return self.next
 
 
 s = Session()
 real = translate._session
 translate._session = s
 try:
-    r = translate.translate("こんにちは。配信します！")
-    check(r == {"text": "Hello. We will stream!", "source": "ja", "by": "Google Translate"} and len(s.calls) == 1,
-          "translated, and says by which translator")
-    translate.translate("こんにちは。配信します！")
-    check(len(s.calls) == 1, "the same text again: from the cache, no request")
-    s.gtx = Resp(429, text="<html><title>Sorry...</title>")
-    r = translate.translate("別の文")
-    check(r["text"] == "Hello (ext)" and [c[0] for c in s.calls[1:]] == ["gtx", "ext"], "main endpoint limited: the second one translates")
-    n = len(s.calls)
-    translate.translate("三つ目")
-    check([c[0] for c in s.calls[n:]] == ["ext"], "the limited one rests (not asked again for a while)")
-    s.ext = Resp(429)
     try:
-        translate.translate("四つ目")
-        check(False, "both limited: reported")
-    except translate.TranslateError as e:
-        check("limiting" in str(e), "both limited: reported")
-    translate._REST_UNTIL.clear()
-    s.gtx, s.ext = Resp(200, answer), Resp(200, [["x", "ja"]])
-    try:
-        translate.translate("   ")
-        check(False, "empty text refused")
+        translate.translate("おはよう", "")
+        check(False, "no key: refused")
     except translate.TranslateError:
-        check(True, "empty text refused without a request")
-    translate.translate("x" * 9000)
-    check(len(s.calls[-1][1]) == translate.MAX_CHARS, "long posts: only the first 5000 characters are sent")
-    check(translate.parse_ext(["just text"]) == ("just text", "") and all(len(c) <= translate.CHUNK for c in translate._chunks(("a" + chr(10)) * 2000)),
-          "extension answer shapes; long text sent in pieces")
+        check(s.calls == [], "no key: refused, nothing sent")
+    r = translate.translate("おはよお～～よく寝た", "k:fx")
+    url, body, headers = s.calls[0]
+    check(r == {"text": "Good morning~ I slept well", "source": "ja", "by": "DeepL"}, "translated, says DeepL")
+    check(url == "https://api-free.deepl.com/v2/translate" and body == {"text": ["おはよお～～よく寝た"], "target_lang": "EN-US"}
+          and headers == {"Authorization": "DeepL-Auth-Key k:fx"}, "the documented request: endpoint, body, auth header")
+    translate.translate("おはよお～～よく寝た", "k:fx")
+    check(len(s.calls) == 1, "the same text again: from the cache")
+    for code, word in ((403, "key"), (456, "quota"), (429, "busy"), (500, "500")):
+        s.next = Resp(code)
+        try:
+            translate.translate(f"text {code}", "k:fx")
+            check(False, f"HTTP {code} reported")
+        except translate.TranslateError as e:
+            check(word in str(e), f"HTTP {code}: {e}")
+    s.next = Resp(200, answer)
+    translate.translate("x" * 9000, "k:fx")
+    check(len(s.calls[-1][1]["text"][0]) == translate.MAX_CHARS, "long posts: only the first 5000 characters are sent")
 finally:
     translate._session = real
 

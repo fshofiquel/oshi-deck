@@ -4,6 +4,11 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.29.0 - 2026-11-29
+- Translate now only uses official services: with a DeepL key (Settings > Main > Translation; DeepL's API Free plan, 500,000 characters a month) posts are translated right in the Posts page "by DeepL"; without one, Translate opens the post in Google Translate in your browser. The unofficial Google endpoints are gone.
+- Like is back to X's own Like window where you click Like yourself (no automated clicking on X).
+- Backups: the DeepL key is treated like the other API keys (left out when "Include the API keys" is off).
+
 ## 1.28.2 - 2026-11-29
 - Translate: when Google limits its main free endpoint, the app switches to Google's second free endpoint (the one Chrome's translate extension uses) and leaves the limited one alone for 30 minutes - same Google engine, same quality; no lower-quality services are used. Each translation says which translator made it.
 

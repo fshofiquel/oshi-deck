@@ -36,7 +36,7 @@ class VTuberApi:
         """A post's text in English (Posts page Translate button). -> {ok, text, source} / {ok: False, error}"""
         from core.sources import translate
         try:
-            r = translate.translate(text, "en")
+            r = translate.translate(text, self._app.settings.get("deepl_key") or "")
         except translate.TranslateError as e:
             return {"ok": False, "error": str(e)}
         except Exception as e:
