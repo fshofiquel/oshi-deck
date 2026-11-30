@@ -96,6 +96,10 @@ class Talents:
                 cache = dict(cache)
         return {k: v["page"] for k, v in cache.items() if isinstance(v, dict) and v.get("page")}
 
+    def pages(self):
+        """{channel key: VTuber wiki page} for every channel the wiki lookup knows."""
+        return self._pages()
+
     def groups(self):
         """{main key: [channels]} - recomputed (cheap); saved when it changed."""
         try:

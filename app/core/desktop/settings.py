@@ -265,6 +265,7 @@ class Follows:
         self._lock = threading.Lock()
         self.items = []
         self._read_only = False   # the file exists but couldn't be read: never write over it
+        self.unfollowed = None    # core/desktop/prune.py Unfollowed: notes unfollow dates (set by the app)
         if os.path.isfile(FOLLOWS_FILE):
             import time
             data = err = None
@@ -327,6 +328,7 @@ class Follows:
         """Adds entries that are not followed yet. Returns number added."""
         import time
         added = 0
+        new = []
         with self._lock:
             known = {self.key(x["provider"], x["id"]) for x in self.items}
             for e in entries:
@@ -345,18 +347,34 @@ class Follows:
                     "added": e.get("added") or int(time.time()),
                 })
                 added += 1
-            if added:
-                self._save()
+                new.append(k)
+            if added and not self._save():
+                new = []
+        self._tell_unfollowed(followed=new)
         return added
 
     def remove(self, provider, cid):
         with self._lock:
             n = len(self.items)
             self.items = [x for x in self.items if not (x["provider"] == provider and x["id"] == cid)]
-            if len(self.items) != n:
-                self._save()
-                return True
-        return False
+            changed = len(self.items) != n
+            saved = changed and self._save()
+        if saved:
+            self._tell_unfollowed(gone=[self.key(provider, cid)])
+        return changed
+
+    def _tell_unfollowed(self, followed=(), gone=()):
+        """Note / clear unfollow dates - after the lock is released (another component's file)."""
+        u = self.unfollowed
+        if u is None or not (followed or gone):
+            return
+        try:
+            if gone:
+                u.note(gone)
+            if followed:
+                u.clear(followed)
+        except Exception as e:
+            print(f"[follows] unfollowed.json not updated: {e}", file=sys.stderr)
 
     def update_meta(self, provider, cid, **meta):
         changed = False

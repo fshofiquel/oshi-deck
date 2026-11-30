@@ -4,6 +4,11 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.46.0 - 2026-11-30
+- Fixed: two notifications at the same moment could break saving the list of what was already notified (so a stream could notify twice after a restart).
+- Safer saving: every data file is written the same safe way (a half-written file can't happen; two saves of one file wait for each other; a file briefly held by antivirus is retried).
+- Tidier data folder: 30 days after you unfollow a channel, the app removes the data it had collected about it (profile, wiki, logo, language and Holodex details - your follows, settings, oshi, links and history are never touched; the file as it was is kept as <name>.before-prune.json). An old copy of the ad blocker kept after an update is removed once the new one has run fine for a week. If the app's browser storage grows over 500 MB, its picture / page cache is cleared (never logins or settings).
+
 ## 1.45.0 - 2026-11-30
 - **Now playing bar** instead of the Watching page: while something plays, a slim bar along the bottom shows each stream (quality, chat, stop - click it for all controls); a multi-stream is one entry that opens its layout / sound controls and its streams. The title-bar screen button is gone.
 - The old **channel page** is now a **Videos** tab on the talent page: their uploads or streams, for each of their YouTube channels, with Load more. Channel links you used before open it (also for channels you don't follow, with a Follow button).

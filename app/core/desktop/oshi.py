@@ -11,6 +11,7 @@ import json
 import os
 import threading
 
+from core.common.store import write_text
 from core.desktop.settings import DATA_DIR
 
 OSHI_FILE = os.path.join(DATA_DIR, "oshi.json")
@@ -45,7 +46,5 @@ class Oshi:
             else:
                 self.tiers.pop(key, None)
             data = json.dumps({"tiers": self.tiers}, ensure_ascii=False, indent=1)
-            with open(self.path + ".tmp", "w", encoding="utf-8") as f:
-                f.write(data)
-            os.replace(self.path + ".tmp", self.path)
+            write_text(self.path, data)
             return dict(self.tiers)

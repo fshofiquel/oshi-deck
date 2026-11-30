@@ -33,6 +33,7 @@ from urllib.parse import quote
 import requests
 
 from core.common.job import LookupJob
+from core.common.store import write_bytes
 from core.desktop.settings import DATA_DIR
 from core.sources.vtwiki import API as FANDOM_API, LOGO_DIR
 
@@ -277,9 +278,7 @@ class TalentLogos(LookupJob):
             return {"ok": False, "message": f"Couldn't read the image: {e}"}
         os.makedirs(USER_DIR, exist_ok=True)
         path = os.path.join(USER_DIR, user_file_stem(key) + ".png")
-        with open(path + ".tmp", "wb") as fh:
-            fh.write(png)
-        os.replace(path + ".tmp", path)
+        write_bytes(path, png)
         self._user.pop(path, None)
         return {"ok": True, "message": "Logo set"}
 
@@ -388,9 +387,7 @@ class TalentLogos(LookupJob):
         if png is not None:
             os.makedirs(LOGO_DIR, exist_ok=True)
             path = os.path.join(LOGO_DIR, entry["file"])
-            with open(path + ".tmp", "wb") as fh:
-                fh.write(png)
-            os.replace(path + ".tmp", path)
+            write_bytes(path, png)
             self._data.pop(entry["file"], None)
         with self._lock:
             self.cache[key] = entry

@@ -17,6 +17,7 @@ import time
 import requests
 
 from core.common.job import LookupJob
+from core.common.store import write_bytes
 from core.desktop.settings import DATA_DIR
 
 CACHE_FILE = os.path.join(DATA_DIR, "avatars.json")
@@ -236,9 +237,7 @@ class Avatars(LookupJob):
         if jpg is not None:
             os.makedirs(DIR, exist_ok=True)
             path = os.path.join(DIR, entry["file"])
-            with open(path + ".tmp", "wb") as fh:
-                fh.write(jpg)
-            os.replace(path + ".tmp", path)
+            write_bytes(path, jpg)
             self._data.pop(entry["file"], None)
         with self._lock:
             old = self.cache.get(key)

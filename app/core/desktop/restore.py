@@ -21,6 +21,8 @@ import shutil
 import time
 import zipfile
 
+from core.common.store import write_json
+
 PENDING = "restore-pending"
 LAST = "restore-last.json"
 GROUPS = [   # id, label, files, folders
@@ -154,9 +156,7 @@ def _free_space_ok(path, need):
 
 
 def _write_json(path, data):
-    with open(path + ".tmp", "w", encoding="utf-8") as f:
-        json.dump(data, f, ensure_ascii=False, indent=1)
-    os.replace(path + ".tmp", path)
+    write_json(path, data, indent=1)
 
 
 def stage(zip_path, data_dir, groups, restore_paths=False, restore_keys=False, password="", source=""):

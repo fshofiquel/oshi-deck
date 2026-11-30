@@ -91,6 +91,10 @@ class App(AccountsMixin, EventsMixin, NotifyMixin, TalentDataMixin, WindowMixin)
         # a talent's channels on several platforms belong together (data/talents.json)
         self.talents = Talents(self.vtwiki, self.follows.all)
         self.talents.log = self.log
+        from core.desktop import prune
+        # data of channels you unfollowed: noted in data/unfollowed.json, removed from the caches after 30 days
+        self.unfollowed = prune.Unfollowed(os.path.join(DATA_DIR, "unfollowed.json"), self.log)
+        self.follows.unfollowed = self.unfollowed
         self._talents_sent = None
         self._talents_lock = threading.Lock()
         from core.sources.newchannels import NewChannels
@@ -272,7 +276,8 @@ def main():
             from core.desktop import webext
 
             def install_all():
-                webext.sync(app.window, extensions, [LIVETL_DIR, UBOL_DIR], app.log, WEBVIEW_DIR)
+                webext.sync(app.window, extensions, [LIVETL_DIR, UBOL_DIR], app.log, WEBVIEW_DIR,
+                            record=os.path.join(DATA_DIR, "extensions-loaded.json"))
             # give WebView2 a moment to finish initialising before installing
             threading.Timer(2.0, install_all).start()
         # touch the WinForms form only from its own UI thread (doing it from another thread deadlocks)
@@ -335,6 +340,16 @@ def main():
             app.log("app", "warning", "Native window frame unavailable: " + traceback.format_exc(limit=1))
 
     app.window.events.shown += on_shown
+    capped = []
+
+    def on_loaded():
+        # once, after the window's page has loaded (WebView2 is up): WebView2 storage over its cap ->
+        # clear its HTTP cache (the size check walks the folder: on its own thread)
+        if not capped:
+            capped.append(True)
+            threading.Thread(target=app._cap_webview_storage, args=(WEBVIEW_DIR,), name="webview-cap",
+                             daemon=True).start()
+    app.window.events.loaded += on_loaded
     app.window.events.closing += on_closing
     app.window.events.resized += on_resized
 
@@ -366,6 +381,10 @@ def main():
         app.backup.start()
         app.otherlive.start()
         app.spaces.start()
+        from core.desktop import prune
+        app.prune = prune.DailyPrune(lambda: prune.run(app.unfollowed, app.follows.all, app.talents,
+                                                       prune.owners(app), app.log), app.log)
+        app.prune.start()                              # caches of channels unfollowed 30+ days ago
         try:
             keep = {f"{f['provider']}:{f['id']}" for f in app.follows.all()}
             if keep:                                   # an empty list (couldn't be read?) never deletes copies

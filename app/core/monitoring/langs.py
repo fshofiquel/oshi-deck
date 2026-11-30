@@ -124,6 +124,19 @@ class Profiles:
         with self._lock:
             return self._data.get(channel_key)
 
+    def drop_channels(self, keys, before=None):
+        """Remove these channels (see BackgroundJob.drop_channels). -> how many; OSError if not saved."""
+        with self._lock:
+            gone = [k for k in keys if k in self._data]
+            if not gone:
+                return 0
+            if before:
+                before(self._path)       # a copy of this file only (no other component's code)
+            for k in gone:
+                self._data.pop(k, None)
+            write_json(self._path, self._data)
+        return len(gone)
+
     def all(self):
         with self._lock:
             return dict(self._data)

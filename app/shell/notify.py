@@ -2,9 +2,11 @@
 starting-soon notifications, the notified list."""
 import json
 import os
+import threading
 import time
 from urllib.parse import quote
 
+from core.common.store import write_json
 from core.desktop import system
 from core.desktop.settings import DATA_DIR
 
@@ -22,17 +24,21 @@ class NotifyMixin:
         except (OSError, ValueError):
             return {}
 
+    _notified_lock = threading.Lock()      # several threads mark (going live, starting soon, birthdays)
+
     def _mark_notified(self, keys):
+        keys = list(keys)
         now = time.time()
-        for k in keys:
-            self._notified[k] = now
-        try:
-            tmp = os.path.join(DATA_DIR, "notified.json.tmp")
-            with open(tmp, "w", encoding="utf-8") as f:
-                json.dump(self._notified, f)
-            os.replace(tmp, os.path.join(DATA_DIR, "notified.json"))
-        except OSError:
-            pass
+        err = None
+        with self._notified_lock:                # change + write together, so an older copy never lands last
+            for k in keys:
+                self._notified[k] = now
+            try:
+                write_json(os.path.join(DATA_DIR, "notified.json"), dict(self._notified), ensure_ascii=True)
+            except OSError as e:
+                err = e
+        if err:                                  # logged outside the lock (logging reaches the window)
+            self.log("app", "warning", f"Couldn't save the notified list: {err}")
 
     def oshi_tier(self, channel_key):
         """The star tier (0-3) of the talent a channel belongs to (core/desktop/oshi.py)."""

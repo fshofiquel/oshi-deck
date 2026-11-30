@@ -8,6 +8,7 @@ from email.utils import parsedate_to_datetime
 
 import webview
 
+from core.common.store import write_text
 from appinfo import ACCOUNT_COOKIES, SIGNIN_URL, X_COOKIES
 
 
@@ -27,10 +28,7 @@ def write_netscape_cookies(cookies, path):
             lines.append("\t".join([domain, "TRUE" if domain.startswith(".") else "FALSE", m["path"] or "/",
                                     "TRUE" if m["secure"] else "FALSE", str(exp), name, m.value]))
             n += 1
-    tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8", newline="\n") as f:
-        f.write("\n".join(lines) + "\n")
-    os.replace(tmp, path)
+    write_text(path, "\n".join(lines) + "\n", newline="\n")
     return n
 
 

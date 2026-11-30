@@ -12,7 +12,11 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import threading
+import time
+
+from core.common import store
 
 _enabled = False
 CACHE_ARGS = "--disk-cache-size=67108864"     # 64 MB browser cache (stream thumbnails pile up otherwise)
@@ -71,8 +75,9 @@ def enable(new_window_handler):
     _enabled = True
 
 
-def install(window, path, log):
-    """Install an unpacked extension into the (shared) profile of the app's windows."""
+def install(window, path, log, on_ok=None):
+    """Install an unpacked extension into the (shared) profile of the app's windows.
+    on_ok() runs when the install worked."""
     from System import Action
 
     def run():
@@ -87,6 +92,9 @@ def install(window, path, log):
                     # the install itself succeeds; only report real failures
                     if "ICoreWebView2BrowserExtension" not in msg:
                         log("extensions", "warning", f"Could not load {os.path.basename(path)}: {msg[:200]}")
+                        return
+                if on_ok:
+                    on_ok()
             task.ContinueWith(Action[type(task)](done))
         except Exception as e:
             log("extensions", "warning", f"Could not load {os.path.basename(path)}: {e}")
@@ -97,12 +105,16 @@ def install(window, path, log):
         log("extensions", "warning", f"Could not load {os.path.basename(path)}: {e}")
 
 
-def sync(window, wanted, known, log, storage_dir=None):
-    """Install the wanted extensions (once); switch off known ones that aren't wanted any more."""
+def sync(window, wanted, known, log, storage_dir=None, record=None):
+    """Install the wanted extensions (once); switch off known ones that aren't wanted any more.
+    record: the file that counts the starts where each extension loaded fine (see loaded_fine)."""
     for path in wanted:
+        ok = (lambda p=path: loaded_fine(p, record, log)) if record else None
         if storage_dir and registered_path(storage_dir, path):
+            if ok:
+                ok()            # already installed from this folder and WebView2 started with it
             continue            # already installed from this folder: don't reinstall on every start
-        install(window, path, log)
+        install(window, path, log, on_ok=ok)
     unwanted = {os.path.normcase(os.path.abspath(p)) for p in known} - \
                {os.path.normcase(os.path.abspath(p)) for p in wanted}
     if not unwanted:
@@ -135,6 +147,58 @@ def sync(window, wanted, known, log, storage_dir=None):
     window.native.Invoke(Action(run))
 
 
+# ------------------------------------------------ old copies of updated extensions
+KEEP_STARTS = 2                  # good starts with an updated version before its .backup goes...
+KEEP_DAYS = 7                    # ...and at least a week of use ("registered" isn't proof it really works)
+_ok_lock = threading.Lock()
+_ok_seen = set()                 # counted once per app start
+
+
+def _version(path):
+    m = store.read_json(os.path.join(path, "manifest.json"), {})
+    return str(m.get("version") or "") if isinstance(m, dict) else ""
+
+
+def loaded_fine(path, record, log, now=None):
+    try:
+        _loaded_fine(path, record, log, now if now is not None else time.time())
+    except Exception as e:           # runs on a WebView2 callback thread: never fail silently
+        log("extensions", "warning", f"Couldn't record the extension start: {e}")
+
+
+def _loaded_fine(path, record, log, now):
+    """This start the extension in `path` loaded fine: count it for its version (record = a JSON file
+    {folder name: {"version", "starts"}}). After KEEP_STARTS such starts with the same version, the
+    roll-back copy core/desktop/components.py made when it was updated (<path>.backup) is removed."""
+    name = os.path.basename(os.path.normpath(path))
+    ver = _version(path)
+    with _ok_lock:                   # the record file only
+        if name.lower() in _ok_seen:
+            return
+        _ok_seen.add(name.lower())
+        data = store.read_json(record, {})
+        data = data if isinstance(data, dict) else {}
+        cur = data.get(name) if isinstance(data.get(name), dict) else {}
+        same = cur.get("version") == ver
+        prev = cur.get("starts") if isinstance(cur.get("starts"), int) and not isinstance(cur.get("starts"), bool) else 0
+        since = cur.get("since") if same and isinstance(cur.get("since"), (int, float)) and not isinstance(cur.get("since"), bool) else now
+        starts = prev + 1 if same else 1
+        data[name] = {"version": ver, "starts": starts, "since": since}
+        try:
+            store.write_json(record, data, indent=1)
+        except OSError as e:
+            log("extensions", "warning", f"Couldn't save {os.path.basename(record)}: {e}")
+            return
+    backup = os.path.normpath(path) + ".backup"
+    if starts >= KEEP_STARTS and now - since >= KEEP_DAYS * 86400 and os.path.isdir(backup):
+        try:
+            shutil.rmtree(backup)
+            log("extensions", "info", f"Removed the old copy of {name} ({os.path.basename(backup)}): "
+                                      f"version {ver or '?'} has run fine for {KEEP_DAYS}+ days ({starts} starts)")
+        except OSError as e:
+            log("extensions", "warning", f"Couldn't remove {os.path.basename(backup)}: {e}")
+
+
 def prune_other_copies(storage_dir, wanted, log):
     """Before WebView2 starts: drop old installs of our extensions whose id came from their folder
     path (before the manifests had a fixed "key"), so LiveTL/HyperChat isn't injected twice.
@@ -159,10 +223,7 @@ def prune_other_copies(storage_dir, wanted, log):
         for eid in stale:
             settings.pop(eid, None)
             macs.pop(eid, None)
-        tmp = f + ".tmp"
-        with open(tmp, "w", encoding="utf-8") as fh:
-            json.dump(d, fh, separators=(",", ":"))
-        os.replace(tmp, f)
+        store.write_json(f, d, compact=True, ensure_ascii=True)
         removed += len(stale)
     if removed:
         log("extensions", "info", f"Removed {removed} old extension install(s) (one-time switch to fixed extension ids)")

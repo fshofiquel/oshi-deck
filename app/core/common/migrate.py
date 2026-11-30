@@ -14,6 +14,8 @@ import os
 import shutil
 import time
 
+from core.common.store import write_json
+
 KNOWN = ["follows.json", "talents.json", "graduated.json", "newchannels.json", "oshi.json", "settings.json", "history.json",
          "progress.json", "notified.json"]
 CURRENT = {f: 1 for f in KNOWN}
@@ -36,9 +38,7 @@ def read_versions(data_dir):
 
 def write_versions(data_dir, versions):
     p = versions_path(data_dir)
-    with open(p + ".tmp", "w", encoding="utf-8") as f:
-        json.dump(versions, f, indent=1)
-    os.replace(p + ".tmp", p)
+    write_json(p, versions, indent=1, ensure_ascii=True)
 
 
 def _keep_copy(data_dir, name, ver):
@@ -81,9 +81,7 @@ def run(data_dir, migrations=None, current=None):
                 if to > have:
                     data = fn(data)
                     have = to
-            with open(path + ".tmp", "w", encoding="utf-8") as f:
-                json.dump(data, f, ensure_ascii=False, indent=1)
-            os.replace(path + ".tmp", path)          # the file first...
+            write_json(path, data, indent=1)         # the file first...
             versions[name] = have                    # ...then its version (a crash in between: runs again)
             changed = True
             write_versions(data_dir, versions)

@@ -18,6 +18,7 @@ import threading
 import time
 import zipfile
 
+from core.common.store import write_bytes, write_json
 from core.desktop.settings import DATA_DIR
 
 FILES = ["follows.json", "talents.json", "graduated.json", "newchannels.json", "oshi.json", "settings.json",
@@ -58,9 +59,7 @@ class Backup:
 
     def _save_last(self):
         try:
-            with open(self._state_file() + ".tmp", "w", encoding="utf-8") as f:
-                json.dump(self.last, f)
-            os.replace(self._state_file() + ".tmp", self._state_file())
+            write_json(self._state_file(), self.last, ensure_ascii=True)
         except OSError:
             pass
 
@@ -175,9 +174,7 @@ class Backup:
                 pass
             return
         blob = secretbox.protect(password.encode("utf-8"))
-        with open(p + ".tmp", "wb") as f:
-            f.write(blob)
-        os.replace(p + ".tmp", p)
+        write_bytes(p, blob)
 
     def _password(self):
         from core.desktop import secretbox

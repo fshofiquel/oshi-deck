@@ -1,6 +1,7 @@
 """App, events: sending updates to the window (emit / _deliver_events) and the handlers the monitor and the
 sources call (new streams, channels, posts, Spaces, talents...)."""
 import json
+import os
 import threading
 import time
 import traceback
@@ -137,21 +138,47 @@ class EventsMixin:
             self._clear_browser_cache(len(ended))
 
     def _clear_browser_cache(self, n):
-        """WebView2 can only clear its whole HTTP cache (thumbnails, page files) - not cookies,
-        logins, extensions or settings. Pages just re-fetch what they need."""
         try:
-            from System import Action
-            from Microsoft.Web.WebView2.Core import CoreWebView2BrowsingDataKinds
-            form = self.window.native
-
-            def run():
-                core = form.browser.webview.CoreWebView2
-                if core is not None:
-                    core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache)
-            form.BeginInvoke(Action(run))
+            self._clear_webview_http_cache()
             self.log("app", "info", f"{n} stream(s) ended: cleared their data and the browser cache")
         except Exception as e:
             self.log("app", "warning", f"Could not clear the browser cache: {e}")
+
+    def _clear_webview_http_cache(self):
+        """WebView2 can only clear its whole HTTP cache (thumbnails, page files) - not cookies,
+        logins, extensions or settings. Pages just re-fetch what they need. Raises if it can't."""
+        from System import Action
+        from Microsoft.Web.WebView2.Core import CoreWebView2BrowsingDataKinds
+        form = self.window.native
+
+        def run():
+            core = form.browser.webview.CoreWebView2
+            if core is not None:
+                core.Profile.ClearBrowsingDataAsync(CoreWebView2BrowsingDataKinds.DiskCache)
+        form.BeginInvoke(Action(run))
+
+    WEBVIEW_CAP = 500 * 1024 * 1024     # data/webview bigger than this at startup: clear its HTTP cache
+
+    def _cap_webview_storage(self, folder):
+        """After the window has loaded: if WebView2's folder is over WEBVIEW_CAP, clear its HTTP cache
+        (the same call as when streams end). Logged only when it ran. Run it on a background thread."""
+        size = 0
+        for root, _dirs, files in os.walk(folder):
+            for f in files:
+                try:
+                    size += os.path.getsize(os.path.join(root, f))
+                except OSError:
+                    pass
+        if size <= self.WEBVIEW_CAP:
+            return False
+        try:
+            self._clear_webview_http_cache()
+            self.log("app", "info", f"Browser storage was {size // (1024 * 1024)} MB (over "
+                                    f"{self.WEBVIEW_CAP // (1024 * 1024)} MB): cleared the browser cache")
+            return True
+        except Exception as e:
+            self.log("app", "warning", f"Could not clear the browser cache: {e}")
+            return False
 
     def _on_placeholders(self, lst):
         """Holodex extras changed: refresh the lists; notify like streams. Placeholders and guest

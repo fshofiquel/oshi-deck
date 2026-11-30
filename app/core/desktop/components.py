@@ -24,6 +24,7 @@ import zipfile
 
 import requests
 
+from core.common.store import write_json
 from core.desktop.settings import APP_DIR, DATA_DIR, TMP_DIR
 
 CREATE_NO_WINDOW, CREATE_NEW_CONSOLE = 0x08000000, 0x00000010
@@ -121,8 +122,7 @@ def _extract(z, name):
 
 
 def _write_manifest(path, manifest):
-    with open(os.path.join(path, "manifest.json"), "w", encoding="utf-8") as f:
-        json.dump(manifest, f, ensure_ascii=False, indent=2)
+    write_json(os.path.join(path, "manifest.json"), manifest, indent=2)
 
 
 def update_ubol():

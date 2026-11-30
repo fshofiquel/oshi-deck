@@ -50,6 +50,27 @@ class BackgroundJob:
         if err:
             self.error = f"{self.name}: could not save its cache ({err})"
 
+    def drop_channels(self, keys, only=None, before=None):
+        """Remove these channels' entries (keys as the file has them; only: fn(entry) -> keep it out of
+        the removal unless True). before(path) runs first (e.g. a copy of the file) and may raise to stop.
+        Saved right away, so the file and this copy agree. -> how many were removed; OSError if not saved."""
+        with self._lock:
+            ch = self.cache if self._root is not None else self.cache.get("channels")
+            if not isinstance(ch, dict):
+                return 0
+            gone = [k for k in keys if isinstance(ch.get(k), dict) and (only is None or only(ch[k]))]
+        if not gone:
+            return 0
+        if before:
+            before(self._file.path)
+        with self._lock:
+            for k in gone:
+                ch.pop(k, None)
+        err = self._file.save()
+        if err:
+            raise err
+        return len(gone)
+
     # --------------------------------------------------------------- thread
     def _start_thread(self):
         self.beat = watchdog.register(self.name, self.WATCHDOG_LIMIT)

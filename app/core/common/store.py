@@ -4,7 +4,9 @@
                                        keep_bad=True first copies a damaged file to
                                        "<name>-unreadable-<time>.json" next to it (nothing is lost).
 * write_json(path, data)            -> atomic: written to "<path>.tmp", then swapped in (os.replace),
-                                       so a crash never leaves half a file.
+                                       so a crash never leaves half a file. One writer per file at a time;
+                                       the swap is retried a few times on PermissionError; errors are raised.
+* write_text(path, text) / write_bytes(path, data) -> the same for text / binary data.
 * JsonFile(path, save_every=0)      -> the same for an object that saves often: save_soon() writes at
                                        most every `save_every` seconds, flush() writes what's pending.
 """
@@ -44,18 +46,70 @@ def keep_copy(path, tag="unreadable"):
         return None
 
 
+def copy_before(path, tag):
+    """Copy a file as it is now to <name>.<tag><ext> next to it (one copy, replaced by the next).
+    -> the copy's path; OSError when it couldn't be copied (then don't change the file)."""
+    base, ext = os.path.splitext(path)
+    dst = f"{base}.{tag}{ext or '.json'}"
+    shutil.copy2(path, dst)
+    return dst
+
+
 def write_json(path, data, compact=False, indent=None, ensure_ascii=False):
     """Atomic write. compact=True: no spaces (big files); indent=2 for files people may open."""
     write_text(path, json.dumps(data, ensure_ascii=ensure_ascii, indent=indent,
                                 separators=(",", ":") if compact else None))
 
 
-def write_text(path, text):
-    """Atomic write of text that's already serialised (e.g. under the caller's lock)."""
+def write_text(path, text, newline=None):
+    """Atomic write of text that's already serialised (e.g. under the caller's lock).
+    newline as in open(): None = the system's line ends (as before), "
+" = always LF."""
+    _write(path, text, {"mode": "w", "encoding": "utf-8", "newline": newline})
+
+
+def write_bytes(path, data):
+    """Atomic write of binary data (images, the backup password file...)."""
+    _write(path, data, {"mode": "wb"})
+
+
+# One lock per file: two writers of the same file wait for each other (they share "<file>.tmp").
+_locks = {}
+_locks_guard = threading.Lock()
+REPLACE_TRIES = 5          # antivirus / the Windows indexer may hold the file for a moment
+REPLACE_WAIT = 0.1
+
+
+def _lock_for(path):
+    key = os.path.normcase(os.path.abspath(path))
+    with _locks_guard:
+        lock = _locks.get(key)
+        if lock is None:
+            lock = _locks[key] = threading.Lock()
+        return lock
+
+
+def _write(path, data, how):
+    """Write to "<path>.tmp", then swap it in. Errors are raised; the temp file is removed if it fails."""
     tmp = path + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        f.write(text)
-    os.replace(tmp, path)
+    with _lock_for(path):
+        try:
+            with open(tmp, **how) as f:
+                f.write(data)
+            for i in range(REPLACE_TRIES):
+                try:
+                    os.replace(tmp, path)
+                    break
+                except PermissionError:
+                    if i == REPLACE_TRIES - 1:
+                        raise
+                    time.sleep(REPLACE_WAIT)
+        except BaseException:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            raise
 
 
 class JsonFile:
