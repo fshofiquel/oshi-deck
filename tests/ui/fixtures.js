@@ -69,5 +69,7 @@ function fillFixtures(S, now, defaults) {
 		S.tweets.loadedAt = Date.now();
 	}
 	S.spaceStates = { "1ABCDEFG": "live" };
+	S.restoreStatus = { result: null, pending: { state: "failed", error: "PermissionError: locked <b>", source: "backup-x.zip" },
+		last: { time: now - 3600, source: "StreamlinkYouTubeGUI-backup-2026-11-01-0000.zip", backup_date: now - 86400 * 29, kind: "restore", undo: true } };
 	S.translations = { "x1001": { text: "Thread 1/2", source: "ja", by: "DeepL" }, "x900": { error: "DeepL is busy" } };
 }

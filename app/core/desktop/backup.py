@@ -5,8 +5,11 @@ In the zip: followed channels, talent links, graduated marks, the new-channel li
 settings (API keys optional: setting backup_keys), stream history, video progress, your own talent / group
 logos. NOT in it: caches the app downloads again by itself, and your sign-in sessions (cookies).
 
-Settings: backup_dir ("" = data/backups/full), backup_keys (True = settings.json as is, False = without
-the API keys). After each backup, after_backup(path) is called (main.py: the Google Drive upload).
+Settings: backup_dir ("" = data/backups/full), backup_keys (include the API keys - only ever encrypted:
+they're taken out of settings.json and stored in keys.enc, AES-256 with your backup password; without a
+password set they're left out). The password is kept on this PC with Windows' protection (backup-password.bin).
+Each zip also holds versions.json (data format versions). After each backup, after_backup(path) is called
+(main.py: the Google Drive upload). Restoring: core/desktop/restore.py.
 """
 import json
 import os
@@ -23,6 +26,7 @@ FOLDERS = ["talent-logos", "group-logos"]
 CHANGE_WATCH = ["follows.json", "talents.json", "graduated.json"]     # a change here -> a backup soon
 KEY_FIELDS = ("youtube_api_key", "holodex_key", "gdrive_client_secret", "deepl_key")
 PREFIX = "StreamlinkYouTubeGUI-backup-"
+PASSWORD_FILE = "backup-password.bin"                 # DPAPI-protected (core/desktop/secretbox.py)
 KEEP_DAYS = 30
 DAILY = 86400
 AFTER_CHANGE = 5 * 60          # wait this long after the last change (several changes -> one backup)
@@ -73,7 +77,7 @@ class Backup:
         return d
 
     def status(self):
-        return dict(self.last, folder=self.folder())
+        return dict(self.last, folder=self.folder(), password_set=self.has_password())
 
     # ------------------------------------------------------------------ backup
     def run(self, reason="manual"):
@@ -93,10 +97,19 @@ class Backup:
                         src = os.path.join(self.data_dir, fn)
                         if not os.path.isfile(src):
                             continue
-                        if fn == "settings.json" and not self.settings.get("backup_keys", True):
+                        if fn == "settings.json":
+                            # keys never go into a backup readable: encrypted (keys.enc) or left out
                             z.writestr(fn, self._settings_without_keys(src))
+                            enc = self._encrypted_keys(src)
+                            if enc:
+                                z.writestr("keys.enc", enc)
                         else:
                             z.write(src, fn)
+                    try:
+                        from core.common import migrate
+                        z.writestr("versions.json", json.dumps(migrate.read_versions(self.data_dir) or {f: 1 for f in FILES}))
+                    except Exception:
+                        pass
                     for folder in FOLDERS:
                         base = os.path.join(self.data_dir, folder)
                         if os.path.isdir(base):
@@ -105,8 +118,16 @@ class Backup:
                                 if os.path.isfile(p):
                                     z.write(p, f"{folder}/{n}")
                     z.writestr("README.txt", "Backup of Streamlink YouTube GUI (" + time.strftime("%Y-%m-%d %H:%M", time.localtime(now))
-                               + ", " + reason + ").\nTo restore: close the app, copy these files into its data folder.\n")
-                os.replace(path + ".tmp", path)
+                               + ", " + reason + ").\nTo restore: Settings > General > Backups > Restore... in the app.\n"
+                               "API keys (if included) are in keys.enc, encrypted with your backup password.\n")
+                for attempt in range(5):             # antivirus may hold a just-written zip for a moment
+                    try:
+                        os.replace(path + ".tmp", path)
+                        break
+                    except PermissionError:
+                        if attempt == 4:
+                            raise
+                        time.sleep(0.5 * (attempt + 1))
             except OSError as e:
                 try:
                     os.remove(path + ".tmp")
@@ -126,12 +147,65 @@ class Backup:
                     extra = " - " + r["message"]
             except Exception as e:
                 extra = f" - upload failed: {e}"
+        if getattr(self, "_warning", ""):
+            extra += " - " + self._warning
+            self._warning = ""
         if self.on_update:
             try:
                 self.on_update(self.status())
             except Exception:
                 pass
         return {"ok": True, "message": f"Backed up to {name}{extra}", "file": name, "path": path}
+
+    # ---- the backup password (kept on this PC, protected by Windows)
+    def _password_path(self):
+        return os.path.join(self.data_dir, PASSWORD_FILE)
+
+    def has_password(self):
+        return os.path.isfile(self._password_path())
+
+    def set_password(self, password):
+        """"" removes it (backups then leave the keys out)."""
+        from core.desktop import secretbox
+        p = self._password_path()
+        if not password:
+            try:
+                os.remove(p)
+            except OSError:
+                pass
+            return
+        blob = secretbox.protect(password.encode("utf-8"))
+        with open(p + ".tmp", "wb") as f:
+            f.write(blob)
+        os.replace(p + ".tmp", p)
+
+    def _password(self):
+        from core.desktop import secretbox
+        try:
+            with open(self._password_path(), "rb") as f:
+                return secretbox.unprotect(f.read()).decode("utf-8")
+        except (OSError, UnicodeDecodeError):
+            if self.has_password():
+                self._warning = "the saved backup password can't be read (another Windows account?) - keys left out; set it again"
+            return ""
+
+    def _encrypted_keys(self, src):
+        """keys.enc for the zip, or None (keys not wanted / no password / nothing set)."""
+        if not self.settings.get("backup_keys", True):
+            return None
+        pw = self._password()
+        if not pw:
+            return None
+        try:
+            with open(src, encoding="utf-8") as f:
+                d = json.load(f)
+        except (OSError, ValueError):
+            return None
+        keys = {k: d.get(k) for k in KEY_FIELDS + ("gdrive_client_id",) if str(d.get(k) or "").strip()}
+        if not keys:
+            return None
+        from core.desktop import secretbox
+        return secretbox.encrypt(json.dumps(keys).encode("utf-8"), pw)
 
     def _settings_without_keys(self, src):
         try:

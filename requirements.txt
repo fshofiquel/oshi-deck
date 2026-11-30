@@ -5,3 +5,4 @@ pystray
 Pillow
 winotify
 gallery-dl
+pycryptodomex>=3.20   # backup password: AES-256 encryption of API keys in backups

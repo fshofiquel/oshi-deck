@@ -396,6 +396,46 @@ class GDrive:
             msg += f" (removed {removed} old backup{'s' if removed != 1 else ''})"
         return {"ok": True, "message": msg}
 
+    def list_backups(self):
+        """Our backup zips in the app's Drive folder, newest first: [{id, name, time, size}]."""
+        folder = self._ensure_folder()
+        out, token = [], None
+        while True:
+            params = {"q": f"'{folder}' in parents and trashed=false", "fields": "nextPageToken,files(id,name,createdTime,size)",
+                      "pageSize": 200, "orderBy": "createdTime desc"}
+            if token:
+                params["pageToken"] = token
+            r = self._call("GET", f"{API}/files", params=params)
+            if r.status_code != 200:
+                raise GDriveError(_api_error(r))
+            j = r.json() or {}
+            for f in j.get("files", []):
+                if BACKUP_RX.match(f.get("name", "")):
+                    out.append({"id": f["id"], "name": f["name"], "time": _parse_time(f.get("createdTime", "")),
+                                "size": int(f.get("size") or 0)})
+            token = j.get("nextPageToken")
+            if not token:
+                return out
+
+    def download(self, file_id, dest, max_bytes=300 * 1024 * 1024):
+        """One backup zip -> dest (streamed, size-capped; dest.part renamed when complete)."""
+        if not re.match(r"^[A-Za-z0-9_-]{10,}$", str(file_id or "")):
+            raise GDriveError("Not a Drive file id")
+        r = self._call("GET", f"{API}/files/{file_id}", params={"alt": "media"}, stream=True, timeout=UPLOAD_TIMEOUT)
+        if r.status_code != 200:
+            raise GDriveError(_api_error(r))
+        got = 0
+        with open(dest + ".part", "wb") as f:
+            for chunk in r.iter_content(1 << 16):
+                got += len(chunk)
+                if got > max_bytes:
+                    f.close()
+                    os.remove(dest + ".part")
+                    raise GDriveError("That file is too big to be one of the app's backups")
+                f.write(chunk)
+        os.replace(dest + ".part", dest)
+        return dest
+
     def _prune(self, folder, now=None):
         """Delete our own backup zips in the folder older than KEEP_DAYS. -> how many."""
         now = now or time.time()

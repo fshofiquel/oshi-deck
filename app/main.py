@@ -1223,19 +1223,24 @@ class App:
 
 
 def _wait_for_exit(pid, timeout_ms=60000):
-    """Restart: wait until the previous copy of the app (pid) has exited."""
+    """Restart: wait until the previous copy of the app (pid) has exited. -> False only if it's still running
+    after the timeout (then a pending restore must not be applied - it would race the old app's last writes)."""
     k32 = ctypes.windll.kernel32
     h = k32.OpenProcess(0x00100000, False, pid)                 # SYNCHRONIZE
-    if h:
-        k32.WaitForSingleObject(h, timeout_ms)
+    if not h:
+        return True                                             # already gone
+    try:
+        return k32.WaitForSingleObject(h, timeout_ms) == 0      # WAIT_OBJECT_0 = it exited
+    finally:
         k32.CloseHandle(h)
 
 
 def main():
     wait = next((a for a in sys.argv[1:] if a.startswith("--wait-for=")), None)
+    old_gone = True
     if wait:
         try:
-            _wait_for_exit(int(wait.split("=", 1)[1]))
+            old_gone = _wait_for_exit(int(wait.split("=", 1)[1]))
         except ValueError:
             pass
     from core.desktop.settings import clean_tmp
@@ -1247,8 +1252,28 @@ def main():
     if system.send_to_running(arg or ("noop" if start_hidden else "show")):
         return
 
+    # before anything loads data: a restore chosen last time (core/desktop/restore.py), then format upgrades
+    # (core/common/migrate.py). Only this, the one running copy, and only once the old copy has exited.
+    from core.common import migrate
+    from core.desktop import restore
+    startup_notes = []
+    if old_gone:
+        try:
+            restored = restore.apply_pending(DATA_DIR)
+        except Exception as e:                           # never stop the app from starting
+            restored = {"ok": False, "kind": "restore", "message": f"The restore couldn't be applied ({e})"}
+    else:
+        restored = {"ok": False, "kind": "restore", "message": "The previous window didn't close in time - the restore "
+                    "waits for the next start"} if restore.pending(DATA_DIR) else None
+    startup_notes += migrate.run(DATA_DIR)
+
     system.set_app_user_model_id()
     app = App()
+    app.restore_result = restored
+    if restored:
+        app.log("backup", "info" if restored.get("ok") else "warning", restored.get("message") or "")
+    for note in startup_notes:
+        app.log("app", "info", note)
     system.make_icon((204, 0, 0) if app.settings.get("accent") == "red" else (100, 65, 165))
     system.register_protocol()
     system.listen(app.handle_command)

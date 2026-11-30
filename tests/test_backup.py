@@ -53,13 +53,30 @@ try:
     names = set(z.namelist())
     check({"follows.json", "settings.json", "talents.json", "talent-logos/Kson.png", "README.txt"} <= names, f"contents: {sorted(names)}")
     check("x-cookies.txt" not in names and "holodex.json" not in names, "no sign-in cookies, no caches")
-    check(json.loads(z.read("settings.json"))["youtube_api_key"] == "SECRET", "API keys included when backup_keys is on")
+    check(json.loads(z.read("settings.json"))["youtube_api_key"] == "" and "keys.enc" not in names,
+          "keys on but no backup password: keys left out (never readable in a backup)")
+    check("versions.json" in names, "data versions recorded in the backup")
     z.close()
-    check(uploaded == [r["file"]], "the after-backup hook (Drive upload) got the zip")
+    # with a backup password: keys only in keys.enc, encrypted
+    from core.desktop import secretbox
+    b.set_password("pw-test")
+    check(b.has_password() and b.status()["password_set"], "backup password kept (Windows-protected)")
+    time.sleep(1.1)
+    os.remove(os.path.join(out, r["file"]))
+    r_enc = b.run("test")
+    with zipfile.ZipFile(os.path.join(out, r_enc["file"])) as ze:
+        enc_names = set(ze.namelist())
+        plain = json.loads(ze.read("settings.json"))
+        blob = ze.read("keys.enc") if "keys.enc" in enc_names else b""
+    check("keys.enc" in enc_names and plain["youtube_api_key"] == "" and b"SECRET" not in blob, "keys stored only encrypted")
+    check(json.loads(secretbox.decrypt(blob, "pw-test"))["youtube_api_key"] == "SECRET", "...and readable with the password")
+    os.remove(os.path.join(out, r_enc["file"]))
+    b.set_password("")
+    check(not b.has_password(), "password removed")
+    check(uploaded and uploaded[0] == r["file"], "the after-backup hook (Drive upload) got the zip")
 
     s["backup_keys"] = False
     time.sleep(1.1)
-    os.remove(os.path.join(out, r["file"]))
     r2 = b.run("test")
     with zipfile.ZipFile(os.path.join(out, r2["file"])) as z:
         st = json.loads(z.read("settings.json"))

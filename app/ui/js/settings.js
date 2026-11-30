@@ -8,7 +8,7 @@ const SETTINGS_LAYOUT = [
 	["general", "General", [
 		["Window", ["Homepage", "Minimize / close", "Windows startup"]],
 		["Updates", ["Components"]],
-		["Backups", ["Backups", "Backup folder", "API keys"]],
+		["Backups", ["Backups", "Backup folder", "API keys", "Backup password"]],
 		["Health", ["Background jobs"]],
 	]],
 	["appearance", "Appearance", [

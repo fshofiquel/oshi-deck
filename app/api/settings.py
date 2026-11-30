@@ -1,5 +1,6 @@
 """Settings and the 'test' buttons next to them."""
 import os
+import threading
 import subprocess
 
 from core.desktop import system
@@ -59,6 +60,116 @@ class SettingsApi:
             return {"ok": True, "message": "Key works. Click Apply to start using it."}
         except Exception as e:
             return {"ok": False, "message": str(e)}
+
+
+    # ---- restore from backup (core/desktop/restore.py; docs/plan-step3-restore.md)
+    def restore_sources(self):
+        """The backups in your backup folder (newest first) + whether Google Drive can be listed."""
+        from core.desktop.backup import PREFIX
+        folder = self._app.backup.folder()
+        items = []
+        try:
+            for n in os.listdir(folder):
+                p = os.path.join(folder, n)
+                if n.startswith(PREFIX) and n.endswith(".zip") and os.path.isfile(p):
+                    items.append({"path": p, "name": n, "time": os.path.getmtime(p), "size": os.path.getsize(p)})
+        except OSError:
+            pass
+        items.sort(key=lambda x: x["time"], reverse=True)
+        g = self._app.gdrive
+        return {"folder": folder, "local": items, "drive": bool(g.is_configured() and g.is_signed_in())}
+
+
+    def restore_drive_list(self):
+        from core.desktop.gdrive import GDriveError
+        try:
+            return {"ok": True, "items": self._app.gdrive.list_backups()}
+        except GDriveError as e:
+            return {"ok": False, "error": str(e), "items": []}
+
+
+    def restore_pick_file(self):
+        import webview
+        res = self._app.window.create_file_dialog(webview.FileDialog.OPEN, file_types=("Backups (*.zip)",))
+        return res[0] if res else ""
+
+
+    def restore_inspect(self, path="", drive_id="", name=""):
+        """Check a backup (a path, or a Drive file downloaded first) -> what's in it (core/desktop/restore.inspect)."""
+        from core.desktop import restore
+        from core.desktop.settings import TMP_DIR
+        if drive_id:
+            from core.desktop.gdrive import GDriveError
+            dest = os.path.join(TMP_DIR, "restore-download.zip")
+            try:
+                self._app.gdrive.download(drive_id, dest)
+            except GDriveError as e:
+                return {"ok": False, "error": str(e)}
+            path = dest
+        if not path or not os.path.isfile(path):
+            return {"ok": False, "error": "File not found"}
+        info = restore.inspect(path)
+        self._app._restore_inspected = path if info.get("ok") else None
+        info["path"], info["name"] = path, name or os.path.basename(path)
+        return info
+
+
+    def restore_stage(self, path, groups, restore_paths=False, restore_keys=False, password="", name=""):
+        """Stage the chosen parts and restart (they're applied at the start, before anything loads)."""
+        from core.desktop import restore
+        from core.desktop.settings import DATA_DIR
+        if not path or path != getattr(self._app, "_restore_inspected", None):
+            return {"ok": False, "error": "Choose the backup again"}
+        r = restore.stage(path, DATA_DIR, list(groups or []), restore_paths=bool(restore_paths),
+                          restore_keys=bool(restore_keys), password=password or "", source=name or os.path.basename(path))
+        if r.get("ok"):
+            self._app.log("backup", "info", f"Restore of {name or os.path.basename(path)} chosen - applied at the restart")
+            threading.Timer(1.0, self._app.restart).start()
+        return r
+
+
+    def restore_status(self):
+        """For the Backups section: the last restore (Undo), a parked failed one, what happened at this start."""
+        from core.desktop import restore
+        from core.desktop.settings import DATA_DIR
+        p = restore.pending(DATA_DIR) or {}
+        last = restore.last_restore(DATA_DIR) or {}
+        return {"result": getattr(self._app, "restore_result", None),
+                "pending": {"state": p.get("state"), "error": p.get("error"), "source": p.get("source")} if p else None,
+                "last": {"time": last.get("time"), "source": last.get("source"), "backup_date": last.get("backup_date"),
+                         "kind": last.get("kind"), "undo": bool(last) and not last.get("undone")} if last else None}
+
+
+    def restore_undo(self):
+        from core.desktop import restore
+        from core.desktop.settings import DATA_DIR
+        r = restore.stage_undo(DATA_DIR)
+        if r.get("ok"):
+            threading.Timer(1.0, self._app.restart).start()
+        return r
+
+
+    def restore_retry(self):
+        from core.desktop import restore
+        from core.desktop.settings import DATA_DIR
+        r = restore.retry(DATA_DIR)
+        if r.get("ok"):
+            threading.Timer(1.0, self._app.restart).start()
+        return r
+
+
+    def restore_cancel(self):
+        from core.desktop import restore
+        from core.desktop.settings import DATA_DIR
+        return restore.cancel(DATA_DIR)
+
+
+    def set_backup_password(self, password):
+        try:
+            self._app.backup.set_password(password or "")
+        except OSError as e:
+            return {"ok": False, "error": str(e)}
+        return {"ok": True, "status": self._app.backup_status()}
 
 
     def health(self):

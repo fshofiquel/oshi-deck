@@ -122,6 +122,17 @@ code += `
 	draw("Posts, threads opened", () => ROUTES.tweets({}));
 	localStorage.setItem("postsSeenIds", JSON.stringify(["x1001"]));                        // a later visit: some posts are new
 	S.feed.active = false; draw("Posts, with new posts since last visit", () => ROUTES.tweets({}));
+	// the restore dialog (both steps) - drawn into S.modalOther
+	if (typeof rsRender === "function") {
+		S.rs = { step: "pick", sources: { folder: "C:/b", local: [{ path: "C:/b/x.zip", name: "x.zip", time: now - 60, size: 2048 }], drive: true },
+			drive: [{ id: "abcdefghijk", name: "y.zip", time: now - 86400, size: 3 * 1048576 }], busy: "", error: "" };
+		draw("restore dialog: pick", () => { rsRender(); return S.modalOther; });
+		S.rs = { step: "what", busy: "", error: "Wrong backup password <x>", info: { ok: true, name: "x.zip", path: "C:/b/x.zip", date: now - 86400,
+			groups: [{ id: "follows", label: "Follows & talents", summary: "312 followed channels", available: true }, { id: "logos", label: "Your own logos", summary: "", available: false }],
+			keys_encrypted: true, has_keys: false, bad: ["talents.json (damaged)"], ignored: ["../evil"], versions: {} } };
+		draw("restore dialog: what to restore", () => { rsRender(); return S.modalOther; });
+		S.rs = null;
+	}
 	// pieces drawn outside the routes
 	for (const s of S.monitor.streams) draw("stream card " + s.key, () => streamItem(s));
 	if (typeof hoverTalentHtml === "function") draw("hover talent", () => hoverTalentHtml("youtube:UCaaaaaaaaaaaaaaaaaaaaaa", S.profiles && S.profiles["youtube:UCaaaaaaaaaaaaaaaaaaaaaa"]));

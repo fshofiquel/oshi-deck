@@ -4,6 +4,12 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.34.0 - 2026-11-30
+- Road to 2.0, step 3: **Restore from backup** (Settings > General > Backups > Restore...). Pick a backup from your backup folder, your Google Drive or any backup file, see what's in it, tick what to bring back (follows & talents, settings, watch history, notification memory, your own logos), and the app restarts to apply it. Before anything changes it saves a copy of your current data, every file is swapped in whole (a crash, full disk or locked file rolls everything back), and **Undo** puts it all back. This PC's paths and window layout stay unless you tick them; your own logos added since the backup are kept.
+- **API keys in backups are now always encrypted**: set a backup password (Settings > General > Backups) and the keys are stored with AES-256 in the backup - never readable. The password is remembered on this PC (protected by your Windows account); you only type it to restore keys, e.g. on a new PC. Without a password the keys are left out.
+- Data versions: backups record their data format, and future format changes upgrade old files once at startup (with a copy kept first).
+- Backups retry for a moment when antivirus briefly locks the new file.
+
 ## 1.33.0 - 2026-11-30
 - Road to 2.0, step 2: a watchdog. Every background job (stream checks, Holodex, wiki, profiles, logos, avatars, new channels, tweets, posts, other platforms, X Spaces, backups, update checks, upcoming notifications, window updates) reports its progress; one that stops making progress is noted in the Log, and what every part of the app was doing at that moment is saved to data\logs\hang-....txt - so a freeze can be pinned down right away.
 - Settings > General > Health: each background job's state (waiting / working / stuck), and a button to open the logs folder.
