@@ -46,7 +46,7 @@ _OWN_LOGO_WORDS = {"official", "new", "transparent", "text", "wordmark", "name",
 
 API = "https://hololive.wiki/w/api.php"
 CACHE_FILE = os.path.join(DATA_DIR, "talentlogos.json")
-UA = "StreamlinkYouTubeGUI/1.0 (personal desktop app; talent name logos)"
+UA = "OshiDeck/2.0 (personal desktop app; talent name logos)"
 HIT_TTL = 60 * 86400
 MISS_TTL = 14 * 86400
 MAX_H = 160                  # px; never upscaled

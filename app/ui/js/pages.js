@@ -249,7 +249,7 @@ function renderAbout() {
 	loadChangelog();
 	return `<main-about class="content-about">
 	<dl>
-		<dt>Application</dt><dd>Streamlink YouTube GUI v${esc(S.version)} <button type="button" class="btn btn-default small icon-and-text" data-action="app-restart" style="margin-left:.8em"><i class="fa fa-repeat"></i>Restart app</button></dd>
+		<dt>Application</dt><dd>Oshi Deck v${esc(S.version)} <button type="button" class="btn btn-default small icon-and-text" data-action="app-restart" style="margin-left:.8em"><i class="fa fa-repeat"></i>Restart app</button> <button type="button" class="btn btn-default small icon-and-text" data-action="wn-open"><i class="fa fa-star"></i>What's new</button></dd>
 		<dt>Based on</dt><dd><a data-action="open-url" data-url="https://github.com/streamlink/streamlink-twitch-gui">Streamlink Twitch GUI</a> (layout, theme and behaviour)</dd>
 		<dt>Playback</dt><dd><a data-action="open-url" data-url="https://streamlink.github.io/">Streamlink</a>${componentVersion("streamlink")} + ${esc(playerName())}${componentVersion("mpv")}</dd>
 		<dt>Monitoring</dt><dd>YouTube via <a data-action="open-url" data-url="https://github.com/yt-dlp/yt-dlp">yt-dlp</a>, Twitch via Twitch's public GQL API</dd>

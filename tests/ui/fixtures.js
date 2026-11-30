@@ -41,7 +41,7 @@ function fillFixtures(S, now, defaults) {
 	S.log = [{ t: now, source: "monitor", level: "info", line: "Checked 3 channels" }, { t: now, source: "tweets", level: "warning", line: "<b>escaped?</b>" }];
 	S.account = { name: "Viewer", handle: "@viewer", avatar: "", via: "cookies" };
 	S.signedIn = true; S.xSignedIn = true;
-	S.backup = { backup: { time: now - 3600, file: "StreamlinkYouTubeGUI-backup-x.zip", error: "", folder: "C:\\backups" }, drive: { configured: true, signed_in: false, last_upload: 0, error: "" } };
+	S.backup = { backup: { time: now - 3600, file: "OshiDeck-backup-x.zip", error: "", folder: "C:\\backups" }, drive: { configured: true, signed_in: false, last_upload: 0, error: "" } };
 	if (S.tweets) {
 		S.tweets.list = [
 			// new format (1.27+): media dicts, counts, thread ids, note, quote with media

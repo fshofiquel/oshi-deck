@@ -162,7 +162,7 @@ try:
     check(g._access() == "AT-r1" and net.token_n == 1, "fresh token reused")
 
     # --- upload: folder create, multipart, prune
-    zip_new = os.path.join(scratch, "StreamlinkYouTubeGUI-backup-2026-11-25-1200.zip")
+    zip_new = os.path.join(scratch, "OshiDeck-backup-2026-11-25-1200.zip")
     open(zip_new, "wb").write(b"PK-fake-zip")
     old = time.strftime("%Y-%m-%dT%H:%M:%S.000Z", time.gmtime(time.time() - 40 * 86400))
     net.files["old1"] = {"id": "old1", "name": "StreamlinkYouTubeGUI-backup-2026-01-01-0900.zip", "parents": ["d1"], "createdTime": old}
@@ -172,7 +172,7 @@ try:
     res = g.upload(zip_new)
     check(res["ok"], "upload ok: " + res["message"])
     folders = [f for f in net.files.values() if f.get("folder")]
-    check(len(folders) == 1 and folders[0]["name"] == "Streamlink YouTube GUI backups", "folder created once")
+    check(len(folders) == 1 and folders[0]["name"] == "Oshi Deck backups", "folder created once (new name)")
     check(json.load(open(gdrive.TOKEN_FILE, encoding="utf-8"))["folder_id"] == folders[0]["id"], "folder id remembered")
     up = [c for c in net.calls if c[1].endswith("/upload/drive/v3/files")][-1]
     check(up[2]["params"]["uploadType"] == "multipart" and b"PK-fake-zip" in up[2]["data"]

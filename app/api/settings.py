@@ -65,13 +65,13 @@ class SettingsApi:
     # ---- restore from backup (core/desktop/restore.py; docs/plan-step3-restore.md)
     def restore_sources(self):
         """The backups in your backup folder (newest first) + whether Google Drive can be listed."""
-        from core.desktop.backup import PREFIX
+        from core.desktop.backup import PREFIXES
         folder = self._app.backup.folder()
         items = []
         try:
             for n in os.listdir(folder):
                 p = os.path.join(folder, n)
-                if n.startswith(PREFIX) and n.endswith(".zip") and os.path.isfile(p):
+                if n.startswith(PREFIXES) and n.endswith(".zip") and os.path.isfile(p):
                     items.append({"path": p, "name": n, "time": os.path.getmtime(p), "size": os.path.getsize(p)})
         except OSError:
             pass
@@ -222,6 +222,6 @@ class SettingsApi:
 
 
     def test_notification(self):
-        system.notify("Streamlink YouTube GUI", "Notifications are working.", system.ICON_PNG,
+        system.notify("Oshi Deck", "Notifications are working.", system.ICON_PNG,
                       f"{system.PROTOCOL}://show")
         return True

@@ -4,6 +4,20 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.0.0 - 2026-11-30
+- **The app is now called Oshi Deck**, with a new icon (fanned cards with a play mark, in your accent color). Start **Oshi Deck.exe** from now on; your shortcuts and autostart are moved over by themselves, and the old exe is removed.
+- What stays the same: your follows, settings, oshi, history, sign-ins and the data folder. Old backups (StreamlinkYouTubeGUI-backup-...) still show up in Restore and are cleaned up as before; new ones are called OshiDeck-backup-.... Your Google Drive backup folder stays where it is. Old notifications still open the app.
+- A one-time "What's new in 2.0" note for existing users (also in Settings > About).
+- Highlights since 1.32, in short:
+  - Talent pages: profile, streams, videos, clips and songs in one place; mark your oshi with stars.
+  - One Live page with tabs: Today, Live, Upcoming and Big events.
+  - Multi-stream shortcuts and the Now playing bar.
+  - Calendar export.
+  - A new look and a simpler menu.
+  - Safer data: careful saving, automatic backups and Restore.
+  - A setup wizard for new installs.
+- Windows notes: a pinned taskbar icon may show the old icon (or the app as a second button) until Windows refreshes it or you pin it again; Windows' notification settings start fresh for the new name (on).
+
 ## 1.47.0 - 2026-11-30
 - **Setup wizard** for new installs: a step-by-step dialog - Streamlink and player, accounts and keys (each with its check button), importing who you follow (YouTube subscriptions, a Livestream Monitor file or a backup), picking your oshi, notifications, the look (with a preview), ad blocking / LiveTL, and backups. Every step can be skipped; it uses the same settings as the Settings page. Open it any time from Settings > General > Run the setup wizard.
 

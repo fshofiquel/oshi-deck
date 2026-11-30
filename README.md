@@ -1,8 +1,8 @@
-# Streamlink YouTube GUI
+# Oshi Deck
 
 A Streamlink Twitch GUI-style desktop app for YouTube (plus monitoring of Twitch channels).
 
-**Start it:** double-click `Streamlink YouTube GUI.exe` (keep the `_internal` folder next to it).
+**Start it:** double-click `Oshi Deck.exe` (keep the `_internal` folder next to it).
 
 - **Browse** - YouTube's live streams and top live games.
 - **YouTube** - your Home, Subscriptions and History (sign in via the user icon, top right).

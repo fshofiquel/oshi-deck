@@ -1,13 +1,16 @@
-r"""Builds "Streamlink YouTube GUI.exe" into this folder.
+r"""Builds "Oshi Deck.exe" into this folder.
 
     python build.py
 
 Result (next to this file):
-    Streamlink YouTube GUI.exe   <- double-click this
-    _internal\                    <- the exe's libraries (keep next to the exe)
-    data\                         <- your settings, followed channels, account session
+    Oshi Deck.exe   <- double-click this
+    _internal\       <- the exe's libraries (keep next to the exe)
+    data\            <- your settings, followed channels, account session
 PyInstaller's temporary build files are deleted afterwards.
+It stops when the app (old or new name) is running. After the build, the old "Streamlink YouTube GUI.exe" is
+removed and its shortcuts / autostart entry are moved over to Oshi Deck.exe (core/desktop/system.migrate_rename).
 """
+import json
 import os
 import re
 import shutil
@@ -15,7 +18,8 @@ import subprocess
 import sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
-NAME = "Streamlink YouTube GUI"
+NAME = "Oshi Deck"
+OLD_NAME = "Streamlink YouTube GUI"             # the exe's name before 2.0
 WORK = os.path.join(ROOT, "build-tmp")
 
 
@@ -38,7 +42,30 @@ def version_file():
     return path, dotted
 
 
+def running_copies():
+    """The app's exe names (old and new) that are running now, from tasklist."""
+    try:
+        out = subprocess.run(["tasklist", "/FO", "CSV", "/NH"], capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.SubprocessError):
+        return []
+    names = {line.split(",", 1)[0].strip('"').lower() for line in out.splitlines() if line.strip()}
+    return [n + ".exe" for n in (NAME, OLD_NAME) if (n + ".exe").lower() in names]
+
+
+def run_at_startup():
+    """The app's own autostart setting (read only)."""
+    try:
+        with open(os.path.join(ROOT, "data", "settings.json"), encoding="utf-8") as f:
+            return bool(json.load(f).get("run_at_startup"))
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
 def main():
+    busy = running_copies()
+    if busy:
+        # removing a running exe fails, and _internal would end up half old / half new
+        sys.exit(f"Close the app first - running: {', '.join(busy)}. Nothing was built.")
     sys.path.insert(0, os.path.join(ROOT, "app"))
     from core.desktop import system  # noqa: E402  (creates data/icon.ico)
     system.make_icon()
@@ -77,6 +104,24 @@ def main():
     shutil.move(os.path.join(out, "_internal"), internal_dst)
     shutil.rmtree(WORK, ignore_errors=True)
     print(f"\nBuilt: {exe_dst}")
+
+    # the 2.0 rename: shortcuts, the old autostart entry and the links move over to the new exe
+    print("\nMoving shortcuts / autostart over to " + os.path.basename(exe_dst) + ":")
+    ok = False
+    try:
+        ok = system.migrate_rename(ROOT, run_at_startup(), log=lambda msg: print("  " + msg), exe=exe_dst).ok
+    except Exception as e:
+        print(f"  Couldn't move them over ({e}) - the app tries again on its first start")
+    old_exe = os.path.join(ROOT, OLD_NAME + ".exe")
+    if os.path.exists(old_exe) and not ok:     # something didn't move over: the old exe stays so nothing points at nothing
+        print(f"Kept the old {os.path.basename(old_exe)} (not everything moved over - see above); "
+              "Oshi Deck tries again on its first start - delete the old exe after that")
+    elif os.path.exists(old_exe):
+        try:
+            os.remove(old_exe)
+            print(f"Removed the old {os.path.basename(old_exe)}")
+        except OSError as e:
+            print(f"Couldn't remove the old {os.path.basename(old_exe)} ({e}) - delete it by hand")
 
 
 if __name__ == "__main__":

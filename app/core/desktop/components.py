@@ -31,7 +31,7 @@ CREATE_NO_WINDOW, CREATE_NEW_CONSOLE = 0x08000000, 0x00000010
 DENO_MIN = "2.3.0"                       # yt-dlp's minimum (release notes 2026.06.09)
 BUNDLED_EXT = os.path.join(APP_DIR, "extensions")
 USER_EXT = os.path.join(DATA_DIR, "extensions")
-_UA = {"User-Agent": "streamlink-youtube-gui-update-check"}
+_UA = {"User-Agent": "oshideck-update-check"}
 
 
 def _gh_latest(repo):

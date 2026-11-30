@@ -89,7 +89,7 @@ class VTWiki(LookupJob):
         self.on_update = on_update           # fn(info) when something new was learned
         self._s = requests.Session()
         # Fandom asks automated clients for a descriptive User-Agent (no personal details sent)
-        self._s.headers["User-Agent"] = "StreamlinkYouTubeGUI/1.0 (personal desktop app; oshi-mark lookup)"
+        self._s.headers["User-Agent"] = "OshiDeck/2.0 (personal desktop app; oshi-mark lookup)"
 
     # ------------------------------------------------------------------ api
     def start(self, follows_fn, live_fn):

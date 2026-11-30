@@ -14,7 +14,7 @@ from appinfo import ACCOUNT_COOKIES, SIGNIN_URL, X_COOKIES
 
 def write_netscape_cookies(cookies, path):
     """pywebview cookie list (SimpleCookie objects) -> Netscape cookies.txt for yt-dlp / requests."""
-    lines = ["# Netscape HTTP Cookie File", "# Exported by Streamlink YouTube GUI from its signed-in session", ""]
+    lines = ["# Netscape HTTP Cookie File", "# Exported by Oshi Deck from its signed-in session", ""]
     n = 0
     for c in cookies:
         for name, m in c.items():

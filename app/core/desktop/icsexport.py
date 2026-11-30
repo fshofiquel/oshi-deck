@@ -6,7 +6,7 @@ events in calendar apps that honour UIDs instead of adding copies.
 """
 import time
 
-PRODID = "-//Streamlink YouTube GUI//Calendar export//EN"
+PRODID = "-//Oshi Deck//Calendar export//EN"
 DEFAULT_LEN = 2 * 3600          # a stream's length when it isn't known
 
 

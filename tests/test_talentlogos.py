@@ -242,7 +242,7 @@ def test_class():
                   "youtube:UCnopagenopagenopagenop": {"fetched": 1}})
         updates, logs = [], []
         t = talentlogos.TalentLogos(lambda *a: logs.append(a), lambda: updates.append(1), vt)
-        check("descriptive User-Agent", t._s.headers["User-Agent"].startswith("StreamlinkYouTubeGUI/"), True)
+        check("descriptive User-Agent", t._s.headers["User-Agent"].startswith("OshiDeck/"), True)
         t._follows_fn = lambda: follows
         logo_png = _png(_logo((1200, 500), (240, 80, 120, 255), (100, 100, 1099, 399)))
         calls = []

@@ -50,10 +50,10 @@ REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 API = "https://www.googleapis.com/drive/v3"
 UPLOAD_API = "https://www.googleapis.com/upload/drive/v3"
 SCOPE = "https://www.googleapis.com/auth/drive.file"
-FOLDER_NAME = "Streamlink YouTube GUI backups"
+FOLDER_NAME = "Oshi Deck backups"                  # only the name of a newly created folder
+OLD_FOLDER_NAME = "Streamlink YouTube GUI backups"  # before 2.0: still used when it exists
 FOLDER_MIME = "application/vnd.google-apps.folder"
-PREFIX = "StreamlinkYouTubeGUI-backup-"          # same as backup.py
-BACKUP_RX = re.compile(re.escape(PREFIX) + r"\d{4}-\d{2}-\d{2}-\d{4}\.zip$")
+from core.desktop.backup import BACKUP_RX       # both name prefixes (old backups stay usable)  # noqa: E402
 KEEP_DAYS = 30
 SIGN_IN_TIMEOUT = 300
 HTTP_TIMEOUT = 60
@@ -188,7 +188,9 @@ class GDrive:
     def status(self):
         d = self._load()
         return {"configured": self.is_configured(), "signed_in": bool(d.get("refresh_token")),
-                "folder_id": d.get("folder_id", ""), "last_upload": d.get("last_upload", 0), "error": self.error}
+                "folder_id": d.get("folder_id", ""),
+                "folder_name": d.get("folder_name") or (OLD_FOLDER_NAME if d.get("folder_id") else FOLDER_NAME),
+                "last_upload": d.get("last_upload", 0), "error": self.error}
 
     def _warn(self, msg):
         try:
@@ -341,13 +343,28 @@ class GDrive:
                 return fid
             if r.status_code not in (200, 404):
                 raise GDriveError(_api_error(r))
+        # no stored folder (or it's gone): the app's own folder by its old name, then the new one, before making one
+        for name in (OLD_FOLDER_NAME, FOLDER_NAME):
+            fid = self._find_folder(name)
+            if fid:
+                self._save(folder_id=fid, folder_name=name)
+                return fid
         r = self._call("POST", f"{API}/files", params={"fields": "id"},
                        json={"name": FOLDER_NAME, "mimeType": FOLDER_MIME})
         if r.status_code != 200:
             raise GDriveError(_api_error(r))
         fid = r.json()["id"]
-        self._save(folder_id=fid)
+        self._save(folder_id=fid, folder_name=FOLDER_NAME)
         return fid
+
+    def _find_folder(self, name):
+        """The id of a folder with this name that the app made (drive.file only sees those), or None."""
+        q = f"name='{name}' and mimeType='{FOLDER_MIME}' and trashed=false"
+        r = self._call("GET", f"{API}/files", params={"q": q, "fields": "files(id,name)", "pageSize": 10})
+        if r.status_code != 200:
+            raise GDriveError(_api_error(r))
+        files = [f for f in (r.json() or {}).get("files") or [] if f.get("id") and f.get("name") == name]
+        return files[0]["id"] if files else None
 
     def upload(self, path):
         """Upload one backup zip, then prune old ones. Never raises. -> {"ok", "message"}"""

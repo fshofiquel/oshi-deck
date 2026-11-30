@@ -58,7 +58,7 @@ class Holodex(BackgroundJob):
         self._last_activity = None
         self._stop = False
         self._session = requests.Session()
-        self._session.headers.update({"User-Agent": "StreamlinkYouTubeGUI (personal use)"})
+        self._session.headers.update({"User-Agent": "OshiDeck (personal use)"})
 
     # ------------------------------------------------------------------ api
     def key(self):

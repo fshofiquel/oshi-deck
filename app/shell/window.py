@@ -18,8 +18,12 @@ class WindowMixin:
 
     # ------------------------------------------------- external commands
     def handle_command(self, text):
-        """Messages from a second instance / notification click (ytslgui://launch/<key>)."""
+        """Messages from a second instance / notification click (oshideck://launch/<key>; the old ytslgui:// too)."""
         text = (text or "").strip()
+        for name in system.PROTOCOLS:                # old notifications in the Action Center still say ytslgui://
+            if text.startswith(name + "://"):
+                text = f"{system.PROTOCOL}://" + text[len(name) + 3:]
+                break
         if text == "noop":
             return
         if text.startswith(f"{system.PROTOCOL}://launch/"):

@@ -26,7 +26,10 @@ FILES = ["follows.json", "talents.json", "graduated.json", "newchannels.json", "
 FOLDERS = ["talent-logos", "group-logos"]
 CHANGE_WATCH = ["follows.json", "talents.json", "graduated.json"]     # a change here -> a backup soon
 KEY_FIELDS = ("youtube_api_key", "holodex_key", "gdrive_client_secret", "deepl_key")
-PREFIX = "StreamlinkYouTubeGUI-backup-"
+PREFIX = "OshiDeck-backup-"                            # new backups (2.0+)
+OLD_PREFIX = "StreamlinkYouTubeGUI-backup-"           # before 2.0: still listed, restored and cleaned up
+PREFIXES = (PREFIX, OLD_PREFIX)
+BACKUP_RX = re.compile("(?:" + "|".join(re.escape(p) for p in PREFIXES) + r")\d{4}-\d{2}-\d{2}-\d{4}\.zip$")
 PASSWORD_FILE = "backup-password.bin"                 # DPAPI-protected (core/desktop/secretbox.py)
 KEEP_DAYS = 30
 DAILY = 86400
@@ -116,7 +119,7 @@ class Backup:
                                 p = os.path.join(base, n)
                                 if os.path.isfile(p):
                                     z.write(p, f"{folder}/{n}")
-                    z.writestr("README.txt", "Backup of Streamlink YouTube GUI (" + time.strftime("%Y-%m-%d %H:%M", time.localtime(now))
+                    z.writestr("README.txt", "Backup of Oshi Deck (" + time.strftime("%Y-%m-%d %H:%M", time.localtime(now))
                                + ", " + reason + ").\nTo restore: Settings > General > Backups > Restore... in the app.\n"
                                "API keys (if included) are in keys.enc, encrypted with your backup password.\n")
                 for attempt in range(5):             # antivirus may hold a just-written zip for a moment
@@ -217,11 +220,10 @@ class Backup:
 
     def _prune(self, target, now):
         """Only our own zips, older than KEEP_DAYS - nothing else in the folder is touched."""
-        rx = re.compile(re.escape(PREFIX) + r"\d{4}-\d{2}-\d{2}-\d{4}\.zip$")
         for n in os.listdir(target):
             p = os.path.join(target, n)
             try:
-                if rx.match(n) and now - os.path.getmtime(p) > KEEP_DAYS * 86400:
+                if BACKUP_RX.match(n) and now - os.path.getmtime(p) > KEEP_DAYS * 86400:
                     os.remove(p)
             except OSError:
                 pass

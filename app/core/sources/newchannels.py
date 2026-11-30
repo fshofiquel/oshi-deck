@@ -255,7 +255,7 @@ class NewChannels(LookupJob):
         self.vtwiki, self.profiles, self.on_update = vtwiki, profiles, on_update
         self._follows_fn = follows_fn or (lambda: [])
         self._s = requests.Session()
-        self._s.headers["User-Agent"] = "StreamlinkYouTubeGUI/1.0 (personal desktop app; talent channel lookup)"
+        self._s.headers["User-Agent"] = "OshiDeck/2.0 (personal desktop app; talent channel lookup)"
 
     # ------------------------------------------------------------------ api
     def start(self, follows_fn=None):

@@ -1,4 +1,4 @@
-"""Streamlink YouTube GUI - a Streamlink Twitch GUI style desktop app for YouTube live streams.
+"""Oshi Deck (until 1.47: Streamlink YouTube GUI) - a Streamlink Twitch GUI style desktop app for YouTube live streams.
 
 Run with:  pythonw app\\main.py   (or run.bat)
 """
@@ -166,6 +166,25 @@ def _wait_for_exit(pid, timeout_ms=60000):
         k32.CloseHandle(h)
 
 
+def _rename_2_0(app):
+    """First start as Oshi Deck: a backup first, then autostart / links / shortcuts moved over to this exe
+    (system.migrate_rename - safe to repeat; each step logged, a failure never stops the app)."""
+    try:
+        res = app.backup.run("before the 2.0 rename")
+        app.log("backup", "info" if res.get("ok") else "warning", "Before the 2.0 rename: " + (res.get("message") or ""))
+    except Exception as e:
+        app.log("backup", "warning", f"The backup before the 2.0 rename failed: {e}")
+    exe = sys.executable if getattr(sys, "frozen", False) else None      # a source run has no exe / shortcuts
+    ok = False
+    try:
+        ok = system.migrate_rename(os.path.dirname(exe) if exe else "", bool(app.settings.get("run_at_startup")),
+                                   log=lambda msg: app.log("app", "info", "2.0 rename: " + msg), exe=exe).ok
+    except Exception as e:
+        app.log("app", "warning", f"2.0 rename: {e}")
+    if ok:                                           # a part that failed is tried again on the next start
+        app.settings.update({"renamed_2_0": True})
+
+
 def main():
     wait = next((a for a in sys.argv[1:] if a.startswith("--wait-for=")), None)
     old_gone = True
@@ -207,8 +226,10 @@ def main():
         app.log("app", "info", note)
     system.make_icon((204, 0, 0) if app.settings.get("accent") == "red" else (100, 65, 165))
     system.register_protocol()
+    if not app.settings.get("renamed_2_0"):        # first 2.0 start (build.py normally did it already)
+        threading.Thread(target=_rename_2_0, args=(app,), name="rename-2-0", daemon=True).start()
     system.listen(app.handle_command)
-    if arg.startswith(f"{system.PROTOCOL}://"):
+    if arg.startswith(tuple(p + "://" for p in system.PROTOCOLS)):
         threading.Timer(1.0, lambda: app.handle_command(arg)).start()
 
     api = Api(app)
@@ -219,7 +240,7 @@ def main():
         pos = {"x": int(x), "y": int(y), "focus": False}   # and never take focus from the user
     # a version stamp on the page URL so WebView2 never shows a stale cached copy of the UI after an update
     app.window = webview.create_window(
-        "Streamlink YouTube GUI", f"{UI_INDEX}?v={int(time.time())}", js_api=api,
+        "Oshi Deck", f"{UI_INDEX}?v={int(time.time())}", js_api=api,
         width=int(win.get("width") or 1200), height=int(win.get("height") or 720),
         min_size=(960, 540), frameless=True, easy_drag=False,
         background_color="#212121" if app.settings.get("theme") == "grey" else "#000000",

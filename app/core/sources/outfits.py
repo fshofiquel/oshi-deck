@@ -25,7 +25,7 @@ from core.desktop.settings import DATA_DIR
 CACHE_FILE = os.path.join(DATA_DIR, "outfits.json")
 HOLO_API = "https://hololive.wiki/w/api.php"
 FANDOM_API = "https://virtualyoutuber.fandom.com/api.php"
-UA = "StreamlinkYouTubeGUI/1.0 (personal desktop app; talent outfits)"
+UA = "OshiDeck/2.0 (personal desktop app; talent outfits)"
 HIT_TTL = 86400               # daily
 MISS_TTL = 7 * 86400
 NEWS_DAYS = 30

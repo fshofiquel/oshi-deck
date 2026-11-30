@@ -98,6 +98,8 @@ def _defaults():
         "show_modal": True,
         "wizard_done": False,         # the first-run setup wizard was finished or closed (js/wizard.js)
         "wizard_started": False,      # it opened by itself on a new setup: it comes back until finished
+        "renamed_2_0": False,         # the 2.0 rename (Oshi Deck) moved autostart + shortcuts (system.migrate_rename)
+        "whats_new_2_0_seen": False,  # the "What's new in 2.0" note was shown (js/wizard.js); never on a fresh install
         # YouTube handover (from the yt-dlp handover): yt-dlp + cookies -> direct HLS URL -> streamlink.
         # Needed for members-only streams; also marks the video as watched.
         "ytdlp_handover": True,
@@ -174,6 +176,8 @@ class Settings:
         self._lock = threading.Lock()
         self.fresh = not os.path.isfile(SETTINGS_FILE)       # no settings.json yet = a fresh install
         self.data = _merge(_defaults(), _load_json(SETTINGS_FILE, {}))
+        if self.fresh:                                        # nothing to move over, nothing "new" to tell
+            self.data["renamed_2_0"] = self.data["whats_new_2_0_seen"] = True
         # quality presets were renamed from Source/High/Medium/Low to resolutions
         legacy = {"source": "best", "high": "720p", "medium": "480p", "low": "360p"}
         self.data["quality"] = legacy.get(self.data.get("quality"), self.data.get("quality") or "best")

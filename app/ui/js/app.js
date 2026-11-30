@@ -1,4 +1,4 @@
-/* Streamlink YouTube GUI - front end.
+/* Oshi Deck - front end.
  * Pages/components mirror Streamlink Twitch GUI's routes and templates:
  *   user.followedStreams / user.followedChannels / search / settings.* / about
  *   stream-item, channel-item, stream-presentation, modal-streaming, search-bar, quick-bar, settings-row

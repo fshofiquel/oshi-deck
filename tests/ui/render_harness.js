@@ -482,6 +482,25 @@ code += `
 		ok("Settings > General: Run the setup wizard", drawPage("settings", { tab: "general" }).includes('data-action="wiz-open"'));
 		S.follows = saveF; S.wiz = saveW; S.modalOther = saveM; S.oshi = saveO;
 	}
+	// What's new in 2.0: once for existing users, never on a fresh install, also from Settings > About
+	if (typeof whatsNewHtml === "function") {
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const saveSet = S.settings, saveFr = S.fresh, saveM2 = S.modalOther, saveDr = S.draft;
+		S.settings = Object.assign({}, saveSet, { whats_new_2_0_seen: false });
+		S.fresh = true;
+		ok("what's new: never on a fresh install (the wizard opens)", wnShouldShow() === false);
+		S.fresh = false;
+		ok("what's new: shown to an existing user who hasn't seen it", wnShouldShow() === true);
+		draw("what's new dialog", () => whatsNewHtml());
+		const wn = whatsNewHtml();
+		ok("what's new: the new name, Open the setup wizard and Close", wn.includes("Oshi Deck") && wn.includes('data-action="wn-wizard"') && wn.includes('data-action="wn-close"'));
+		wnOpen(true);
+		ok("what's new: opens in the modal service", (S.modalOther || "").includes('id="whats-new"'));
+		ok("what's new: shown once (marked seen when it opens)", S.settings.whats_new_2_0_seen === true && wnShouldShow() === false);
+		S.route = { name: "settings", params: { tab: "about" } };
+		ok("Settings > About: What's new button", drawPage("settings", { tab: "about" }).includes('data-action="wn-open"'));
+		S.settings = saveSet; S.fresh = saveFr; S.modalOther = saveM2; S.draft = saveDr;
+	}
 	// pieces drawn outside the routes
 	for (const s of S.monitor.streams) draw("stream card " + s.key, () => streamItem(s));
 	if (typeof hoverTalentHtml === "function") draw("hover talent", () => hoverTalentHtml("youtube:UCaaaaaaaaaaaaaaaaaaaaaa", S.profiles && S.profiles["youtube:UCaaaaaaaaaaaaaaaaaaaaaa"]));

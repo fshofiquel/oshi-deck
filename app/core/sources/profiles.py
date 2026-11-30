@@ -37,7 +37,7 @@ IDLE = 300                   # nothing to do: look again after this (vtwiki may 
 OFFICIAL_HOSTS = ("hololive.hololivepro.com", "holostars.hololivepro.com")
 BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
               "Chrome/131.0.0.0 Safari/537.36")
-WIKI_UA = "StreamlinkYouTubeGUI/1.0 (personal desktop app; talent profiles)"
+WIKI_UA = "OshiDeck/2.0 (personal desktop app; talent profiles)"
 
 
 def _field(wikitext, name):

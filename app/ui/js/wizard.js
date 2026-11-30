@@ -244,3 +244,51 @@ document.addEventListener("click", () => setTimeout(() => {
 
 // a fresh install opens it once the window has loaded
 addHook("boot", r => { if (S.fresh) wizOpen(true); return r; });
+
+/* ------------------------------------------------- What's new in 2.0 (the rename to Oshi Deck)
+ * Shown once to existing users (setting whats_new_2_0_seen), never on a fresh install (the wizard opens there);
+ * also from Settings > About. Drawn through the modal service: Escape closes it (app.js). */
+const WN_POINTS = [
+	"<b>Talent pages</b>: everything about a talent in one place - profile, streams, videos, clips and songs. Mark your <b>oshi</b> with stars for stronger notifications.",
+	"<b>One Live page with tabs</b>: Today, Live, Upcoming and Big events.",
+	"<b>Multi-stream</b> shortcuts and the <b>Now playing</b> bar along the bottom.",
+	"<b>Calendar export</b> for your calendar app.",
+	"A <b>new look</b> and a simpler menu.",
+	"<b>Safer data</b>: careful saving, automatic backups and <b>Restore</b>.",
+	"A <b>setup wizard</b> for new installs (you can run it any time).",
+];
+function whatsNewHtml() {
+	return `<div class="modal-dialog whats-new" id="whats-new"><div class="modal-header"><i class="fa fa-star"></i> What's new in 2.0</div>
+		<div class="modal-body">
+			<p class="wn-lead">Streamlink YouTube GUI is now <b>Oshi Deck</b>, with a new icon. Your follows, settings, oshi, history and backups are all still here.</p>
+			<h4 class="wn-head">New since 1.32</h4>
+			<ul class="wn-list">${WN_POINTS.map(p => `<li>${p}</li>`).join("")}</ul>
+			<p class="hint">Start <b>Oshi Deck.exe</b> from now on - your shortcuts and autostart were moved over. A pinned taskbar icon may show the old icon, or the app as a separate button, until Windows refreshes it (sign out and in, or restart Explorer) or you pin it again. Windows' notification settings start fresh for the new name (on).</p>
+		</div>
+		<div class="modal-footer left">
+			<button type="button" class="btn btn-default icon-and-text" data-action="wn-wizard"><i class="fa fa-magic"></i>Open the setup wizard</button>
+			<button type="button" class="btn btn-primary icon-and-text" data-action="wn-close" id="wn-close" title="Close (Esc)"><i class="fa fa-times"></i>Close</button>
+		</div></div>`;
+}
+// existing users who haven't seen it; never on a fresh install
+function wnShouldShow() { return !S.fresh && !!S.settings && !S.settings.whats_new_2_0_seen; }
+function wnMarkSeen() {
+	if (S.settings.whats_new_2_0_seen) return;
+	S.settings.whats_new_2_0_seen = true;
+	if (S.draft) S.draft.whats_new_2_0_seen = true;      // a later Settings save keeps it
+	if (typeof api === "function") wizSaveKeys({ whats_new_2_0_seen: true });
+}
+function wnOpen(remember) {
+	S.modalSession = null;
+	S.modalOther = whatsNewHtml();
+	renderModal();
+	const b = $("#wn-close");
+	if (b && b.focus) b.focus();
+	if (remember) wnMarkSeen();
+}
+Object.assign(ACTIONS, {
+	"wn-open": () => wnOpen(false),
+	"wn-close": () => closeModal(),
+	"wn-wizard": () => { closeModal(); wizOpen(false); },
+});
+addHook("boot", r => { if (wnShouldShow()) wnOpen(true); return r; });

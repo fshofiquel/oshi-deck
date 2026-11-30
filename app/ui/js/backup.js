@@ -36,7 +36,7 @@ function backupSection() {
 			<div class="input-group"><input type="password" id="bk-password2" placeholder="Type it again" autocomplete="new-password"></div>
 			<div class="bk-row"><button type="button" class="btn btn-default icon-and-text small" data-action="bk-password"><i class="fa fa-lock"></i>${b.password_set ? "Change password" : "Set password"}</button>
 			${b.password_set ? `<button type="button" class="btn btn-default icon-and-text small" data-action="bk-password-clear"><i class="fa fa-times"></i>Remove</button>` : ""}</div>`)}
-		${row("fa-google", "Google Drive", "Uploads each backup to a \"Streamlink YouTube GUI backups\" folder in your Drive. Uses your own Google OAuth client (free, one-time setup below); the app can only see the files it creates there.",
+		${row("fa-google", "Google Drive", "Uploads each backup to a \"" + esc((S.backup && S.backup.drive && S.backup.drive.folder_name) || "Oshi Deck backups") + "\" folder in your Drive. Uses your own Google OAuth client (free, one-time setup below); the app can only see the files it creates there.",
 			`<div class="input-group"><input type="text" data-setting="gdrive_client_id" value="${esc(S.draft.gdrive_client_id || "")}" placeholder="Client ID (...apps.googleusercontent.com)"></div>
 			<div class="input-group"><input type="password" data-setting="gdrive_client_secret" value="${esc(S.draft.gdrive_client_secret || "")}" placeholder="Client secret"><button type="button" class="btn btn-default" data-action="toggle-secret" title="Show / hide"><i class="fa fa-eye"></i></button></div>
 			<div class="bk-row">${driveBtn} ${driveState}</div>

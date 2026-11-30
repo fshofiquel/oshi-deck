@@ -75,3 +75,11 @@
 .wiz-footer { display: flex; align-items: center; gap: var(--sp-2); margin-top: var(--sp-3); }
 .wiz-gap { flex: 1; }
 .wiz button:focus-visible, .wiz input:focus-visible, .wiz .check-box:focus-visible, .wiz .radio-item:focus-visible { outline: 2px solid var(--accent-light); outline-offset: 2px; }
+
+/* What's new in 2.0 (js/wizard.js) */
+.modal-dialog.whats-new { width: 44rem; max-height: calc(100vh - 4rem); overflow-y: auto; }
+.wn-lead { font-size: var(--fs-md); color: var(--text-alt); margin: 0 0 var(--sp-3); }
+.wn-head { margin: 0 0 var(--sp-2); color: var(--text-alt); }
+.wn-list { margin: 0 0 var(--sp-3); padding-left: 1.4em; }
+.wn-list li { margin: var(--sp-1) 0; }
+.whats-new .modal-footer { display: flex; gap: var(--sp-2); }
