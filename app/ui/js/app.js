@@ -189,6 +189,8 @@ function updateChrome() {
 	if (typeof applyCardSize === "function") applyCardSize();
 	document.body.classList.toggle("show-provider", true);
 	document.body.className = document.body.className.replace(/accent-\w+/, "accent-" + (S.settings.accent || "purple"));
+	document.body.classList.toggle("theme-black", (S.settings.theme || "black") === "black");
+	document.body.classList.toggle("theme-grey", S.settings.theme === "grey");
 	$("#search-input").placeholder = "Search";
 }
 
@@ -671,6 +673,8 @@ function renderSettings(p) {
 			<button type="button" class="btn btn-default" data-action="test-api-key" title="Test key"><i class="fa fa-check"></i></button></div><div class="result" id="api-key-result"></div>`)}
 		</fieldset>
 		<fieldset><legend>Theme</legend>
+			${row("fa-adjust", "Background", "Pitch black (great on OLED screens) or the classic grey.",
+			radios("theme", [["black", "Pitch black"], ["grey", "Grey", "The look before 1.27"]]))}
 			${row("fa-paint-brush", "Accent color", "The highlight color of the interface.",
 			radios("accent", [["purple", "Twitch purple", "Same as Streamlink Twitch GUI"], ["red", "YouTube red"]]))}
 		</fieldset>

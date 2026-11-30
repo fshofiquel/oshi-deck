@@ -24,11 +24,11 @@
 .stream-item .org-band::-webkit-scrollbar { display: none; }
 /* who's in a collab (orgs.js collabStrip): small avatars in the collab's colour */
 .stream-item .collab-strip { display: flex; align-items: center; gap: .25em; padding: .25em .35em; font-size: .85em;
-	background: color-mix(in srgb, var(--collab) 22%, #1b1b1b); border-left: 3px solid var(--collab); overflow: hidden; }
+	background: color-mix(in srgb, var(--collab) 22%, var(--surf-c)); border-left: 3px solid var(--collab); overflow: hidden; }
 .stream-item .collab-strip > i.fa { color: #fff; margin-right: .15em; }
 .stream-item .collab-strip .cs-num { font-weight: 700; color: #fff; margin-right: .2em; }
 .stream-item .collab-strip .cs-av { width: 1.55em; height: 1.55em; border-radius: 50%; object-fit: cover; flex-shrink: 0;
-	box-shadow: 0 0 0 1.5px var(--collab); background: #333; }
+	box-shadow: 0 0 0 1.5px var(--collab); background: var(--chip-bg); }
 .stream-item .collab-strip .cs-av.initials { display: inline-flex; align-items: center; justify-content: center; font-size: .8em; font-weight: 700; color: #fff; }
 .stream-item .collab-strip .cs-more { font-size: .85em; font-weight: 700; color: #fff; padding: 0 .2em; }
 .stream-item .collab-strip .btn-pov { margin-left: auto; }
@@ -75,7 +75,7 @@
 .flag-pill.likely { background: #6b6b6b; }
 .flag-pill.guest { background: #2a9d8f; }
 .flag-pill.collab { background: #5a5a5a; }
-button.flag-pill.btn-pov { border: 0; background: #212121; cursor: pointer; font-family: inherit; }
+button.flag-pill.btn-pov { border: 0; background: var(--bg); cursor: pointer; font-family: inherit; }
 button.flag-pill.btn-pov:hover { background: var(--accent); }
 /* small cards / crowded band: icon-only event pills, "Members" instead of "Members only" */
 body.cards-small .flag-pill.karaoke .long,
@@ -99,3 +99,20 @@ body.cards-small .flag-pill.members .short,
 .blocked-list li { display: flex; align-items: center; gap: .6rem; }
 .blocked-list li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-alt); }
 .blocked-list li small { color: var(--text-hint); }
+
+/* Upcoming: big events strip (js/orgs.js bigStrip) */
+.big-strip { margin: 0 0 1rem; }
+.big-strip h3 { font-size: .95rem; font-weight: 500; color: var(--text-alt); margin: 0 0 .5rem; }
+.big-strip h3 i { color: #e6a700; margin-right: .3rem; }
+.big-strip h3 small { color: var(--text-hint); margin-left: .3rem; }
+.big-strip ul { display: flex; gap: .6rem; overflow-x: auto; list-style: none; margin: 0; padding: 0 0 .4rem; scrollbar-width: thin; }
+.big-tile { flex: 0 0 210px; cursor: pointer; border-radius: 8px; overflow: hidden; background: var(--surf-2); border: 1px solid var(--border-1); border-top: 3px solid var(--ev); transition: transform .12s, border-color .12s; }
+.big-tile:hover { transform: translateY(-2px); border-color: var(--ev); }
+.big-tile .bt-thumb { position: relative; aspect-ratio: 16 / 9; background: var(--surf-1); }
+.big-tile .bt-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.big-tile .bt-label { position: absolute; left: 6px; bottom: 6px; padding: 1px 7px; border-radius: 10px; font-size: .72rem; font-weight: 600; color: #fff; background: var(--ev); }
+.big-tile .bt-info { display: flex; justify-content: space-between; gap: .4rem; padding: .35rem .5rem; font-size: .8rem; }
+.big-tile .bt-info b { color: var(--text-alt); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.big-tile .bt-info span { color: var(--text-hint); white-space: nowrap; }
+@keyframes big-flash { 0%, 60% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
+.big-flash { animation: big-flash 1.6s ease-out; border-radius: 6px; }

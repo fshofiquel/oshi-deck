@@ -1088,7 +1088,8 @@ def main():
     app.window = webview.create_window(
         "Streamlink YouTube GUI", f"{UI_INDEX}?v={int(time.time())}", js_api=api,
         width=int(win.get("width") or 1200), height=int(win.get("height") or 720),
-        min_size=(960, 540), frameless=True, easy_drag=False, background_color="#212121",
+        min_size=(960, 540), frameless=True, easy_drag=False,
+        background_color="#212121" if app.settings.get("theme") == "grey" else "#000000",
         hidden=bool(app.settings.get("start_minimized")) or start_hidden,
         text_select=False, **pos,
     )

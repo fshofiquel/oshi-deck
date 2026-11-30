@@ -4,6 +4,13 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.27.0 - 2026-11-29
+- Pitch black theme, now the default (Settings > Appearance > Background: Pitch black / Grey).
+- Posts, rebuilt: one calm centred column instead of boxed cards; a talent's self-reply threads are one item ("Show thread"); day headers and a "New since you last looked" line; new posts wait behind an "N new posts" button while you're reading; filters (Tweets / YouTube / Media / Replies / Quotes, company, talent); like / repost / view counts; community notes.
+- Posts media: videos play right in the feed (click), GIFs loop on their own while on screen, and images / videos open in an in-app viewer (arrows, Esc, zoom, Open original). Right-click a post, image or link to copy its link or text.
+- Tweets keep their videos, GIFs, image sizes, counts and thread info from now on (tweets saved earlier show their images as before).
+- Upcoming: big events and karaoke no longer push the list down - they're a compact strip of tiles on top (click one to jump to it), and the list stays in start-time order.
+
 ## 1.26.1 - 2026-11-25
 - Translate: Indonesian (and other Latin-script languages) now get the Translate link too on YouTube posts and on tweets saved before 1.26 - judged by common English / Indonesian words. Tweets go by X's own language tag, which recent tweets pick up within about 3 hours. A post that turns out to be English says so.
 

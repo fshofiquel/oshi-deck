@@ -44,6 +44,36 @@
 	--select-hover: #363636;
 	--scroll: #9b9b9b;
 	--scroll-hover: #c3c3c3;
+	/* hard-coded greys as variables (grey theme values; black overrides below) */
+	--bg-fade: rgba(33, 33, 33, 0);
+	--hover-bg: #2a2a2a;
+	--hover-bg-2: #282828;
+	--surf-a: #181818;
+	--surf-b: #1a1a1a;
+	--surf-c: #1b1b1b;
+	--surf-d: #1f1f1f;
+	--surf-e: #232323;
+	--surf-1: #242424;
+	--surf-2: #262626;
+	--surf-3: #2a2a2a;
+	--surf-menu: #2b2b2b;
+	--surf-space: #1f1f2b;
+	--chip-bg: #333;
+	--chip-bg-2: #3a3a3a;
+	--btn-active: #4a4a4a;
+	--sep: #444;
+	--divider-vert: #3d3d3d;
+	--border-0: #2d2d2d;
+	--border-0b: #2b2b2b;
+	--border-1: #2c2c2c;
+	--border-1b: #2e2e2e;
+	--border-2: #333;
+	--border-3: #383838;
+	--border-4: #3a3a3a;
+	--border-5: #3c3c3c;
+	--border-6: #3d3d3d;
+	--border-7: #444;
+	--border-hover: #4a4a4a;
 
 	--app-padding: 30px;
 	--menu-width: 200px;
@@ -57,6 +87,47 @@ body.accent-red {
 	--accent-light: #ff8a8a;
 	--c-primary: #b3202a;
 	--input-border-hover: #6c3434;
+}
+
+/* pitch-black theme (JS sets body.theme-black / body.theme-grey; grey = :root values) */
+body.theme-black {
+	--bg: #000;
+	--input-bg: #0d0d0d;
+	--input-border: #2a2a2a;
+	--searchbar-border: #222;
+	--divider: #2a2a2a;
+	--overlay: rgba(0, 0, 0, .9);
+	--titlebtn-bg-hover: #1c1c1c;
+	--select-hover: #1c1c1c;
+	--bg-fade: rgba(0, 0, 0, 0);
+	--hover-bg: #1c1c1c;
+	--hover-bg-2: #161616;
+	--surf-a: #000;
+	--surf-b: #080808;
+	--surf-c: #0a0a0a;
+	--surf-d: #0d0d0d;
+	--surf-e: #0d0d0d;
+	--surf-1: #0e0e0e;
+	--surf-2: #121212;
+	--surf-3: #141414;
+	--surf-menu: #141414;
+	--surf-space: #0b0b12;
+	--chip-bg: #1c1c1c;
+	--chip-bg-2: #222;
+	--btn-active: #2a2a2a;
+	--sep: #2a2a2a;
+	--divider-vert: #222;
+	--border-0: #1e1e1e;
+	--border-0b: #1e1e1e;
+	--border-1: #222;
+	--border-1b: #222;
+	--border-2: #2a2a2a;
+	--border-3: #2a2a2a;
+	--border-4: #2a2a2a;
+	--border-5: #2a2a2a;
+	--border-6: #2a2a2a;
+	--border-7: #2a2a2a;
+	--border-hover: #333;
 }
 
 * { box-sizing: border-box; user-select: none; }
@@ -155,7 +226,7 @@ body.maximized .resize { display: none; }
 .title-bar > .buttons:not(.buttons-main)::before {
 	content: ""; display: block; position: absolute; left: 0; width: 1px;
 	top: calc(-1 * var(--app-padding)); bottom: -4px;
-	background: #3d3d3d;
+	background: var(--divider-vert);
 }
 .title-bar button {
 	flex-shrink: 0;
@@ -230,7 +301,7 @@ body.maximized .resize { display: none; }
 	box-shadow: 0 4px 12px rgba(0,0,0,.4);
 }
 .searchbar-dropdown > section { padding: .333rem; }
-.searchbar-dropdown > section + section { border-top: 1px solid #2d2d2d; }
+.searchbar-dropdown > section + section { border-top: 1px solid var(--border-0); }
 .searchbar-dropdown .filters { display: flex; align-items: center; justify-content: space-between; }
 .searchbar-dropdown .filters .radio { display: flex; }
 .searchbar-dropdown .recent header { display: flex; justify-content: space-between; margin-bottom: .25rem; }
@@ -322,7 +393,7 @@ main.content .noresults, main.content .empty-text { margin-bottom: .75em; }
 .content-list.no-anim > li { animation: none; }
 
 /* ---------- preview image (preview-image + stream-hover mixin) ---------- */
-.preview { position: relative; overflow: hidden; cursor: pointer; background: #181818; }
+.preview { position: relative; overflow: hidden; cursor: pointer; background: var(--surf-a); }
 .preview::before { content: ""; display: block; padding-top: 56.25%; }
 .preview > img.previewImage { display: block; position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; }
 .preview > .previewError {
@@ -458,7 +529,7 @@ body.show-info .stream-item > .preview > footer { bottom: 0; opacity: 1; }
 .btn-neutral { --b: var(--c-neutral); }
 .btn-info { --b: var(--c-info); }
 .btn-hint { --b: var(--c-hint); }
-.btn-default { --b: #3a3a3a; }
+.btn-default { --b: var(--chip-bg-2); }
 .btn > i.fa { font-size: 1.25em; width: 1em; text-align: center; color: rgba(255,255,255,.5); transition: color .2s ease-out; }
 .btn:hover > i.fa { color: rgba(255,255,255,.75); }
 .btn:hover:active > i.fa { color: #fff; }
@@ -671,7 +742,7 @@ legend {
 	position: sticky; bottom: 0;
 	display: flex; justify-content: center;
 	padding: 1rem 0 2rem;
-	background: linear-gradient(to bottom, rgba(33,33,33,0), var(--bg) 40%);
+	background: linear-gradient(to bottom, var(--bg-fade), var(--bg) 40%);
 	overflow: hidden;
 }
 .settings-submit > .btn { margin: 0 .5rem; transition: opacity .333s ease-out, transform .333s ease-out; }
@@ -680,7 +751,7 @@ legend {
 
 /* followed channels in settings */
 .settings-channels { margin: 0; padding: 0; list-style: none; }
-.settings-channels > li { display: flex; align-items: center; padding: .25em 0; border-bottom: 1px solid #2b2b2b; }
+.settings-channels > li { display: flex; align-items: center; padding: .25em 0; border-bottom: 1px solid var(--border-0b); }
 .settings-channels > li > img, .settings-channels > li > .noimg { width: 1.8em; height: 1.8em; margin-right: .6em; object-fit: cover; background: var(--accent); flex-shrink: 0; }
 .settings-channels > li > .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .settings-channels > li > .name small { color: var(--text-hint); margin-left: .5em; }
@@ -701,14 +772,14 @@ legend {
 /* ---------- context menu (native menus in Twitch GUI) ---------- */
 .context-menu {
 	position: fixed; z-index: 30000; min-width: 12rem; padding: 3px 0; margin: 0; list-style: none;
-	background: #2b2b2b; border: 1px solid #444; box-shadow: 2px 4px 12px rgba(0,0,0,.5);
+	background: var(--surf-menu); border: 1px solid var(--border-7); box-shadow: 2px 4px 12px rgba(0,0,0,.5);
 	color: var(--text-alt); font-size: .95rem;
 }
 .context-menu > li { padding: .3em 1.5em .3em .8em; white-space: nowrap; cursor: default; }
 .context-menu > li > i.fa { width: 1.4em; color: var(--text); }
 .context-menu > li:hover { background: var(--accent); color: #fff; }
 .context-menu > li:hover > i.fa { color: #fff; }
-.context-menu > li.sep { padding: 0; margin: 3px 0; height: 1px; background: #444; }
+.context-menu > li.sep { padding: 0; margin: 3px 0; height: 1px; background: var(--sep); }
 
 /* toast inside the app (e.g. copied to clipboard) */
 .app-toast {
@@ -801,7 +872,7 @@ body.cards-large .stream-item, body.cards-xlarge .stream-item { font-size: 1.08r
 /* detailed hover card */
 #hover-card {
 	position: fixed; z-index: 15000; width: 360px; max-width: calc(100vw - 2rem); padding: .9rem 1rem;
-	background: #2a2a2a; border: 1px solid #3d3d3d; box-shadow: 0 8px 24px rgba(0,0,0,.55);
+	background: var(--surf-3); border: 1px solid var(--border-6); box-shadow: 0 8px 24px rgba(0,0,0,.55);
 	color: var(--text-alt); pointer-events: none; animation: animFadeIn .15s ease-out;
 }
 #hover-card header { display: flex; align-items: center; gap: .6rem; margin-bottom: .55rem; }

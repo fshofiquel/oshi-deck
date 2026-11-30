@@ -45,13 +45,34 @@ check(t and t["id"] == "100" and t["handle"] == "pekora" and t["key"] == "youtub
 check(tw.tweet_from_kwdict(kw(101, retweet_id=55), "k") is None, "retweet -> None")
 check(tw.tweet_from_kwdict({"junk": 1}, "k") is None and tw.tweet_from_kwdict(None, "k") is None, "junk -> None")
 check(tw.tweet_from_kwdict(kw(102, content="just words"), "k")["text"] == "just words", "text-only tweet")
-t = tw.tweet_from_kwdict(kw(103), "k", ["https://pbs.twimg.com/media/A?format=jpg&name=orig"])
-check(t["media"] == ["https://pbs.twimg.com/media/A?format=jpg&name=small"], "media thumbnail url (name=small)")
+t = tw.tweet_from_kwdict(kw(103), "k", [{"type": "photo", "url": "https://pbs.twimg.com/media/A?format=jpg&name=orig"}])
+check(t["media"] == [{"type": "photo", "url": "https://pbs.twimg.com/media/A?format=jpg&name=orig"}], "media kept as dicts")
+
+# gallery-dl messages: photo, a video + its poster, a GIF + poster; ytdl fallbacks skipped
+class M:
+    Directory, Url = 2, 3
+img = "https://pbs.twimg.com/media/P?format=jpg&name=orig"
+data = [(M.Directory, dict(kw(200), favorite_count=5, view_count=900, conversation_id=190, reply_id=190)),
+        (M.Url, img, {"type": "photo", "width": 1200, "height": 675, "description": "a cat"}),
+        (M.Url, "https://video.twimg.com/v.mp4", {"type": "video", "width": 1280, "height": 720, "duration": 31.6}),
+        (M.Url, "https://pbs.twimg.com/ext_tw_video_thumb/1/pu/img/v.jpg?name=orig", {"type": "preview"}),
+        (M.Url, "https://video.twimg.com/g.mp4", {"type": "animated_gif", "width": 400, "height": 300}),
+        (M.Url, "https://pbs.twimg.com/tweet_video_thumb/g.jpg?name=orig", {"type": "preview"}),
+        (M.Url, "ytdl:https://x.com/i/web/status/200", {"type": "video", "_ytdl_index": 0})]
+(kw200, media), = tw.parse_job_data(data, M)
+check([m["type"] for m in media] == ["photo", "video", "gif"], f"photo, video, gif ({[m['type'] for m in media]})")
+check(media[0]["w"] == 1200 and media[0]["alt"] == "a cat", "image size + alt text kept")
+check(media[1]["url"].endswith("v.mp4") and media[1]["poster"].endswith("v.jpg?name=orig") and media[1]["duration"] == 32,
+      "video: mp4 + its poster + length")
+check(media[2]["poster"].endswith("g.jpg?name=orig"), "GIF gets its own poster")
+t2 = tw.tweet_from_kwdict(kw200, "k", media)
+check(t2["counts"]["likes"] == 5 and t2["counts"]["views"] == 900 and t2["conv"] == "190" and t2["reply_id"] == "190",
+      "counts + thread ids kept")
 q = tw.tweet_from_kwdict(kw(104, quoted_id=200), "k")
 emb = tw.tweet_from_kwdict(kw(200, "other", content="original words", quote_id=104), "k")
 check(q["quote"] == {"handle": "", "text": ""} and emb["quote_of"] == "104", "quote + embedded quoted tweet")
 merged = tw.merge_quotes([emb, q])
-check(len(merged) == 1 and merged[0]["id"] == "104" and merged[0]["quote"] == {"handle": "other", "text": "original words"}
+check(len(merged) == 1 and merged[0]["id"] == "104" and (merged[0]["quote"]["handle"], merged[0]["quote"]["text"]) == ("other", "original words") and merged[0]["quote"]["media"] == []
       and "quote_of" not in merged[0], "quoted tweet folded into the quoting one")
 r = tw.tweet_from_kwdict(kw(105, reply_id=99, reply_to="Pekora"), "k")
 check(r["is_reply"] and r["reply_to"] == "pekora", "reply to self")
@@ -88,7 +109,7 @@ try:
         calls.append((handle, ck, replies))
         d = kw(1000 + len(calls), handle, "new post", date=datetime.datetime.fromtimestamp(now, UTC))
         old = kw(5, handle, "ancient", date=datetime.datetime.fromtimestamp(now - 20 * 86400, UTC))
-        return [(d, ["https://pbs.twimg.com/media/Z?format=png&name=orig"]), (old, [])]
+        return [(d, [{"type": "photo", "url": "https://pbs.twimg.com/media/Z?format=png&name=orig"}]), (old, [])]
 
     tw.run_gallery_dl = fake
     n = job._next()

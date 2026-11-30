@@ -341,9 +341,11 @@ streamItem = function (s) {
 	return html.replace(/<i class="fa fa-star members"[^>]*><\/i>/, "");
 };
 
-// karaoke first: unarchived karaoke, then karaoke, then the rest (each group keeps its order)
+// karaoke first: unarchived karaoke, then karaoke, then the rest (each group keeps its order) - except on
+// Upcoming, which stays in start-time order: its big ones get the strip on top instead (bigStrip)
 pinStreams = function (list) {
-	const rank = s => { const f = streamFlags(s); return isBig(f) ? (f.unarchived ? 0 : 1) : 2; };
+	const noPin = S.route.name === "user.followedUpcoming";
+	const rank = s => { if (noPin) return 0; const f = streamFlags(s); return isBig(f) ? (f.unarchived ? 0 : 1) : 2; };
 	const ranked = list.map((s, i) => [s, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
 	// POVs of the same collab next to each other, where the first of them is
 	const g = collabGroups(), out = [], done = new Set();
@@ -502,4 +504,42 @@ ACTIONS["component-update"] = async el => {
 	const r = await api().component_update(id);
 	out.className = "result " + (r.ok ? "ok" : "err");
 	out.textContent = r.message || "";
+};
+
+/* Upcoming: big events / karaoke as a compact strip of small tiles on top (scrolls sideways); the list
+ * below stays in start-time order with them in their place. A tile jumps to its card. */
+function bigStripIn(ts) {
+	const m = Math.round(((ts || 0) - Date.now() / 1000) / 60);
+	if (!ts) return "";
+	if (m <= 0) return "starting";
+	if (m < 60) return `in ${m} min`;
+	if (m < 24 * 60) return `in ${Math.floor(m / 60)}h${m % 60 ? " " + (m % 60) + "m" : ""}`;
+	return fmtDate(ts);
+}
+function bigStrip(list) {
+	const big = list.filter(s => isBig(streamFlags(s)));
+	if (!big.length) return "";
+	const tiles = big.map(s => {
+		const fl = streamFlags(s);
+		const ev = fl.events.length ? BIG_EVENTS.find(e => e.id === fl.events[0]) : null;
+		const color = ev ? ev.color : KARAOKE_COLOR, label = ev ? ev.name : "Karaoke";
+		return `<li class="big-tile" style="--ev:${color}" data-action="big-jump" data-key="${esc(s.key)}" data-context="stream" title="${esc((s.channel || "") + " - " + (s.title || ""))}">
+			<div class="bt-thumb">${s.thumbnail ? `<img src="${esc(s.thumbnail)}" alt="" loading="lazy">` : ""}<span class="bt-label"><i class="fa ${ev ? ev.icon : "fa-microphone"}"></i> ${esc(label)}</span></div>
+			<div class="bt-info"><b>${esc(s.channel || "")}</b><span>${esc(bigStripIn(s.scheduled_at))}</span></div></li>`;
+	}).join("");
+	return `<section class="big-strip"><h3><i class="fa fa-star"></i> Big events <small>${big.length}</small></h3><ul>${tiles}</ul></section>`;
+}
+const _renderUpcomingNoStrip = ROUTES["user.followedUpcoming"];
+ROUTES["user.followedUpcoming"] = function (p) {
+	const html = _renderUpcomingNoStrip(p);
+	const list = filtered(S.monitor.streams.filter(s => s.status === "upcoming")).sort((a, b) => (a.scheduled_at || 0) - (b.scheduled_at || 0));
+	const strip = bigStrip(list);
+	const at = html.indexOf('<ul class="content-list streams">');
+	return strip && at >= 0 ? html.slice(0, at) + strip + html.slice(at) : html;
+};
+ACTIONS["big-jump"] = el => {
+	const card = $$("#content .content-list.streams [data-key]").find(x => x.dataset.key === el.dataset.key);
+	if (!card) return;
+	card.scrollIntoView({ behavior: "smooth", block: "center" });
+	card.classList.remove("big-flash"); void card.offsetWidth; card.classList.add("big-flash");
 };

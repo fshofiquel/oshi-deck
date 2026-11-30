@@ -4,7 +4,7 @@
 .tag-row { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
 .tag-chip {
 	display: inline-block; padding: .05rem .5rem; font-size: .78rem; line-height: 1.5; border-radius: 1rem;
-	background: #333; color: var(--text-alt); cursor: pointer; white-space: nowrap;
+	background: var(--chip-bg); color: var(--text-alt); cursor: pointer; white-space: nowrap;
 }
 .tag-chip:hover { background: var(--accent); color: #fff; }
 .tag-chip.tag-topic { background: #2d3a4a; }
@@ -18,14 +18,14 @@
 }
 
 /* Activity panel (app.js activityPanel) */
-.check-progress { margin-bottom: 1rem; padding: .6rem .8rem; background: #262626; border-left: 3px solid var(--accent); }
+.check-progress { margin-bottom: 1rem; padding: .6rem .8rem; background: var(--surf-2); border-left: 3px solid var(--accent); }
 .check-progress .cp-head { display: flex; align-items: center; gap: .6em; color: var(--text-hint); }
 .check-progress .cp-head b { color: var(--text-alt); font-weight: 500; }
 .check-progress .cp-step { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .check-progress .cp-pct { color: var(--text-alt); font-variant-numeric: tabular-nums; }
 .check-progress .cp-toggle { height: 1.9rem; font-size: .85rem; padding: 0 .7rem; }
 .check-progress .cp-toggle i.fa { margin-left: .35em; font-size: .8em; }
-.check-progress .cp-bar { margin-top: .5rem; height: 6px; background: #3a3a3a; border-radius: 3px; overflow: hidden; }
+.check-progress .cp-bar { margin-top: .5rem; height: 6px; background: var(--chip-bg-2); border-radius: 3px; overflow: hidden; }
 .check-progress .cp-bar > div { height: 100%; background: var(--accent); transition: width .25s ease-out; }
 .act-steps { list-style: none; margin: .7rem 0 0; padding: 0; display: grid; gap: .45rem; }
 .act-steps li { display: flex; gap: .6rem; align-items: flex-start; }

@@ -7,7 +7,10 @@ replies only to the account itself unless settings["tweets_replies"].
 
 data/tweets.json:
     {"accounts": {handle: {"fetched": t, "miss": bool, "error": str}},
-     "tweets": {id: {"id","handle","key","name","date","text","url","media","quote","reply_to","is_reply"}}}
+     "tweets": {id: {"id","handle","key","name","date","text","url","media","quote","reply_to","is_reply",
+                     "lang","counts","conv","reply_id","note"}}}
+media: [{"type": photo|video|gif, "url" (images: name=orig; videos: the mp4), "w", "h", "alt",
+         "poster" (videos), "duration" (videos)}] - tweets saved before 1.27 have plain small image URLs.
 Tweets older than 14 days are dropped, at most ~5000 are kept.
 
 Errors: a rate limit (HTTP 429 / "Rate limit exceeded") or an auth problem raises -> FAIL_WAIT (15 min).
@@ -67,6 +70,29 @@ def _epoch(kwdict):
         return 0
 
 
+def _int(v):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        return None
+
+
+def media_item(url, kw):
+    """One gallery-dl file (url + its metadata) -> a media dict, or None. Previews are handled by the caller."""
+    kind = (kw or {}).get("type")
+    if not isinstance(url, str) or not url.startswith("http"):
+        return None
+    base = {"w": _int(kw.get("width")) or None, "h": _int(kw.get("height")) or None,
+            "alt": kw.get("description") or ""}
+    if kind == "photo":
+        return dict(base, type="photo", url=url)
+    if kind in ("video", "animated_gif"):
+        d = kw.get("duration")
+        return dict(base, type="gif" if kind == "animated_gif" else "video", url=url, poster=None,
+                    duration=round(d) if isinstance(d, (int, float)) and d else None)
+    return None
+
+
 def _small(url):
     """pbs.twimg.com image URL -> a small version (name=small)."""
     if isinstance(url, str) and "pbs.twimg.com" in url:
@@ -93,11 +119,17 @@ def tweet_from_kwdict(kwdict, key, media=None):
     t = {"id": str(tid), "handle": handle.lower(), "key": key, "name": author.get("nick") or handle,
          "date": _epoch(kwdict), "text": kwdict.get("content") or "",
          "url": f"https://x.com/{handle}/status/{tid}",
-         "media": [_small(u) for u in (media or []) if isinstance(u, str)],
+         "media": [m for m in (media or []) if isinstance(m, dict)],
          "quote": {"handle": "", "text": ""} if quoted_id else None,
          "reply_to": (kwdict.get("reply_to") or "").lower() or None if reply else None,
          "is_reply": reply,
-         "lang": kwdict.get("lang") or ""}          # X's guess at the tweet's language (Translate button)
+         "lang": kwdict.get("lang") or "",          # X's guess at the tweet's language (Translate button)
+         "counts": {"likes": _int(kwdict.get("favorite_count")), "reposts": _int(kwdict.get("retweet_count")),
+                    "replies": _int(kwdict.get("reply_count")), "quotes": _int(kwdict.get("quote_count")),
+                    "views": _int(kwdict.get("view_count"))},
+         "conv": str(kwdict.get("conversation_id") or "") or None,     # the thread it belongs to
+         "reply_id": str(kwdict.get("reply_id") or "") or None,
+         "note": kwdict.get("birdwatch") or None}                    # community note
     if kwdict.get("quote_id"):
         t["quote_of"] = str(int(kwdict["quote_id"]))
     return t
@@ -112,7 +144,8 @@ def merge_quotes(tweets):
         if host:
             h = by_id.get(host)
             if h is not None and h.get("quote") is not None:
-                h["quote"] = {"handle": t["handle"], "text": t["text"]}
+                h["quote"] = {"handle": t["handle"], "name": t.get("name") or "", "text": t["text"],
+                              "media": t.get("media") or [], "url": t.get("url") or ""}
             continue
         out.append(t)
     return out
@@ -120,7 +153,7 @@ def merge_quotes(tweets):
 
 # ------------------------------------------------------------------ gallery-dl
 def run_gallery_dl(handle, cookies, replies=False):
-    """The newest posts of one account -> [(kwdict, [image URLs])]. Raises RateLimited / AuthFailed /
+    """The newest posts of one account -> [(kwdict, [media dicts])]. Raises RateLimited / AuthFailed /
     AccountGone, or another Exception. One run at a time (gallery-dl's config is global)."""
     from gallery_dl import config, exception
     from gallery_dl.extractor.message import Message
@@ -155,15 +188,29 @@ def run_gallery_dl(handle, cookies, replies=False):
         if isinstance(exc, exception.AuthorizationError) or getattr(exc, "status", 0) in (401, 403):
             raise AuthFailed(msg)
         raise exc
+    return parse_job_data(job.data, Message)
+
+
+def parse_job_data(data, Message):
+    """gallery-dl DataJob messages -> [(tweet kwdict, [media dicts])]."""
     out, cur = [], None
-    for msg in job.data:
+    for msg in data:
         if msg[0] == Message.Directory:
             cur = (msg[-1], [])
             out.append(cur)
         elif msg[0] == Message.Url and cur is not None:
             kw = msg[-1]
-            if isinstance(kw, dict) and kw.get("type") in ("photo", "preview") and not kw.get("_ytdl_index"):
-                cur[1].append(msg[1])
+            if not isinstance(kw, dict) or kw.get("_ytdl_index") is not None:
+                continue
+            if kw.get("type") == "preview":
+                # a video's poster comes right after the video
+                vid = next((m for m in reversed(cur[1]) if m["type"] in ("video", "gif") and not m.get("poster")), None)
+                if vid is not None:
+                    vid["poster"] = msg[1]
+                continue
+            m = media_item(msg[1], kw)
+            if m:
+                cur[1].append(m)
     return out
 
 

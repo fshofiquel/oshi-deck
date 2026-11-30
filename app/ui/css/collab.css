@@ -16,7 +16,7 @@
 #collab-bar {
 	position: fixed; left: 50%; bottom: 1.2rem; transform: translateX(-50%); z-index: 9000;
 	display: flex; align-items: center; gap: 1rem; padding: .6rem 1rem;
-	background: #2a2a2a; border: 1px solid #444; box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
+	background: var(--surf-3); border: 1px solid var(--border-7); box-shadow: 0 6px 20px rgba(0, 0, 0, .5);
 	color: var(--text-alt); animation: animFadeIn .2s ease-out;
 }
 
@@ -38,7 +38,7 @@
 /* Watching page: one header per multi-stream group */
 .collab-head {
 	display: flex; align-items: center; flex-wrap: wrap; gap: .8rem; margin-bottom: 1rem; padding: .6rem .8rem;
-	background: #262626; border-left: 3px solid var(--accent);
+	background: var(--surf-2); border-left: 3px solid var(--accent);
 }
 .collab-head > span { flex: 1; min-width: 12rem; color: var(--text-alt); }
 .collab-head .check-box { color: var(--text-alt); }
@@ -53,7 +53,7 @@ main.content > header { align-items: center; }
 .page-toolbar .btn { font-size: 1rem; height: 2.7rem; min-width: 2.7rem; padding: 0 .6rem; }
 .page-toolbar .btn > i.fa { font-size: 1.3em; color: rgba(255, 255, 255, .7); }
 .page-toolbar .btn.active > i.fa, .page-toolbar .btn:hover > i.fa { color: #fff; }
-.page-toolbar .btn-default.active { --b: #4a4a4a; }
+.page-toolbar .btn-default.active { --b: var(--btn-active); }
 .page-toolbar .btn.icon-and-text { padding: 0 1rem 0 .8rem; }
 .page-toolbar .btn.icon-and-text > i.fa { margin-right: .5em; }
 .page-toolbar .toolbar-gap { width: .9rem; }
