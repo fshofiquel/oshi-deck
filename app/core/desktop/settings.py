@@ -136,7 +136,7 @@ def _defaults():
         "run_at_startup": False,      # start with Windows, minimized to the tray
         "accent": "purple",           # purple | red
         "theme": "black",             # black (pitch black) | grey
-        "homepage": "user.followedStreams",
+        "homepage": "myday",
         "show_info": "title",         # title | none
         "card_size": "medium",        # small | medium | large | xlarge
         "hover_card": True,

@@ -83,7 +83,7 @@ function channelFromEl(el) {
 }
 
 const ACTIONS = {
-	"home": () => go(S.settings.homepage || "user.followedStreams"),
+	"home": () => go(S.settings.homepage || "myday"),
 	"goto": el => go(el.dataset.route, el.dataset.tab ? { tab: el.dataset.tab } : {}),
 	"back": goBack,
 	"forward": goForward,

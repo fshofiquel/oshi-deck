@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.44.0 - 2026-11-30
+- **One Live page with tabs**: **Today** (what was My day: your oshi at a glance, later today, birthdays and anniversaries this week), **Live**, **Upcoming** and **Big events** (karaoke, 3D, anniversaries... live or coming up, as normal cards - replaces the strip on top of Upcoming). Each tab shows its count. The menu has one Live entry.
+- New installs start on Live > Today. Your own Homepage setting is kept - pick "Live - Today" in Settings > General to start there.
+
 ## 1.43.0 - 2026-11-30
 - **Simpler menu**: Live (your followed streams), Upcoming, Talents, Posts, Calendar, then Settings. The Browse section (YouTube / Twitch browsing from the Twitch-GUI days) is gone.
 - The **Log** moved to Settings > About (Open the log).

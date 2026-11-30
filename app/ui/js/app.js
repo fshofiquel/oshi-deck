@@ -89,11 +89,9 @@ function renderRoute(routeChanged) {
 }
 
 function updateChrome() {
-	$$("#main-menu a").forEach(a => a.classList.toggle("active", a.dataset.route === S.route.name));
+	$$("#main-menu a").forEach(a => a.classList.toggle("active", a.dataset.route === S.route.name || (a.dataset.route === "myday" && LIVE_TABS.some(t => t[0] === S.route.name))));
 	const live = S.monitor.streams.filter(s => s.status === "live").length;
-	const up = S.monitor.streams.filter(s => s.status === "upcoming").length;
 	$("#count-live").textContent = live ? live : "";
-	$("#count-upcoming").textContent = up ? up : "";
 	$("#count-channels").textContent = S.follows.length ? S.follows.length : "";
 	const active = Object.values(S.sessions).filter(s => ["preparing", "choosing", "launching", "watching"].includes(s.state)).length;
 	$("#btn-watching").classList.toggle("btn-hidden", !Object.keys(S.sessions).length);
@@ -285,7 +283,7 @@ function coreEvt(name, data) {
 	if (name === "monitor") {
 		if (!data.checking) S.checkPct = 0;
 		S.monitor = data;
-		if (["user.followedStreams", "user.followedUpcoming", "user.followedChannels", "about"].includes(S.route.name)) render(false);
+		if (["myday", "live.big", "user.followedStreams", "user.followedUpcoming", "user.followedChannels", "about"].includes(S.route.name)) render(false);
 		else updateChrome();
 	} else if (name === "session") {
 		if (data.removed) delete S.sessions[data.id];
@@ -334,7 +332,7 @@ function coreEvt(name, data) {
 
 /* refresh relative times every minute (Twitch GUI updates these with interval=60000) */
 setInterval(() => {
-	if (["user.followedStreams", "user.followedUpcoming", "user.followedChannels", "watching"].includes(S.route.name)) render(false);
+	if (["myday", "live.big", "user.followedStreams", "user.followedUpcoming", "user.followedChannels", "watching"].includes(S.route.name)) render(false);
 }, 60000);
 
 async function boot() {
@@ -351,7 +349,7 @@ async function boot() {
 	});
 	d.sessions.forEach(s => S.sessions[s.id] = s);
 	S.draft = deepCopy(S.settings);
-	go(S.settings.homepage || "user.followedStreams", {}, false);
+	go(S.settings.homepage || "myday", {}, false);
 	if (!S.follows.length && S.lsmFile) go("settings", { tab: "channels" }, false);
 	runHooks("boot");
 }

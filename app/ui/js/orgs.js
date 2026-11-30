@@ -312,7 +312,7 @@ addHook("streamItem", (html, s) => {
 });
 
 // karaoke first: unarchived karaoke, then karaoke, then the rest (each group keeps its order) - except on
-// Upcoming, which stays in start-time order: its big ones get the strip on top instead (bigStrip)
+// Upcoming, which stays in start-time order (the Big events tab has the big ones together)
 addHook("pinStreams", list => {
 	const noPin = S.route.name === "user.followedUpcoming";
 	const rank = s => { if (noPin) return 0; const f = streamFlags(s); return isBig(f) ? (f.unarchived ? 0 : 1) : 2; };
@@ -359,7 +359,7 @@ addHook("tagFilterControl", (html, source) => {
 // updates from the backend + the wiki lookups in the activity panel
 onEvt("wiki", data => {
 	S.wiki = data || {};
-	if (["user.followedStreams", "user.followedUpcoming"].includes(S.route.name)) render(false);
+	if (["user.followedStreams", "user.followedUpcoming", "live.big", "myday"].includes(S.route.name)) render(false);
 });
 onEvt("wiki-activity", data => {
 	S.wikiActivity = data;
@@ -387,38 +387,13 @@ settingsPart((html, p) => {
 	return html;
 });
 
-/* Upcoming: big events / karaoke as a compact strip of small tiles on top (scrolls sideways); the list
- * below stays in start-time order with them in their place. A tile jumps to its card. */
-function bigStripIn(ts) {
-	const m = Math.round(((ts || 0) - Date.now() / 1000) / 60);
-	if (!ts) return "";
-	if (m <= 0) return "starting";
-	if (m < 60) return `in ${m} min`;
-	if (m < 24 * 60) return `in ${Math.floor(m / 60)}h${m % 60 ? " " + (m % 60) + "m" : ""}`;
-	return fmtDate(ts);
+/* Big events tab (a Live tab): the big / karaoke streams as normal cards, live first, then upcoming by start time */
+function renderLiveBig() {
+	const st = filtered(S.monitor.streams.filter(s => s.status === "live" || s.status === "upcoming")).filter(s => isBig(streamFlags(s)));
+	const list = sortStreams(st.filter(s => s.status === "live")).concat(st.filter(s => s.status === "upcoming").sort((a, b) => (a.scheduled_at || 0) - (b.scheduled_at || 0)));
+	const body = list.length ? `<ul class="content-list streams">${list.map(streamItem).join("")}</ul>`
+		: (!S.monitor.last_check ? `<div class="loading-big"><span class="spinner"></span></div>` : `<p>No big events or karaoke streams live or coming up right now.</p>`);
+	return `${liveHead("live.big", quickBar(providerFilterButtons() + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>` + settingsCog("appearance", "Settings: stream cards and lists")))}
+		${checkingLine()}${body}`;
 }
-function bigStrip(list) {
-	const big = list.filter(s => isBig(streamFlags(s)));
-	if (!big.length) return "";
-	const tiles = big.map(s => {
-		const fl = streamFlags(s);
-		const ev = fl.events.length ? BIG_EVENTS.find(e => e.id === fl.events[0]) : null;
-		const color = ev ? ev.color : KARAOKE_COLOR, label = ev ? ev.name : "Karaoke";
-		return `<li class="big-tile" style="--ev:${color}" data-action="big-jump" data-key="${esc(s.key)}" data-context="stream" title="${esc((s.channel || "") + " - " + (s.title || ""))}">
-			<div class="bt-thumb">${s.thumbnail ? `<img src="${esc(s.thumbnail)}" alt="" loading="lazy">` : ""}<span class="bt-label"><i class="fa ${ev ? ev.icon : "fa-microphone"}"></i> ${esc(label)}</span></div>
-			<div class="bt-info"><b>${esc(s.channel || "")}</b><span>${esc(bigStripIn(s.scheduled_at))}</span></div></li>`;
-	}).join("");
-	return `<section class="big-strip"><h3><i class="fa fa-star"></i> Big events <small>${big.length}</small></h3><ul>${tiles}</ul></section>`;
-}
-addHook("page:user.followedUpcoming", (html, p) => {
-	const list = filtered(S.monitor.streams.filter(s => s.status === "upcoming")).sort((a, b) => (a.scheduled_at || 0) - (b.scheduled_at || 0));
-	const strip = bigStrip(list);
-	const at = html.indexOf('<ul class="content-list streams">');
-	return strip && at >= 0 ? html.slice(0, at) + strip + html.slice(at) : html;
-});
-ACTIONS["big-jump"] = el => {
-	const card = $$("#content .content-list.streams [data-key]").find(x => x.dataset.key === el.dataset.key);
-	if (!card) return;
-	card.scrollIntoView({ behavior: "smooth", block: "center" });
-	card.classList.remove("big-flash"); void card.offsetWidth; card.classList.add("big-flash");
-};
+ROUTES["live.big"] = renderLiveBig;

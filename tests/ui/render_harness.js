@@ -263,7 +263,7 @@ code += `
 		S.oshi = {}; S.myday = { dates: [], at: Date.now() };
 		S.route = { name: "myday", params: {} };
 		let md = drawPage("myday", {});
-		expectO("My day without oshi: a hint to star them", md.includes("Star your oshi") && md.includes("Live now"));
+		expectO("My day without oshi: a hint to star them", md.includes("Star your oshi") && !md.includes("Live now"));
 		S.oshi = { [yt2]: 3, [yt1]: 1 };
 		const dk = new Date(); const todayKey = dk.getFullYear() + "-" + String(dk.getMonth() + 1).padStart(2, "0") + "-" + String(dk.getDate()).padStart(2, "0");
 		S.myday = { dates: [{ key: yt1, name: "Pekora <x>", kind: "birthday", date: todayKey, years: 0 }], at: Date.now() };
@@ -271,6 +271,21 @@ code += `
 		expectO("My day: your oshi (most stars first), live now, birthdays today (escaped)", md.indexOf("Kronii Ch.") < md.indexOf("Pekora Ch.") && md.includes("Your oshi")
 			&& md.includes("Pekora &lt;x&gt;") && md.includes("today"));
 		draw("My day", () => drawPage("myday", {}));
+		// the Live tabs: one header with a tab bar on all four routes, counts after the provider filter
+		const cnt = liveCounts();
+		for (const [route, label] of [["myday", "Today"], ["user.followedStreams", "Live"], ["user.followedUpcoming", "Upcoming"], ["live.big", "Big events"]]) {
+			S.route = { name: route, params: {} };
+			const pg = drawPage(route, {});
+			const tabs = (pg.match(/<li class="[^"]*" data-action="goto" data-route="[^"]+"/g) || []);
+			expectO("Live tabs on " + route + ": 4 tabs, this one active", tabs.length === 4 && pg.includes('class="active" data-action="goto" data-route="' + route + '"') && pg.includes("<h2>Live"));
+			expectO("Live tabs on " + route + ": counts", pg.includes("Live <small>" + cnt.live + "</small>") && pg.includes("Upcoming <small>" + cnt.up + "</small>") && pg.includes("Big events <small>" + cnt.big + "</small>"));
+		}
+		S.route = { name: "live.big", params: {} };
+		const bigPg = drawPage("live.big", {});
+		expectO("Big events tab: big streams as cards (live first), at least one", cnt.big > 0 && (bigPg.match(/<li class="stream/g) || bigPg.match(/data-key="/g) || []).length >= cnt.big);
+		expectO("Upcoming has no big strip any more", !drawPage("user.followedUpcoming", {}).includes("big-strip"));
+		draw("Big events", () => drawPage("live.big", {}));
+		S.route = { name: "myday", params: {} };
 		S.tp = { key: yt1, data: null, loading: true, postsAsked: true };
 		S.route = { name: "talent", params: { key: yt1 } };
 		const head = drawPage("talent", { key: yt1 });
@@ -297,6 +312,10 @@ code += `
 			S.oshi = { [yt1]: 1, "twitch:110059426": 3 };
 			S.route = { name: "user.followedStreams", params: {} };
 			expectO("Followed streams: 'Watch my live oshi (2)'", collabButton().includes("Watch my live oshi (2)"));
+			S.route = { name: "myday", params: {} };
+			const mdBtn = drawPage("myday", {});
+			expectO("Today: 'Watch my live oshi' sits by the Your oshi heading", mdBtn.indexOf("<h3>Your oshi <button") >= 0 && mdBtn.indexOf("Watch my live oshi (2)") > mdBtn.indexOf("<h3>Your oshi"));
+			S.route = { name: "user.followedStreams", params: {} };
 			S.modalOther = null; S.collabDlg = null;
 			ACTIONS["mv-oshi"]();
 			expectO("live oshi together: the dialog opens with both, sound on the most-starred", (S.modalOther || "").includes("Watch together")

@@ -101,8 +101,6 @@ function renderMyDay() {
 	const blocked = typeof S.settings.blocked_channels === "object" ? new Set((S.settings.blocked_channels || []).map(b => b && b.key)) : new Set();
 	const all = S.monitor.streams.filter(s => !blocked.has(s.channel_key));
 	all.forEach(s => { S.itemIndex[s.key] = s; });
-	const byOshi = (a, b) => oshiTier(b.channel_key) - oshiTier(a.channel_key);
-	const live = all.filter(s => s.status === "live").sort((a, b) => byOshi(a, b) || (b.viewers || 0) - (a.viewers || 0));
 	const later = all.filter(s => s.status === "upcoming" && s.scheduled_at && s.scheduled_at < endOfDay)
 		.sort((a, b) => (a.scheduled_at || 0) - (b.scheduled_at || 0));
 	const dates = S.myday.dates;
@@ -127,10 +125,9 @@ function renderMyDay() {
 			<b>${esc(f.name || k)}</b><i class="fa fa-star oshi-badge t${S.oshi[k]}"></i><span class="md-status">${status}</span></li>`;
 	};
 	const today = d0.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
-	return `<div class="myday"><header><h2>My day <small>${esc(today)}</small></h2>${quickBar(settingsCog("notifications", "Settings: notifications (your oshi's too)"))}</header>
+	return `${liveHead("myday", quickBar(settingsCog("notifications", "Settings: notifications (your oshi's too)")), esc(today))}<div class="myday">
 		${oshiKeys.length ? `<section><h3>Your oshi</h3><ul class="md-oshis">${oshiKeys.map(oshiRow).join("")}</ul></section>`
 			: `<p class="md-hint"><i class="fa fa-star-o"></i> Star your oshi on their talent page (or right-click a stream > Oshi ★) - they'll be first here.</p>`}
-		<section><h3>Live now <small>${live.length}</small></h3>${live.length ? `<ul class="content-list streams">${live.map(streamItem).join("")}</ul>` : `<p class="md-quiet">Nobody you follow is live right now.</p>`}</section>
 		<section><h3>Later today <small>${later.length}</small></h3>${later.length ? `<ul class="cal-streams">${later.map(calStreamRow).join("")}</ul>` : `<p class="md-quiet">Nothing else scheduled today.</p>`}</section>
 		<section><h3>Birthdays &amp; anniversaries <small>this week</small></h3>${dates === null ? `<div class="loading-big"><span class="spinner"></span></div>`
 			: sortedDates.length ? `<ul class="md-dates">${sortedDates.map(dateRow).join("")}</ul>` : `<p class="md-quiet">None this week.</p>`}</section>

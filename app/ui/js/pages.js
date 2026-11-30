@@ -4,6 +4,19 @@
 
 
 /* ------------------------------------------------------------------- pages */
+/* One header for the four Live tabs (Today / Live / Upcoming / Big events). Each tab stays its own route. */
+function liveCounts() {
+	const st = S.monitor.streams;
+	const live = filtered(st.filter(s => s.status === "live")), up = filtered(st.filter(s => s.status === "upcoming"));
+	return { live: live.length, up: up.length, big: live.concat(up).filter(s => isBig(streamFlags(s))).length };
+}
+const LIVE_TABS = [["myday", "Today"], ["user.followedStreams", "Live"], ["user.followedUpcoming", "Upcoming"], ["live.big", "Big events"]];
+function liveHead(route, bar, small) {
+	const c = liveCounts(), n = { "user.followedStreams": c.live, "user.followedUpcoming": c.up, "live.big": c.big };
+	const tabs = LIVE_TABS.map(([r, label]) => `<li class="${r === route ? "active" : ""}" data-action="goto" data-route="${r}" tabindex="0">${label}${n[r] !== undefined ? ` <small>${n[r]}</small>` : ""}</li>`).join("");
+	return `<header><h2>Live${small ? ` <small>${small}</small>` : ""}</h2>${bar}</header><ul class="sub-menu live-tabs">${tabs}</ul>`;
+}
+
 function renderFollowedStreams() {
 	const live = sortStreams(filtered(S.monitor.streams.filter(s => s.status === "live")));
 	const sortBtn = `<button type="button" class="btn btn-default" data-action="cycle-sort" title="Sort by: ${esc(S.settings.sort)}"><i class="fa fa-sort-amount-desc"></i></button>`;
@@ -25,8 +38,7 @@ function renderFollowedStreams() {
 			<li><a data-action="focus-search"><i class="fa fa-caret-right"></i>Search YouTube for live streams</a></li>
 		</ul>`;
 	}
-	return `<header><h2>Live</h2>${headlineTotals(live.length)}
-		${quickBar(collabButton() + providerFilterButtons() + sortBtn + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>` + settingsCog("appearance", "Settings: stream cards and lists"))}</header>
+	return `${liveHead("user.followedStreams", quickBar(collabButton() + providerFilterButtons() + sortBtn + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>` + settingsCog("appearance", "Settings: stream cards and lists")))}
 		${checkingLine()}${body}`;
 }
 
@@ -37,8 +49,7 @@ function renderFollowedUpcoming() {
 	const body = up.length ? `<ul class="content-list streams">${up.map(streamItem).join("")}</ul>`
 		: (!S.monitor.last_check ? `<div class="loading-big"><span class="spinner"></span></div>`
 			: `<p>None of your followed channels has a stream scheduled within the next ${hours} hours.</p>`);
-	return `<header><h2>Upcoming Streams</h2>${headlineTotals(up.length)}
-		${quickBar(providerFilterButtons() + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>` + settingsCog("appearance", "Settings: stream cards and lists"))}</header>
+	return `${liveHead("user.followedUpcoming", quickBar(providerFilterButtons() + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>` + settingsCog("appearance", "Settings: stream cards and lists")))}
 		${checkingLine()}${body}`;
 }
 

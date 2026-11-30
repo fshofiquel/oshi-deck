@@ -156,6 +156,7 @@ addHook("providerFilterButtons", html => {
 	let source = [];
 	if (S.route.name === "user.followedStreams") source = S.monitor.streams.filter(s => s.status === "live");
 	else if (S.route.name === "user.followedUpcoming") source = S.monitor.streams.filter(s => s.status === "upcoming");
+	else if (S.route.name === "live.big") source = S.monitor.streams.filter(s => s.status === "live" || s.status === "upcoming");
 	else if (S.route.name === "user.followedChannels") source = S.follows;
 	return tagFilterControl(source) + html;
 });
@@ -167,7 +168,7 @@ document.addEventListener("change", e => {
 });
 ACTIONS["tag-filter"] = el => {
 	S.tagFilter = S.tagFilter === el.dataset.value ? "" : el.dataset.value;
-	if (!["user.followedStreams", "user.followedUpcoming", "user.followedChannels"].includes(S.route.name)) go("user.followedStreams");
+	if (!["user.followedStreams", "user.followedUpcoming", "live.big", "user.followedChannels"].includes(S.route.name)) go("user.followedStreams");
 	else render(false);
 };
 
@@ -219,5 +220,5 @@ ACTIONS["activity-toggle"] = () => {
 onEvt("tags", data => {
 	S.tags = data || { channels: {}, videos: {} };
 	loadGroupLogos();                // also picks up logos added to data/group-logos since
-	if (["user.followedStreams", "user.followedUpcoming", "user.followedChannels", "search", "channel"].includes(S.route.name)) render(false);
+	if (["user.followedStreams", "user.followedUpcoming", "live.big", "myday", "user.followedChannels", "search", "channel"].includes(S.route.name)) render(false);
 });

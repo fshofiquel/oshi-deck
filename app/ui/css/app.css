@@ -173,7 +173,7 @@ h2 { font-size: var(--fs-title); }
 /* page title h2 (thin); section h3; sub-section h4 and the small per-page labels */
 h3 { font-size: var(--fs-lg); font-weight: 400; margin: var(--sp-3) 0 var(--sp-2); }
 h4 { font-size: var(--fs-md); font-weight: 500; margin: var(--sp-2) 0; }
-.myday h3, .cal-list h3, .new-channels h3, .big-strip h3, .tp-h { font-size: var(--fs-md); font-weight: 500; margin: 0 0 var(--sp-2); }
+.myday h3, .cal-list h3, .new-channels h3, .tp-h { font-size: var(--fs-md); font-weight: 500; margin: 0 0 var(--sp-2); }
 p { margin: 0 0 .75em; }
 
 a { color: var(--text); text-decoration: underline; cursor: pointer; }
