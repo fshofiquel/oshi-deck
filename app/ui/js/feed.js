@@ -49,7 +49,7 @@ function translateBox(p) {
 		return `<div class="fd-tr-link">This post is already in English <a data-action="post-tr-hide" data-id="${esc(p.id)}">OK</a></div>`;
 	}
 	if (t && t.text) {
-		return `<div class="fd-tr"><div class="fd-tr-h"><i class="fa fa-language"></i> Translated from ${esc(langName(t.source))}
+		return `<div class="fd-tr"><div class="fd-tr-h"><i class="fa fa-language"></i> Translated from ${esc(langName(t.source))}${t.by ? ` by ${esc(t.by)}` : ""}
 			<a data-action="post-tr-hide" data-id="${esc(p.id)}">Hide</a></div>${tweetText(t.text)}</div>`;
 	}
 	if (!needsTranslate(p)) return "";
@@ -581,7 +581,7 @@ Object.assign(ACTIONS, {
 		render(false);
 		let r;
 		try { r = await api().translate_text(p.text); } catch (e) { r = { ok: false, error: "Translation failed" }; }
-		S.translations[id] = r && r.ok ? { text: r.text, source: r.source } : { error: (r && r.error) || "Translation failed" };
+		S.translations[id] = r && r.ok ? { text: r.text, source: r.source, by: r.by || "" } : { error: (r && r.error) || "Translation failed" };
 		if (S.route.name === "tweets") render(false);
 	},
 	"post-tr-hide": el => { delete S.translations[el.dataset.id]; render(false); },

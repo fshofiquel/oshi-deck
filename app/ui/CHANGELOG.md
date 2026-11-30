@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.28.2 - 2026-11-29
+- Translate: when Google limits its main free endpoint, the app switches to Google's second free endpoint (the one Chrome's translate extension uses) and leaves the limited one alone for 30 minutes - same Google engine, same quality; no lower-quality services are used. Each translation says which translator made it.
+
 ## 1.28.1 - 2026-11-29
 - Like is one click now: the app opens X's Like page out of sight and clicks Like for you; the heart turns red when it's done. Only when X wants you to sign in again (or its page looks different) does the window show so you can finish it.
 - Fixed: the big-events strip on Upcoming had Windows' plain scrollbar instead of the app's.

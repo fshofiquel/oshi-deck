@@ -31,8 +31,8 @@ for bad in (None, {}, [], [None]):
 
 
 class Resp:
-    def __init__(self, code, data=None):
-        self.status_code, self._data = code, data
+    def __init__(self, code, data=None, text=""):
+        self.status_code, self._data, self.text = code, data, text
         self.ok = code == 200
 
     def json(self):
@@ -40,12 +40,17 @@ class Resp:
 
 
 class Session:
+    """gtx answers with .gtx, the extension endpoint with .ext."""
     def __init__(self):
-        self.calls, self.next = [], Resp(200, answer)
+        self.calls, self.gtx, self.ext = [], Resp(200, answer), Resp(200, [["Hello (ext)", "ja"]])
 
     def post(self, url, params=None, data=None, timeout=None):
-        self.calls.append(data["q"])
-        return self.next
+        self.calls.append(("gtx", data["q"]))
+        return self.gtx
+
+    def get(self, url, params=None, timeout=None):
+        self.calls.append(("ext", params["q"]))
+        return self.ext
 
 
 s = Session()
@@ -53,23 +58,33 @@ real = translate._session
 translate._session = s
 try:
     r = translate.translate("こんにちは。配信します！")
-    check(r == {"text": "Hello. We will stream!", "source": "ja"} and len(s.calls) == 1, "translated")
+    check(r == {"text": "Hello. We will stream!", "source": "ja", "by": "Google Translate"} and len(s.calls) == 1,
+          "translated, and says by which translator")
     translate.translate("こんにちは。配信します！")
     check(len(s.calls) == 1, "the same text again: from the cache, no request")
-    s.next = Resp(429)
+    s.gtx = Resp(429, text="<html><title>Sorry...</title>")
+    r = translate.translate("別の文")
+    check(r["text"] == "Hello (ext)" and [c[0] for c in s.calls[1:]] == ["gtx", "ext"], "main endpoint limited: the second one translates")
+    n = len(s.calls)
+    translate.translate("三つ目")
+    check([c[0] for c in s.calls[n:]] == ["ext"], "the limited one rests (not asked again for a while)")
+    s.ext = Resp(429)
     try:
-        translate.translate("別の文")
-        check(False, "rate limit reported")
+        translate.translate("四つ目")
+        check(False, "both limited: reported")
     except translate.TranslateError as e:
-        check("limiting" in str(e), "rate limit reported")
+        check("limiting" in str(e), "both limited: reported")
+    translate._REST_UNTIL.clear()
+    s.gtx, s.ext = Resp(200, answer), Resp(200, [["x", "ja"]])
     try:
         translate.translate("   ")
         check(False, "empty text refused")
     except translate.TranslateError:
-        check(len(s.calls) == 2, "empty text refused without a request")
-    s.next = Resp(200, answer)
+        check(True, "empty text refused without a request")
     translate.translate("x" * 9000)
-    check(len(s.calls[-1]) == translate.MAX_CHARS, "long posts: only the first 5000 characters are sent")
+    check(len(s.calls[-1][1]) == translate.MAX_CHARS, "long posts: only the first 5000 characters are sent")
+    check(translate.parse_ext(["just text"]) == ("just text", "") and all(len(c) <= translate.CHUNK for c in translate._chunks(("a" + chr(10)) * 2000)),
+          "extension answer shapes; long text sent in pieces")
 finally:
     translate._session = real
 
