@@ -204,7 +204,7 @@ function collabPeople(s) {
 	for (const m of collabMembers(s)) {
 		const f = S.follows.find(x => x.provider === "youtube" && x.id === m[0]);
 		const av = (f && f.avatar) || m[2] || "";
-		out.push({ name: (f && f.name) || m[1] || "", avatar: typeof avatarFor === "function" ? avatarFor(f ? `youtube:${m[0]}` : "", av) : av });
+		out.push({ name: (f && f.name) || m[1] || "", avatar: avatarFor(f ? `youtube:${m[0]}` : "", av) });
 	}
 	for (const n of s.guests || []) {
 		if (out.some(p => p.name === n)) continue;
@@ -266,32 +266,9 @@ if (typeof ResizeObserver === "function") {
 	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch); else watch();
 }
 
-function collabPills(s) {
-	let out = "";
-	if (s.placeholder === "event") out += `<span class="flag-pill event" title="Event (from Holodex)"><i class="fa fa-calendar-check-o"></i><span class="long">EVENT</span></span>`;
-	if (s.placeholder === "scheduled-yt-stream") out += `<span class="flag-pill announced" title="Announced - the stream page doesn't exist yet (click opens the announcement)"><i class="fa fa-bullhorn"></i><span class="long">ANNOUNCED</span></span>`;
-	if (s.certainty === "likely") out += `<span class="flag-pill likely" title="Holodex marks this as likely, not confirmed">LIKELY</span>`;
-	if (s.guests && s.guests.length) {
-		out += `<span class="flag-pill guest" title="Your talents in this stream: ${esc(s.guests.join(", "))}"><i class="fa fa-user-plus"></i>WITH ${esc(s.guests.slice(0, 2).map(shortName).join(", "))}${s.guests.length > 2 ? ` +${s.guests.length - 2}` : ""}</span>`;
-	}
-	const mem = collabMembers(s);
-	const g = collabGroups(), num = g.byKey[s.key];
-	if (mem.length && !(s.guests && s.guests.length)) {
-		const names = mem.map(x => x[1]).filter(Boolean);
-		const short = names.map(shortName);
-		out += `<span class="flag-pill collab" ${num ? `style="background:${COLLAB_COLORS[(num - 1) % COLLAB_COLORS.length]}"` : ""} title="Collab with: ${esc(names.join(", "))}${num ? ` - cards with the same colour are POVs of this collab` : ""}"><i class="fa fa-users"></i>COLLAB${num ? " " + num : ""} &middot; ${esc(short.slice(0, 2).join(", "))}${short.length > 2 ? ` +${short.length - 2}` : ""}</span>`;
-	} else if (num) {
-		out += `<span class="flag-pill collab" style="background:${COLLAB_COLORS[(num - 1) % COLLAB_COLORS.length]}" title="POV of collab ${num}"><i class="fa fa-users"></i>COLLAB ${num}</span>`;
-	}
-	if (num && s.status === "live") {
-		const live = (g.members[num] || []).filter(k => { const x = S.monitor.streams.find(y => y.key === k); return x && x.status === "live"; });
-		if (live.length > 1) out += `<button type="button" class="flag-pill btn-pov" data-action="collab-povs" data-group="${num}" title="Watch all ${live.length} POVs together in Multi-stream"><i class="fa fa-object-group"></i>${live.length} POVs</button>`;
-	}
-	return out;
-}
 ACTIONS["collab-povs"] = el => {
 	const g = collabGroups(), keys = (g.members[el.dataset.group] || []).filter(k => { const x = S.monitor.streams.find(y => y.key === k); return x && x.status === "live"; });
-	if (keys.length < 2 || typeof openCollabDialog !== "function") return;
+	if (keys.length < 2) return;
 	resetCollabSel();
 	S.collabSel = { active: false, keys, addTo: null };
 	S.collabDlg = null;
@@ -386,7 +363,7 @@ onEvt("wiki", data => {
 });
 onEvt("wiki-activity", data => {
 	S.wikiActivity = data;
-	if (typeof refreshActivity === "function") refreshActivity();
+	refreshActivity();
 });
 addHook("holodexRow", html => {
 	const a = S.wikiActivity;

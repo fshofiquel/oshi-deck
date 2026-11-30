@@ -181,8 +181,7 @@ ACTIONS["unfollow-talent"] = async () => {
 	closeModal();
 	if (!keys.length) return;
 	for (const k of keys) {
-		const at = k.indexOf(":");
-		S.follows = await api().unfollow(k.slice(0, at), k.slice(at + 1));
+		S.follows = await api().unfollow(...splitKey(k));
 	}
 	toast(`Unfollowed ${keys.length} channel${keys.length > 1 ? "s" : ""}`);
 	render(false);

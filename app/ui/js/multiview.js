@@ -55,7 +55,7 @@ ACTIONS["collab-go"] = async (el, e) => {
 // collab POVs: the live, pickable streams in the same collab group as this channel's live stream
 function mvPovsOf(channelKey) {
 	const s = S.monitor.streams.find(x => x.channel_key === channelKey && x.status === "live");
-	if (!s || typeof collabGroups !== "function") return [];
+	if (!s) return [];
 	const g = collabGroups(), num = g.byKey[s.key];
 	if (!num) return [];
 	return S.monitor.streams.filter(x => g.byKey[x.key] === num && collabPickable(x));
@@ -67,11 +67,10 @@ addHook("talentMenuItems", (items, key, name) => {
 
 // live oshi together
 function mvLiveOshi() {
-	if (typeof oshiTier !== "function") return [];
 	const best = new Map();                  // one stream per talent (their highest-viewer live one)
 	for (const s of S.monitor.streams) {
 		if (s.status !== "live" || !collabPickable(s) || !oshiTier(s.channel_key)) continue;
-		const t = typeof canonicalKey === "function" ? canonicalKey(s.channel_key) : s.channel_key;
+		const t = canonicalKey(s.channel_key);
 		if (!best.has(t) || (s.viewers || 0) > (best.get(t).viewers || 0)) best.set(t, s);
 	}
 	return [...best.values()].sort((a, b) => oshiTier(b.channel_key) - oshiTier(a.channel_key));
@@ -112,7 +111,7 @@ ACTIONS["mv-add"] = el => {
 };
 addHook("page:talent", (html, p) => {
 	const d = S.tp && S.tp.data;
-	const keys = typeof tpKeys === "function" ? tpKeys(p.key || "", d) : [p.key];
+	const keys = tpKeys(p.key || "", d);
 	const btns = mvTalentButtons(keys);
 	return btns ? html.replace(/(<h3 class="tp-h live">[\s\S]*?<\/h3>)/, (m) => m + btns) : html;
 });

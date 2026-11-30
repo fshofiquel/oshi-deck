@@ -176,7 +176,7 @@ function renderSettings(p) {
 		<fieldset><legend>Blocked channels</legend>
 			${row("fa-ban", "Blocked", "Never shown in your lists or notified - e.g. channels Holodex finds your talents guesting on, or collab partners you don't want to see. Block a channel by right-clicking its stream card.",
 			(S.settings.blocked_channels || []).length
-				? `<ul class="blocked-list">${S.settings.blocked_channels.map(b => `<li><span>${esc(b.name || b.key)}</span><small>${esc(b.key.split(":")[0])}</small><button type="button" class="btn btn-default small" data-action="unblock-channel" data-key="${esc(b.key)}">Unblock</button></li>`).join("")}</ul>`
+				? `<ul class="blocked-list">${S.settings.blocked_channels.map(b => `<li><span>${esc(b.name || b.key)}</span><small>${esc(splitKey(b.key)[0])}</small><button type="button" class="btn btn-default small" data-action="unblock-channel" data-key="${esc(b.key)}">Unblock</button></li>`).join("")}</ul>`
 				: `<div class="hint">No blocked channels.</div>`)}
 		</fieldset>
 		<fieldset><legend>Import</legend>

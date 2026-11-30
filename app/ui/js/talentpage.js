@@ -8,7 +8,7 @@ S.tp = { key: null, data: null, loading: false, postsAsked: false };
 
 function tpKeys(key, d) {
 	if (d && Array.isArray(d.keys) && d.keys.length) return d.keys;
-	const main = typeof canonicalKey === "function" ? canonicalKey(key) : key;
+	const main = canonicalKey(key);
 	return (S.talentGroups && S.talentGroups[main]) || [key];
 }
 
@@ -51,9 +51,9 @@ function tpDates(prof) {
 
 function tpHeader(main, keys, d, name, f) {
 	const prof = d && d.profile;
-	const av = typeof avatarFor === "function" ? avatarFor(main, f.avatar) : f.avatar;
-	const logo = typeof talentLogoImg === "function" ? talentLogoImg(main, name, "tp-logo") : "";
-	const g = channelGroup(ytIdOf({ channel_key: main, provider: main.slice(0, main.indexOf(":")), channel_id: main.slice(main.indexOf(":") + 1) }));
+	const av = avatarFor(main, f.avatar);
+	const logo = talentLogoImg(main, name, "tp-logo");
+	const g = channelGroup(ytIdOf({ channel_key: main, provider: splitKey(main)[0], channel_id: splitKey(main)[1] }));
 	const gl = g && groupLogo(g);
 	const mark = S.wiki && S.wiki[main] && S.wiki[main].emoji;
 	const pl = (S.monitor.channel_langs || {})[main];
@@ -65,10 +65,10 @@ function tpHeader(main, keys, d, name, f) {
 	return `<header class="tp-head" data-context="channel" data-provider="${esc(f.provider || "")}" data-id="${esc(f.id || "")}" data-name="${esc(name)}" data-handle="${esc(f.handle || "")}">
 		${av ? `<img class="tp-av" src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<div class="tp-av"></div>`}
 		<div class="tp-title">
-			<h2>${logo || esc(name)}${logo ? ` <span class="tp-name">${esc(name)}</span>` : ""}${prof && prof.name_native ? ` <small>${esc(prof.name_native)}</small>` : ""}${typeof oshiStarsHtml === "function" && follows.length ? oshiStarsHtml(main) : ""}</h2>
+			<h2>${logo || esc(name)}${logo ? ` <span class="tp-name">${esc(name)}</span>` : ""}${prof && prof.name_native ? ` <small>${esc(prof.name_native)}</small>` : ""}${follows.length ? oshiStarsHtml(main) : ""}</h2>
 			<div class="tp-meta">
 				${g ? `<span class="tp-group">${gl ? `<img class="group-logo ${gl.dark ? "dark" : ""}" src="${esc(gl.src)}" alt="">` : ""}${esc(g.org ? g.org + " › " : "")}${esc(g.label)}</span>` : ""}
-				${mark ? `<span class="tp-mark" title="Oshi mark">${typeof oshiMarkHtml === "function" ? oshiMarkHtml(mark) : esc(mark)}</span>` : ""}
+				${mark ? `<span class="tp-mark" title="Oshi mark">${oshiMarkHtml(mark)}</span>` : ""}
 				${pl && pl.langs ? `<span class="tp-langs"><i class="fa fa-language"></i> ${esc(pl.langs.map(x => (typeof LANG_NAMES !== "undefined" && LANG_NAMES[x]) || x).join(", "))}</span>` : ""}
 				${grad ? `<span class="grad-badge" title="${esc(grad)}"><i class="fa fa-graduation-cap"></i> Graduated</span>` : ""}
 			</div>
@@ -98,12 +98,12 @@ function tpNow(keys, d) {
 	if (live.length) html += `<h3 class="tp-h live"><i class="fa fa-circle"></i> Live now</h3><ul class="content-list streams">${live.map(streamItem).join("")}</ul>`;
 	if (up.length) html += `<h3 class="tp-h">Coming up</h3><ul class="cal-streams">${up.slice(0, 3).map(calStreamRow).join("")}</ul>`;
 	// their latest posts (from the Posts feed; read-only here - nothing is marked as seen)
-	if (typeof feedPosts === "function" && S.tweets && S.tweets.posts !== null && S.tweets.list !== null) {
+	if (S.tweets && S.tweets.posts !== null && S.tweets.list !== null) {
 		const ks = new Set(keys);
 		const posts = feedPosts().filter(x => ks.has(x.key)).slice(0, 3);
 		if (posts.length) html += `<h3 class="tp-h">Latest posts</h3><ul class="tp-posts">${posts.map(x => `<li data-action="open-url" data-url="${esc(x.url || "")}" title="${esc(x.kind === "x" ? "Open on X" : "Open on YouTube")}">
 			<i class="fa ${x.kind === "x" ? "fa-twitter" : "fa-youtube-play"}"></i><span class="tp-ptext">${esc((x.text || (x.media && x.media.length ? "(media)" : "")).slice(0, 160))}</span>
-			<span class="tp-pwhen">${esc(typeof tweetAgo === "function" ? tweetAgo(x.date) : "")}</span></li>`).join("")}</ul>`;
+			<span class="tp-pwhen">${esc(tweetAgo(x.date))}</span></li>`).join("")}</ul>`;
 	}
 	return `<section class="tp-now">${html}</section>`;
 }
@@ -112,7 +112,7 @@ function tpNow(keys, d) {
 // for its state: own filter, no seen marks / "Where you left off", the Posts page's filters untouched
 const TP_POSTS_PAGE = 40;
 function tpPosts(keys) {
-	if (!S.tweets || S.tweets.posts === null || S.tweets.list === null || typeof talentFeedItems !== "function")
+	if (!S.tweets || S.tweets.posts === null || S.tweets.list === null)
 		return `<div class="loading-big"><span class="spinner"></span></div>`;
 	const st = S.tp.posts || (S.tp.posts = { src: "", shown: TP_POSTS_PAGE });
 	const all = talentFeedItems(keys);
@@ -145,7 +145,7 @@ function tpVideoAttrs(v, start) {
 }
 function tpVideoTile(v, sub) {
 	return `<figure class="tp-clip" ${tpVideoAttrs(v)} title="${esc(v.title || "")}"><div class="tp-cthumb"><img src="${esc(v.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">${v.duration ? `<span>${tpDur(v.duration)}</span>` : ""}</div>
-		<figcaption>${esc(v.title || "")}<small>${esc(sub || "")}${v.date ? ` &middot; ${esc(typeof tweetAgo === "function" ? tweetAgo(v.date) : "")}` : ""}</small></figcaption></figure>`;
+		<figcaption>${esc(v.title || "")}<small>${esc(sub || "")}${v.date ? ` &middot; ${esc(tweetAgo(v.date))}` : ""}</small></figcaption></figure>`;
 }
 function tpMedia(main) {
 	tpMediaLoad(main, false);
@@ -157,7 +157,7 @@ function tpMedia(main) {
 	if (!d.holodex) html += `<p class="cal-empty"><i class="fa fa-info-circle"></i> Fan clips, collabs and setlists come from Holodex - add your Holodex key in Settings &rsaquo; Accounts &amp; keys.</p>`;
 	if ((d.setlists || []).length) {
 		html += `<h3 class="tp-h">Songs <small>setlists from Holodex - click a song to play from there</small></h3>` + d.setlists.map(sl =>
-			`<details class="tp-setlist" ${d.setlists.indexOf(sl) === 0 ? "open" : ""}><summary><b>${esc(sl.title)}</b> <small>${esc(typeof tweetAgo === "function" ? tweetAgo(sl.date) : "")} &middot; ${sl.songs.length} songs</small></summary>
+			`<details class="tp-setlist" ${d.setlists.indexOf(sl) === 0 ? "open" : ""}><summary><b>${esc(sl.title)}</b> <small>${esc(tweetAgo(sl.date))} &middot; ${sl.songs.length} songs</small></summary>
 			<ol>${sl.songs.map(s => `<li ${tpVideoAttrs(sl, s.start)}><span class="tp-at">${tpDur(s.start)}</span> <b>${esc(s.name)}</b>${s.artist ? ` <small>${esc(s.artist)}</small>` : ""}</li>`).join("")}</ol></details>`).join("");
 	}
 	if ((d.clips || []).length) html += `<h3 class="tp-h">Fan clips <small>English, from Holodex</small></h3><div class="tp-clips">${d.clips.map(v => tpVideoTile(v, v.channel)).join("")}</div>`;
@@ -171,7 +171,7 @@ function tpMedia(main) {
 // Streams tab: upcoming + the last 60 days, per account if they have several, by day, 30 past streams at a time
 const TP_PAGE = 30;
 function tpDayKey(ts) { const d = new Date((ts || 0) * 1000); return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); }
-function tpDayLabel(ts) { return typeof postDay === "function" ? postDay(ts) : new Date((ts || 0) * 1000).toLocaleDateString(); }
+function tpDayLabel(ts) { return postDay(ts); }
 function tpRowsByDay(list, when) {
 	let html = "", day = "";
 	for (const s of list) {
@@ -211,11 +211,11 @@ function tpAccounts(main, keys, d) {
 	const rows = follows.map(x => {
 		const k = `${x.provider}:${x.id}`, st = status[k] || "";
 		return `<div class="talent-platform" data-action="open-url" data-url="${esc(channelUrl(x.provider, x.id, x.handle))}" title="${esc(channelUrl(x.provider, x.id, x.handle))}">
-			${typeof platIcon === "function" ? platIcon(x.provider) : `<i class="fa ${providerIcon(x.provider)}"></i>`}
+			${platIcon(x.provider)}
 			<span class="tp-name">${esc(x.name || x.id)}</span>${x.handle ? ` <small>${esc(x.handle)}</small>` : ""}
 			<span class="tp-off ${esc(st)}">${st === "live" ? "Live" : st === "upcoming" ? "Scheduled" : esc(providerName(x.provider))}</span></div>`;
 	}).join("");
-	const extra = typeof extraRows === "function" ? extraRows(keys) : "";
+	const extra = extraRows(keys);
 	return `<h3 class="tp-h">Accounts</h3><div class="tp-accounts">${rows}${extra}</div>`;
 }
 
@@ -291,13 +291,13 @@ const TP_TABS = [["streams", "Streams"], ["posts", "Posts"], ["clips", "Clips & 
 function renderTalent(p) {
 	const key = p.key || "";
 	if (S.tp.key !== key) loadTalentPage(key);
-	if (!S.tp.postsAsked && typeof loadTweets === "function" && S.tweets && S.tweets.posts === null) {
+	if (!S.tp.postsAsked && S.tweets && S.tweets.posts === null) {
 		S.tp.postsAsked = true;
 		Promise.resolve(loadTweets(false)).then(() => { if (S.route.name === "talent") render(false); }).catch(() => {});
 	}
 	const d = S.tp.key === key ? S.tp.data : null;
 	const keys = tpKeys(key, d);
-	const main = (d && d.main) || (typeof canonicalKey === "function" ? canonicalKey(key) : key);
+	const main = (d && d.main) || (canonicalKey(key));
 	const f = followOf(main) || followOf(key) || ((d && d.follows && d.follows[0]) || {});
 	const name = (d && d.profile && d.profile.name) || f.name || key;
 	const tab = TP_TABS.some(t => t[0] === p.tab) ? p.tab : "streams";
@@ -319,7 +319,7 @@ ROUTES["profile"] = function (p) {
 };
 
 Object.assign(ACTIONS, {
-	"open-talent": el => { const k = el.dataset.key; if (k) go("talent", { key: typeof canonicalKey === "function" ? canonicalKey(k) : k }); },
+	"open-talent": el => { const k = el.dataset.key; if (k) go("talent", { key: canonicalKey(k) }); },
 	"tp-play": el => {
 		const vid = el.dataset.vid;
 		if (!vid) return;
@@ -334,7 +334,7 @@ Object.assign(ACTIONS, {
 	"tp-tab": el => { S.route.params = Object.assign({}, S.route.params, { tab: el.dataset.tab }); render(false); },
 	"tp-unfollow": () => {
 		const d = S.tp.data, f = (d && d.follows && d.follows[0]) || followOf(S.route.params.key);
-		if (f && typeof unfollowFlow === "function") unfollowFlow(f, null);
+		if (f) unfollowFlow(f, null);
 	},
 });
 
@@ -354,12 +354,12 @@ onEvt("outfits", data => { if (S.tweets) S.tweets.outfits = (data && data.news) 
  * collab guest, a search result): what it did before (their channel page / the browser). */
 function talentKeyFor(raw) {
 	if (!raw) return null;
-	const key = typeof canonicalKey === "function" ? canonicalKey(raw) : raw;
+	const key = canonicalKey(raw);
 	return followOf(key) || followOf(raw) ? key : null;
 }
 function rawKeyFromEl(el) {
 	const s = streamFromEl(el);
-	if (s) return typeof channelKeyOf === "function" ? channelKeyOf(s) : s.channel_key;
+	if (s) return channelKeyOf(s);
 	const c = channelFromEl(el);
 	return c ? `${c.provider}:${c.id}` : (el.dataset && el.dataset.key) || null;
 }

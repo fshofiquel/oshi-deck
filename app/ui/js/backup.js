@@ -79,7 +79,7 @@ Object.assign(ACTIONS, {
 		const path = await api().pick_folder(S.draft.backup_dir || "");
 		if (path) {
 			S.draft.backup_dir = path;
-			if (typeof settingsDirtyUpdate === "function") settingsDirtyUpdate();
+			settingsDirtyUpdate();
 			render(false);
 		}
 	},

@@ -22,7 +22,7 @@ function hoverTalentHtml(key, p) {
 	const fan = p && (p.fields || []).find(x => /^fan ?name$/i.test(x.label));
 	if (fan) rows.push(`<span><i class="fa fa-heart"></i>${esc(fan.value)}</span>`);
 	const mark = (S.wiki[key] && S.wiki[key].emoji) || (p && ((p.fields || []).find(x => /fan ?mark|oshi ?mark/i.test(x.label)) || {}).value);
-	if (mark) rows.push(`<span class="hover-mark" title="Oshi mark">${typeof oshiMarkHtml === "function" ? oshiMarkHtml(mark) : esc(mark)}</span>`);
+	if (mark) rows.push(`<span class="hover-mark" title="Oshi mark">${oshiMarkHtml(mark)}</span>`);
 	const today = new Date();
 	if (p && p.birthday) {
 		const n = daysUntil(nextDate(p.birthday.month, p.birthday.day, today));
@@ -39,13 +39,13 @@ function hoverTalentHtml(key, p) {
 function hoverCollabHtml(s) {
 	const parts = [];
 	// everyone in it, each with picture + full name (no "+N" here - this is where the names are read)
-	const people = typeof collabPeople === "function" ? collabPeople(s) : [];
+	const people = collabPeople(s);
 	if (people.length) {
 		parts.push(`<div class="hc-label"><i class="fa fa-users"></i>With ${people.length} ${people.length === 1 ? "talent" : "talents"}</div>
 			<div class="hc-people">${people.map(p => `<span class="hc-person">${p.avatar
 				? `<img src="${esc(p.avatar)}" alt="" referrerpolicy="no-referrer">` : `<i class="fa fa-user-circle"></i>`}${esc(p.name)}</span>`).join("")}</div>`);
 	}
-	if (typeof collabGroups === "function") {
+	{
 		const g = collabGroups(), num = g.byKey[s.key];
 		const povs = num ? (g.members[num] || []).filter(k => k !== s.key)
 			.map(k => S.monitor.streams.find(x => x.key === k)).filter(x => x && x.status === "live") : [];
@@ -59,11 +59,11 @@ addHook("showHoverCard", (_, li) => {
 	const s = streamFromEl(li);
 	if (!card || !s) return;
 	card.dataset.key = s.key;
-	const key = typeof canonicalKey === "function" ? canonicalKey(channelKeyOf(s)) : channelKeyOf(s);
+	const key = canonicalKey(channelKeyOf(s));
 	// the stream: language + all its tags, right under the title
 	const lang = s.lang && LANG_NAMES[s.lang] ? `<span class="flag-pill lang" title="${esc(LANG_NAMES[s.lang])} stream${s.lang_unusual ? " (not their usual language)" : ""}"><i class="fa fa-language"></i>${LANG_LABELS[s.lang]}</span>` : "";
 	// the collab's people are listed in full further down (the card's short "A, B +2" pill isn't repeated)
-	const pills = lang + flagPills(streamFlags(s)) + (typeof statusPills === "function" ? statusPills(s) : "");
+	const pills = lang + flagPills(streamFlags(s)) + (statusPills(s));
 	const title = card.querySelector(".title");
 	if (title && pills) title.insertAdjacentHTML("afterend", `<div class="hover-pills">${pills}</div>`);
 	// who else is in it

@@ -248,7 +248,7 @@ function postMenu(p, target) {
 	items.push({ icon: "fa-external-link", label: "Open on " + where, run: () => api().open_url(p.url) });
 	if (p.kind === "x") items.push({ icon: "fa-comments-o", label: "Show replies", run: () => api().open_x_page(p.url) });
 	if (needsTranslate(p) && !S.translations[p.id]) items.push({ icon: "fa-language", label: "Translate", run: () => ACTIONS["post-translate"]({ dataset: { id: p.id } }) });
-	const tk = typeof talentKeyFor === "function" && talentKeyFor(p.key);         // js/talentpage.js
+	const tk = talentKeyFor(p.key);         // js/talentpage.js
 	if (tk) items.unshift({ icon: "fa-id-card-o", label: "Open talent page", run: () => go("talent", { key: tk }) }, "-");
 	return items;
 }

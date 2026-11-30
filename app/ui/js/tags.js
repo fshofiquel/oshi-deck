@@ -36,7 +36,7 @@ function channelGroup(cid) {
 // the YouTube channel behind a stream - also for a talent's streams on other platforms
 function ytIdOf(s) {
 	// a talent's Twitch channel uses its main (YouTube) channel's data (js/talentlink.js)
-	const k = (typeof canonicalKey === "function" ? canonicalKey(s && s.channel_key) : s && s.channel_key) || "";
+	const k = (canonicalKey(s && s.channel_key) && s.channel_key) || "";
 	if (k.startsWith("youtube:")) return k.slice(8);
 	return s && s.provider === "youtube" ? s.channel_id : null;
 }

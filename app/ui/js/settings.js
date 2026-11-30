@@ -181,7 +181,7 @@ document.addEventListener("input", e => {
 	bodyEl.innerHTML = S.settingsQuery.trim() ? settingsSearchResults(rows, order, S.settingsQuery)
 		: (tab === "accounts" ? settingsBadges() : "") + settingsTabBody(tab, rows, "");
 	$$(".content-settings .sub-menu li").forEach(li => li.classList.toggle("active", !S.settingsQuery.trim() && li.dataset.tab === tab));
-	if (typeof bindImages === "function") bindImages(bodyEl);
+	bindImages(bodyEl);
 });
 ACTIONS["settings-jump"] = el => {
 	const sec = $$("#settings-body section.settings-row").find(s => { const p = s.querySelector("p"); return p && p.textContent.trim() === el.dataset.row; });

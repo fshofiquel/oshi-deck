@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.41.2 - 2026-11-30
+- Under the hood (code audit, the rest of step 4): shared helpers for channel keys, times and dates instead of copies in several files; an unused part and ~30 leftover safety checks from before 1.40.3 removed. Nothing looks or works differently.
+
 ## 1.41.1 - 2026-11-30
 - Fixed: **Oshi only** on Talents also filtered Streams and Upcoming after you left the page (and replaced the tag filter you had picked) - it now only applies to the Talents list.
 - If the log files can't be saved when the app closes, the reason is written to data/logs-save-error.txt.

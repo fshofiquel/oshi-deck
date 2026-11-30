@@ -9,7 +9,7 @@ S.myday = { dates: null, at: 0 };
 
 function oshiTier(key) {
 	if (!S.oshi || !key) return 0;
-	const main = typeof canonicalKey === "function" ? canonicalKey(key) : key;
+	const main = canonicalKey(key);
 	return S.oshi[main] || S.oshi[key] || 0;
 }
 async function loadOshi() {
@@ -24,7 +24,7 @@ function oshiStarsHtml(key) {
 }
 // Talents list: each talent's stars (set them right there; faint until hovered when not an oshi) + "Oshi only"
 addHook("channelItem", (html, c, opts) => {
-	if (!c || (opts && opts.search) || S.route.name !== "user.followedChannels" || !S.oshi || typeof talentKeyFor !== "function") return html;
+	if (!c || (opts && opts.search) || S.route.name !== "user.followedChannels" || !S.oshi) return html;
 	const k = talentKeyFor(followKey(c));
 	if (!k) return html;
 	return html.replace("</header>", () => `<span class="ci-oshi ${oshiTier(k) ? "" : "none"}">${oshiStarsHtml(k)}</span></header>`);
@@ -37,7 +37,7 @@ addHook("providerFilterButtons", html => {
 // its own switch (not the shared tag filter): only the Talents list, and your tag filter stays as it was
 ACTIONS["oshi-only"] = () => { S.oshiOnly = !S.oshiOnly; render(false); };
 ACTIONS["oshi-set"] = async el => {
-	const key = typeof canonicalKey === "function" ? canonicalKey(el.dataset.key) : el.dataset.key;
+	const key = canonicalKey(el.dataset.key);
 	const tier = +el.dataset.tier || 0;
 	try { S.oshi = await api().set_oshi(key, tier); } catch (e) { toast("Couldn't save it"); return; }
 	toast(tier ? `Oshi: ${"★".repeat(tier)}` : "Not an oshi any more");
@@ -46,7 +46,7 @@ ACTIONS["oshi-set"] = async el => {
 
 // right-click: set the stars
 addHook("talentMenuItems", (items, key, name) => {
-	const main = typeof talentKeyFor === "function" ? talentKeyFor(key) : null;
+	const main = talentKeyFor(key);
 	if (!main) return items;
 	const t = oshiTier(main);
 	const set = n => () => ACTIONS["oshi-set"]({ dataset: { key: main, tier: String(n) } });
@@ -106,7 +106,7 @@ function renderMyDay() {
 	const later = all.filter(s => s.status === "upcoming" && s.scheduled_at && s.scheduled_at < endOfDay)
 		.sort((a, b) => (a.scheduled_at || 0) - (b.scheduled_at || 0));
 	const dates = S.myday.dates;
-	const todayKey = `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, "0")}-${String(d0.getDate()).padStart(2, "0")}`;
+	const todayKey = dayKey(d0);
 	const dateRow = x => {
 		const what = x.kind === "birthday" ? `<i class="fa fa-birthday-cake"></i> Birthday` : x.kind === "anniversary" ? `<i class="fa fa-star"></i> ${ordinal(x.years || 0)} anniversary` : `<i class="fa fa-star"></i> Debut`;
 		const when = x.date === todayKey ? "today" : inDays(daysUntil(fromDayKey(x.date)));
@@ -121,7 +121,7 @@ function renderMyDay() {
 		const l = mine.find(s => s.status === "live");
 		const next = mine.filter(s => s.status === "upcoming").sort((a, b) => (a.scheduled_at || 0) - (b.scheduled_at || 0))[0];
 		const f = followOf(k) || {};
-		const av = typeof avatarFor === "function" ? avatarFor(k, f.avatar) : f.avatar;
+		const av = avatarFor(k, f.avatar);
 		const status = l ? `<span class="md-live">LIVE</span> ${esc(l.title || "")}` : next ? `Next: ${esc(fmtDate(next.scheduled_at))}` : `<span class="md-quiet">Nothing scheduled</span>`;
 		return `<li class="md-oshi" data-action="open-talent" data-key="${esc(k)}">${av ? `<img src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<span class="md-av"></span>`}
 			<b>${esc(f.name || k)}</b><i class="fa fa-star oshi-badge t${S.oshi[k]}"></i><span class="md-status">${status}</span></li>`;

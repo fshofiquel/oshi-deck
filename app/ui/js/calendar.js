@@ -12,8 +12,6 @@ S.profile = { key: null, data: null, past: null, loading: false };
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
-function pad2(n) { return String(n).padStart(2, "0"); }
-function dayKey(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
 function fromDayKey(k) { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); }
 function hhmm(t) { if (!t) return "--:--"; const d = new Date(t * 1000); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
 function ordinal(n) { const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" })[n % 10] || "th"; return n + s; }
@@ -167,9 +165,9 @@ Object.assign(ACTIONS, {
 		if (s.url) api().open_url(s.url);
 	},
 	"open-profile": el => {
-		const key = typeof canonicalKey === "function" ? canonicalKey(el.dataset.key) : el.dataset.key;
+		const key = canonicalKey(el.dataset.key);
 		if (key && S.profileKeys[key]) { S.profile.key = null; return go("profile", { key }); }      // fresh data
-		const i = (key || "").indexOf(":"), provider = key.slice(0, i), id = key.slice(i + 1);
+		const [provider, id] = splitKey(key);
 		if (provider === "youtube" && id) return go("channel", { id, tab: "streams" });
 		// no profile, not YouTube (Twitch...): the channel / stream in the browser
 		const s = streamFromEl(el), f = key && followOf(key);
@@ -220,7 +218,7 @@ function profileParts(d, key) {
 		facts.push(`<tr><th>Debut</th><td>${esc(dd.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" }))}
 			${years > 0 ? `<span class="soon">${ordinal(years)} anniversary ${inDays(n)}</span>` : ""}${srcBadge(d.debut.src)}</td></tr>`);
 	}
-	const g = channelGroup(ytIdOf({ channel_key: key, provider: key.slice(0, key.indexOf(":")), channel_id: key.slice(key.indexOf(":") + 1) }));
+	const g = channelGroup(ytIdOf({ channel_key: key, provider: splitKey(key)[0], channel_id: splitKey(key)[1] }));
 	const logo = g && groupLogo(g);
 	if (g) facts.push(`<tr><th>Group</th><td>${logo ? `<img class="group-logo ${logo.dark ? "dark" : ""}" src="${esc(logo.src)}" alt="">` : ""}${esc(g.org ? g.org + " › " : "")}${esc(g.label)}</td></tr>`);
 	const pl = (S.monitor.channel_langs || {})[key];
@@ -253,7 +251,7 @@ function renderProfile(p) {
 	const streamsHtml = nowList.length || (S.profile.past || []).length
 		? `<ul class="cal-streams">${nowList.map(calStreamRow).join("")}${(S.profile.past || []).map(calStreamRow).join("")}</ul>`
 		: `<p class="cal-empty">No streams recorded yet (the history starts with version 1.17).</p>`;
-	const provider = key.slice(0, key.indexOf(":")), id = key.slice(key.indexOf(":") + 1);
+	const [provider, id] = splitKey(key);
 	return `<header data-context="channel" data-provider="${esc(provider)}" data-id="${esc(id)}" data-name="${esc(d.name || f.name || "")}" data-handle="${esc(f.handle || "")}"><h2>${esc(d.name || f.name || key)}${d.name_native ? ` <small>${esc(d.name_native)}</small>` : ""}</h2>
 		${quickBar((provider === "youtube" ? `<button type="button" class="btn btn-default icon-and-text" data-action="profile-channel" data-id="${esc(id)}"><i class="fa fa-youtube-play"></i>Channel videos</button>` : ""))}</header>
 		<div class="profile">
@@ -277,7 +275,7 @@ ACTIONS["open-channel"] = el => {
 	const s = streamFromEl(el);
 	const c = s ? null : channelFromEl(el);
 	const raw = s ? channelKeyOf(s) : c ? `${c.provider}:${c.id}` : null;
-	const key = typeof canonicalKey === "function" ? canonicalKey(raw) : raw;      // Twitch -> the talent's main channel
+	const key = canonicalKey(raw);      // Twitch -> the talent's main channel
 	if (key && S.profileKeys[key]) { S.profile.key = null; return go("profile", { key }); }
 	return _openChannelNoProfile(el);
 };

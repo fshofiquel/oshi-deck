@@ -74,7 +74,7 @@ function tweetText(t) {
 	// links clickable, the rest as plain text (escaped first)
 	return esc(t || "").replace(/https?:\/\/[^\s<]+?(?=&quot;|&#39;|[\s<]|$)/g, u => `<a data-action="open-url" data-url="${u}">${u.replace(/^https?:\/\//, "").slice(0, 40)}${u.length > 48 ? "..." : ""}</a>`).replace(/\n/g, "<br>");
 }
-function postOrg(p) { const k = p.key || ""; return (S.tags.channels[k.slice(k.indexOf(":") + 1)] || {}).org || ""; }
+function postOrg(p) { return (S.tags.channels[splitKey(p.key)[1]] || {}).org || ""; }
 function postDay(ts) {
 	const d = new Date(ts * 1000), t = new Date();
 	const day = x => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
@@ -177,9 +177,9 @@ function countsRow(p) {
 // one post (a tweet or a YouTube post); o.next / o.cont draw the thread connector above / below the avatar
 function postHtml(p, o = {}) {
 	const f = followOf(p.key || "") || {};
-	const av = typeof avatarFor === "function" ? avatarFor(p.key || "", f.avatar) : f.avatar;
+	const av = avatarFor(p.key || "", f.avatar);
 	const name = p.name || f.name || p.handle || "";
-	const logo = typeof talentLogoImg === "function" ? talentLogoImg(p.key || "", name, "fd-logo") : "";
+	const logo = talentLogoImg(p.key || "", name, "fd-logo");
 	const src = p.kind === "x" ? `<span class="fd-src x" title="A tweet on X"><i class="fa fa-twitter"></i></span>`
 		: p.kind === "outfit" ? `<span class="fd-src outfit" title="A new outfit (from the wiki)"><i class="fa fa-magic"></i> New outfit</span>`
 		: `<span class="fd-src yt" title="A YouTube community post"><i class="fa fa-youtube-play"></i></span>`;

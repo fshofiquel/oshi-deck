@@ -51,7 +51,7 @@ function renderFollowedChannels() {
 		return 2;
 	};
 	let list = filtered(S.follows);
-	if (typeof mergeTalents === "function") list = mergeTalents(list);     // one entry per talent
+	list = mergeTalents(list);     // one entry per talent
 	if (S.channelSort === "added") list = list.slice().sort((a, b) => (b.added || 0) - (a.added || 0));
 	else if (S.channelSort === "name") list = list.slice().sort((a, b) => (a.name || "").localeCompare(b.name || ""));
 	else list = list.slice().sort((a, b) => rank(a) - rank(b) || (a.name || "").localeCompare(b.name || ""));

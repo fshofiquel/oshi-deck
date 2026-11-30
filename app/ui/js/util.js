@@ -30,19 +30,24 @@ function fmtViewers(n) {
 	if (n >= 1e3) return (n / 1e3).toFixed(1).replace(/\.0$/, "") + "k";
 	return String(n);
 }
+function pad2(n) { return String(n).padStart(2, "0"); }
+function dayKey(d) { return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }      // "2026-03-07", local time
+// "provider:id" key -> [provider, id]. Split at the FIRST ":" (ids can hold ":" too, e.g. "x:space:1ABC")
+function splitKey(key) {
+	const k = key || "", i = k.indexOf(":");
+	return i < 0 ? ["", k] : [k.slice(0, i), k.slice(i + 1)];
+}
+function hmText(m) { const h = Math.floor(m / 60); return h ? `${h}h${pad2(m % 60)}m` : `${m}m`; }      // minutes -> "8h50m" / "12m"
 function hoursFromNow(ts) {               // Twitch GUI's hours-from-now helper: "8h50m"
 	if (!ts) return "?";
-	const m = Math.max(0, Math.floor((Date.now() / 1000 - ts) / 60));
-	const h = Math.floor(m / 60);
-	return h ? `${h}h${String(m % 60).padStart(2, "0")}m` : `${m}m`;
+	return hmText(Math.max(0, Math.floor((Date.now() / 1000 - ts) / 60)));
 }
 function timeUntil(ts) {
 	if (!ts) return "";
 	const d = Math.round((ts - Date.now() / 1000) / 60);
 	if (d <= 0) return "starting soon";
 	if (d >= 48 * 60) return `in ${Math.round(d / 1440)}d`;
-	const h = Math.floor(d / 60), m = d % 60;
-	return "in " + (h ? `${h}h${String(m).padStart(2, "0")}m` : `${m}m`);
+	return "in " + hmText(d);
 }
 function fmtDate(ts, withDate = true) {
 	if (!ts) return "";
