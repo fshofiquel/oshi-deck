@@ -104,7 +104,7 @@ function feedFiltersBase(items) {
 	const chip = ([id, label, icon]) => {
 		const n = id ? items.filter(it => itemPosts(it).some(SRC_TEST[id])).length : items.length;
 		if (id === "members" && !n) return "";
-		return `<button type="button" class="tw-chip ${S.tweets.src === id ? "on" : ""}" data-action="tw-src" data-src="${id}">${icon ? `<i class="fa ${icon}"></i> ` : ""}${label} <small>${n}</small></button>`;
+		return fchip(`src-${id || "all"}${id ? "" : " all"}`, `data-action="tw-src" data-src="${id}"`, `${icon ? `<i class="fa ${icon}"></i>` : ""}${label} <small>${n}</small>`, S.tweets.src === id);
 	};
 	return SRC_CHIPS.map(chip).join("");
 }
@@ -167,8 +167,8 @@ function renderTweets() {
 	const counts = {};
 	items.forEach(it => { const o = postOrg(it); if (o) counts[o] = (counts[o] || 0) + 1; });
 	const orgChips = Object.keys(counts).length > 1 ? `<div class="tw-chips orgs">
-		<button type="button" class="tw-chip ${S.tweets.org ? "" : "on"}" data-action="tw-org" data-org="">All companies</button>
-		${Object.keys(counts).sort().map(o => `<button type="button" class="tw-chip ${S.tweets.org === o ? "on" : ""}" data-action="tw-org" data-org="${esc(o)}">${esc(o)} <small>${counts[o]}</small></button>`).join("")}
+		${fchip("all", 'data-action="tw-org" data-org=""', "All companies", !S.tweets.org)}
+		${Object.keys(counts).sort().map(o => fchip("org", `data-action="tw-org" data-org="${esc(o)}"`, `${esc(o)} <small>${counts[o]}</small>`, S.tweets.org === o)).join("")}
 	</div>` : "";
 	if (S.tweets.org) items = items.filter(it => postOrg(it) === S.tweets.org);
 	const talents = talentSelect(items);

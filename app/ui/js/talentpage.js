@@ -59,24 +59,37 @@ function tpHeader(main, keys, d, name, f) {
 	const pl = (S.monitor.channel_langs || {})[main];
 	const grad = (d && d.graduated) || (S.graduated && S.graduated[main]);
 	const follows = (d && d.follows) || keys.map(k => followOf(k)).filter(Boolean);
-	const open = follows.map(x => `<button type="button" class="btn btn-default small" data-action="open-url" data-url="${esc(channelUrl(x.provider, x.id, x.handle))}"
-		title="${esc((x.name || x.id) + " on " + providerName(x.provider))}"><i class="fa ${providerIcon(x.provider)}"></i></button>`).join("");
+	const open = follows.map(x => `<button type="button" class="btn btn-default small tp-open" data-action="open-url" data-url="${esc(channelUrl(x.provider, x.id, x.handle))}"
+		title="${esc((x.name || x.id) + " on " + providerName(x.provider))}" aria-label="${esc((x.name || x.id) + " on " + providerName(x.provider))}"><i class="fa ${providerIcon(x.provider)}"></i></button>`).join("");
 	const yt = follows.find(x => x.provider === "youtube");
-	return `<header class="tp-head" data-context="channel" data-provider="${esc(f.provider || "")}" data-id="${esc(f.id || "")}" data-name="${esc(name)}" data-handle="${esc(f.handle || "")}">
-		${av ? `<img class="tp-av" src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<div class="tp-av"></div>`}
-		<div class="tp-title">
-			<h2>${logo || esc(name)}${logo ? ` <span class="tp-name">${esc(name)}</span>` : ""}${prof && prof.name_native ? ` <small>${esc(prof.name_native)}</small>` : ""}${follows.length ? oshiStarsHtml(main) : ""}</h2>
-			<div class="tp-meta">
-				${g ? `<span class="tp-group">${gl ? `<img class="group-logo ${gl.dark ? "dark" : ""}" src="${esc(gl.src)}" alt="">` : ""}${esc(g.org ? g.org + " › " : "")}${esc(g.label)}</span>` : ""}
-				${mark ? `<span class="tp-mark" title="Oshi mark">${oshiMarkHtml(mark)}</span>` : ""}
-				${pl && pl.langs ? `<span class="tp-langs"><i class="fa fa-language"></i> ${esc(pl.langs.map(x => (typeof LANG_NAMES !== "undefined" && LANG_NAMES[x]) || x).join(", "))}</span>` : ""}
-				${grad ? `<span class="grad-badge" title="${esc(grad)}"><i class="fa fa-graduation-cap"></i> Graduated</span>` : ""}
+	const info = (tpYtIds(keys).map(i => S.tpVideos.info[i]).find(Boolean)) || {};
+	const live = S.monitor.streams.find(s => keys.includes(s.channel_key) && s.status === "live");
+	if (live) S.itemIndex[live.key] = live;
+	const handle = f.handle || info.handle || "";
+	const org = g ? `<span class="tp-chip tp-group">${gl ? `<img class="group-logo ${gl.dark ? "dark" : ""}" src="${esc(gl.src)}" alt="">` : ""}${esc(g.org ? g.org + " › " : "")}${esc(g.label)}</span>` : "";
+	return `<header class="tp-head ${live ? "is-live" : ""}" data-context="channel" data-provider="${esc(f.provider || "")}" data-id="${esc(f.id || "")}" data-name="${esc(name)}" data-handle="${esc(f.handle || "")}">
+		<div class="tp-banner">${info.banner ? `<img src="${esc(info.banner)}" alt="" referrerpolicy="no-referrer">` : ""}</div>
+		<div class="tp-id">
+			<div class="tp-avwrap">${av ? `<img class="tp-av" src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<div class="tp-av"></div>`}</div>
+			<div class="tp-title">
+				<h2>${logo || esc(name)}${logo ? ` <span class="tp-name">${esc(name)}</span>` : ""}${live ? `<span class="tp-livebadge"><i class="fa fa-circle"></i>LIVE</span>` : ""}${prof && prof.name_native ? ` <small>${esc(prof.name_native)}</small>` : ""}</h2>
+				<div class="tp-meta">
+					${org}
+					${handle ? `<span class="tp-handle">${esc(handle)}</span>` : ""}
+					${info.subscribers ? `<span class="tp-subs">${esc(info.subscribers)}</span>` : ""}
+					${follows.length ? oshiStarsHtml(main) : ""}
+					${mark ? `<span class="tp-mark" title="Oshi mark">${oshiMarkHtml(mark)}</span>` : ""}
+					${pl && pl.langs ? `<span class="tp-langs"><i class="fa fa-language"></i> ${esc(pl.langs.map(x => (typeof LANG_NAMES !== "undefined" && LANG_NAMES[x]) || x).join(", "))}</span>` : ""}
+					${grad ? `<span class="grad-badge" title="${esc(grad)}"><i class="fa fa-graduation-cap"></i> Graduated</span>` : ""}
+				</div>
 			</div>
-		</div>
-		${prof && prof.image ? `<img class="tp-art" src="${esc(prof.image)}" alt="" referrerpolicy="no-referrer" data-action="tp-tab" data-tab="about" title="Their art - About">` : ""}
-		<div class="tp-actions">${open}
-			${yt ? `<button type="button" class="btn btn-default icon-and-text small" data-action="tp-tab" data-tab="videos"><i class="fa fa-youtube-play"></i>Videos</button>` : ""}
-			${follows.length ? `<button type="button" class="btn btn-default icon-and-text small" data-action="tp-unfollow"><i class="fa fa-heart"></i>Unfollow</button>` : ""}
+			${prof && prof.image ? `<img class="tp-art" src="${esc(prof.image)}" alt="" referrerpolicy="no-referrer" data-action="tp-tab" data-tab="about" title="Their art - About">` : ""}
+			<div class="tp-actions">
+				${live ? `<button type="button" class="btn btn-primary icon-and-text tp-watch" data-action="cal-launch" data-key="${esc(live.key)}"><i class="fa fa-play"></i>Watch live</button>` : ""}
+				${yt ? `<button type="button" class="btn btn-default icon-and-text small" data-action="tp-tab" data-tab="videos"><i class="fa fa-youtube-play"></i>Videos</button>` : ""}
+				${follows.length ? `<button type="button" class="btn btn-default icon-and-text small" data-action="tp-unfollow"><i class="fa fa-heart"></i>Unfollow</button>` : ""}
+				${open}
+			</div>
 		</div>
 	</header>`;
 }
@@ -95,8 +108,15 @@ function tpNow(keys, d) {
 	if (!grad) for (const x of tpDates(prof).slice(0, 2)) facts.push(`<span>${x.html}</span>`);
 	if (d && d.last_streamed && !live.length) facts.push(`<span><i class="fa fa-history"></i> Last streamed ${esc(tpAgo(d.last_streamed))}</span>`);
 	let html = `<div class="tp-facts">${facts.join("")}</div>`;
-	if (live.length) html += `<h3 class="tp-h live"><i class="fa fa-circle"></i> Live now</h3><ul class="content-list streams">${live.map(streamItem).join("")}</ul>`;
-	if (up.length) html += `<h3 class="tp-h">Coming up</h3><ul class="cal-streams">${up.slice(0, 3).map(calStreamRow).join("")}</ul>`;
+	if (live.length || up.length) {
+		const upRow = s => `<li class="tp-up" data-key="${esc(s.key)}" data-context="stream" data-action="cal-launch" tabindex="0">
+			<div class="tp-upth">${s.thumbnail ? `<img src="${esc(s.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}</div>
+			<div class="tp-uptext"><b>${esc(s.title)}</b><span><i class="fa fa-clock-o"></i> ${esc(s.scheduled_at ? fmtDate(s.scheduled_at) : "Upcoming")}${s.scheduled_at ? ` &middot; ${esc(timeUntil(s.scheduled_at))}` : ""}</span></div></li>`;
+		html += `<div class="tp-top ${live.length && up.length ? "two" : ""}">`
+			+ (live.length ? `<div class="tp-livecol"><h3 class="tp-h live"><i class="fa fa-circle"></i> Live now</h3><ul class="content-list streams tp-livecard">${live.map(streamItem).join("")}</ul></div>` : "")
+			+ (up.length ? `<div class="tp-upcol"><h3 class="tp-h">Upcoming</h3><ul class="tp-uplist">${up.slice(0, 5).map(upRow).join("")}</ul></div>` : "")
+			+ `</div>`;
+	}
 	// their latest posts (from the Posts feed; read-only here - nothing is marked as seen)
 	if (S.tweets && S.tweets.posts !== null && S.tweets.list !== null) {
 		const ks = new Set(keys);
@@ -172,12 +192,20 @@ function tpMedia(main) {
 const TP_PAGE = 30;
 function tpDayKey(ts) { const d = new Date((ts || 0) * 1000); return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); }
 function tpDayLabel(ts) { return postDay(ts); }
-function tpRowsByDay(list, when) {
+function tpPastCard(s) {
+	const dur = s.ended_at && s.started_at ? Math.max(0, s.ended_at - s.started_at) : 0;
+	const extra = { published_text: s.started_at ? tweetAgo(s.started_at) : "", duration_text: dur ? tpDur(dur) : "" };
+	// a YouTube archive plays in the app's player; anything else (Twitch, other sites) opens its page in the browser,
+	// as before (calendar.js cal-launch on an ended stream)
+	if (s.provider === "youtube" && s.video_id) return streamItem(Object.assign({}, s, { status: "video" }, extra));
+	return streamItem(Object.assign({}, s, { status: "ended" }, extra)).replace('data-action="launch"', 'data-action="cal-launch"');
+}
+function tpCardsByDay(list, when) {
 	let html = "", day = "";
 	for (const s of list) {
 		const k = tpDayKey(when(s));
 		if (k !== day) { html += `<li class="tp-day">${esc(tpDayLabel(when(s)))}</li>`; day = k; }
-		html += calStreamRow(s);
+		html += tpPastCard(s);
 	}
 	return html;
 }
@@ -198,9 +226,8 @@ function tpStreams(keys, d) {
 	const summary = past.length ? `<p class="tp-sum">${past.length} stream${past.length > 1 ? "s" : ""} in the last 60 days${hours ? ` &middot; ${hours} h live` : ""}</p>` : "";
 	const shown = past.slice(0, st.shown);
 	return chips
-		+ (up.length ? `<h3 class="tp-h">Upcoming</h3><ul class="cal-streams tp-list">${tpRowsByDay(up, s => s.scheduled_at)}</ul>` : "")
-		+ `<h3 class="tp-h">Past streams <small>last 60 days</small></h3>${summary}`
-		+ (past.length ? `<ul class="cal-streams tp-list">${tpRowsByDay(shown, s => s.started_at)}</ul>`
+		+ `<h3 class="tp-h">Recent <small>last 60 days</small></h3>${summary}`
+		+ (past.length ? `<ul class="content-list streams tp-recent">${tpCardsByDay(shown, s => s.started_at)}</ul>`
 			+ (past.length > shown.length ? `<button type="button" class="btn btn-default icon-and-text small tp-more" data-action="tp-more"><i class="fa fa-chevron-down"></i>Show ${Math.min(TP_PAGE, past.length - shown.length)} more</button>` : "")
 			: `<p class="cal-empty">No streams recorded in the last 60 days${only ? " on this account" : ""} (the history starts with version 1.17).</p>`);
 }
@@ -358,12 +385,12 @@ function renderTalent(p) {
 	const tab = tabs0.some(t => t[0] === p.tab) ? p.tab : "streams";
 	const notFollowed = d && !d.followed;
 	const dot = id => id === "about" && tab !== "about" && tpOutfitsNew(d) ? ` <span class="tp-dot" title="New outfit"></span>` : "";
-	const tabs = `<ul class="sub-menu tp-tabs">${tabs0.map(([id, label]) => `<li class="${id === tab ? "active" : ""}" data-action="tp-tab" data-tab="${id}">${esc(label)}${dot(id)}</li>`).join("")}</ul>`;
-	const body = tab === "about" ? tpAbout(main, keys, d) : tab === "posts" ? tpPosts(keys) : tab === "clips" ? tpMedia(main) : tab === "videos" ? tpVideos(keys, d) : tpStreams(keys, d);
+	const tabs = `<ul class="sub-menu tp-tabs" role="tablist">${tabs0.map(([id, label]) => `<li class="${id === tab ? "active" : ""}" role="tab" tabindex="0" aria-selected="${id === tab}" data-action="tp-tab" data-tab="${id}">${esc(label)}${dot(id)}</li>`).join("")}</ul>`;
+	// what's live / next / the facts line stay on top of every tab (as before 2.1.3); the tab's own content below
+	const body = tpNow(keys, d) + (tab === "about" ? tpAbout(main, keys, d) : tab === "posts" ? tpPosts(keys) : tab === "clips" ? tpMedia(main) : tab === "videos" ? tpVideos(keys, d) : tpStreams(keys, d));
 	if (tab === "about" && d) setTimeout(() => tpMarkOutfitsSeen(d), 3000);      // seen once About was open a moment
 	return `<div class="talent-page">${tpHeader(main, keys, d, name, f)}
-		${notFollowed ? `<p class="tp-notfollowed"><i class="fa fa-info-circle"></i> You don't follow ${esc(name)} (any more).</p>` : ""}
-		${tpNow(keys, d)}${tabs}<div class="tp-body">${body}</div></div>`;
+		${tabs}<div class="tp-body">${notFollowed ? `<p class="tp-notfollowed"><i class="fa fa-info-circle"></i> You don't follow ${esc(name)} (any more).</p>` : ""}${body}</div></div>`;
 }
 
 ROUTES["talent"] = renderTalent;

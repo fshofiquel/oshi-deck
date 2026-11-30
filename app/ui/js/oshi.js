@@ -127,7 +127,9 @@ function renderMyDay() {
 	const dateRow = x => {
 		const what = x.kind === "birthday" ? `<i class="fa fa-birthday-cake"></i> Birthday` : x.kind === "anniversary" ? `<i class="fa fa-star"></i> ${ordinal(x.years || 0)} anniversary` : `<i class="fa fa-star"></i> Debut`;
 		const when = x.date === todayKey ? "today" : inDays(daysUntil(fromDayKey(x.date)));
-		return `<li class="md-date ${x.date === todayKey ? "today" : ""}" data-action="open-talent" data-key="${esc(x.key)}">${oshiTier(x.key) ? `<i class="fa fa-star oshi-badge t${oshiTier(x.key)}"></i>` : ""}<b>${esc(x.name || x.key)}</b> <span>${what} ${esc(when)}</span></li>`;
+		const f = followOf(x.key) || {}, av = avatarFor(x.key, f.avatar);
+		return `<li class="md-date ${x.kind || ""} ${x.date === todayKey ? "today" : ""}" data-action="open-talent" data-key="${esc(x.key)}">${av ? `<img class="md-dav" src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<span class="md-dav"></span>`}
+			<div class="md-dtext"><b>${oshiTier(x.key) ? `<i class="fa fa-star oshi-badge t${oshiTier(x.key)}"></i>` : ""}${esc(x.name || x.key)}</b><span>${what}</span></div><em class="md-when">${esc(when)}</em></li>`;
 	};
 	const sortedDates = (dates || []).slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || oshiTier(b.key) - oshiTier(a.key));
 	// your oshi at a glance
@@ -140,14 +142,14 @@ function renderMyDay() {
 		const f = followOf(k) || {};
 		const av = avatarFor(k, f.avatar);
 		const status = l ? `<span class="md-live">LIVE</span> ${esc(l.title || "")}` : next ? `Next: ${esc(fmtDate(next.scheduled_at))}` : `<span class="md-quiet">Nothing scheduled</span>`;
-		return `<li class="md-oshi" data-action="open-talent" data-key="${esc(k)}">${av ? `<img src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<span class="md-av"></span>`}
-			<b>${esc(f.name || k)}</b><i class="fa fa-star oshi-badge t${S.oshi[k]}"></i><span class="md-status">${status}</span></li>`;
+		return `<li class="md-oshi ${l ? "is-live" : ""}" data-action="open-talent" data-key="${esc(k)}" tabindex="0"><span class="md-avwrap">${av ? `<img src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<span class="md-av"></span>`}</span>
+			<b>${esc(f.name || k)}<i class="fa fa-star oshi-badge t${S.oshi[k]}"></i></b><span class="md-status">${status}</span></li>`;
 	};
 	const today = d0.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 	return `${liveHead("myday", quickBar(settingsCog("notifications", "Settings: notifications (your oshi's too)")), esc(today))}<div class="myday">
 		${oshiKeys.length ? `<section><h3>Your oshi</h3><ul class="md-oshis">${oshiShown(oshiKeys, all).map(oshiRow).join("")}</ul>${oshiMore(oshiKeys)}</section>`
 			: `<p class="md-hint"><i class="fa fa-star-o"></i> Star your oshi on their talent page (or right-click a stream > Oshi ★) - they'll be first here.</p>`}
-		<section><h3>Later today <small>${later.length}</small></h3>${later.length ? `<ul class="cal-streams">${later.map(calStreamRow).join("")}</ul>` : `<p class="md-quiet">Nothing else scheduled today.</p>`}</section>
+		<section><h3>Later today <small>${later.length}</small></h3>${later.length ? `<ul class="tl-list">${later.map(tlStreamRow).join("")}</ul>` : `<p class="md-quiet">Nothing else scheduled today.</p>`}</section>
 		<section><h3>Birthdays &amp; anniversaries <small>this week</small></h3>${dates === null ? `<div class="loading-big"><span class="spinner"></span></div>`
 			: sortedDates.length ? `<ul class="md-dates">${sortedDates.map(dateRow).join("")}</ul>` : `<p class="md-quiet">None this week.</p>`}</section>
 	</div>`;

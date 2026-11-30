@@ -217,6 +217,14 @@ code += `
 		expect("header: a small crop of the official art that opens About", streams.includes('class="tp-art"') && streams.includes('data-tab="about"'));
 		expect("talent page streams: past streams, escaped", streams.includes("old &lt;b&gt;stream") && !streams.includes("old <b>stream"));
 		expect("talent page Now: live card + last streamed hidden while live", streams.includes("Live now"));
+		expect("header: banner, round avatar, LIVE badge + Watch live button while live", streams.includes('class="tp-banner"') && streams.includes('class="tp-av"') && streams.includes("tp-livebadge") && streams.includes('class="btn btn-primary icon-and-text tp-watch"'));
+		expect("header: org chip, @handle, oshi stars, Videos / Unfollow as buttons", streams.includes("tp-chip tp-group") && streams.includes('class="tp-handle"') && streams.includes("oshi-stars") && streams.includes('data-action="tp-unfollow"') && streams.includes('data-tab="videos"'));
+		expect("tabs: underline tab bar with every tab id", ["streams", "videos", "posts", "clips", "about"].every(t => streams.includes('data-action="tp-tab" data-tab="' + t + '"')) && streams.includes('class="sub-menu tp-tabs"'));
+		expect("streams tab: Live now is a big stream card, the Recent section is a card grid", streams.includes('class="content-list streams tp-livecard"') && streams.includes('class="content-list streams tp-recent"') && streams.includes("Recent"));
+		S.monitor.streams.push({ key: "youtube:upx1", provider: "youtube", status: "upcoming", video_id: "upx1", channel_key: yt1, channel_id: "UCbbbbbbbbbbbbbbbbbbbbbb", channel: "Pekora", title: "Karaoke <i>soon</i>", scheduled_at: now + 7200, thumbnail: "up.jpg" });
+		const withUp = view(full, "streams");
+		S.monitor.streams.pop();
+		expect("streams tab: Upcoming list - thumbnail, escaped title, time", withUp.includes('class="tp-up"') && withUp.includes("Karaoke &lt;i&gt;soon&lt;/i&gt;") && withUp.includes('src="up.jpg"') && withUp.includes("tp-uplist"));
 		expect("graduated: the graduation shown, no 'Next stream' countdown", grad.includes("Graduated (2025-01-01)") && !grad.includes("Next stream"));
 		// Posts tab: only their posts, plain (no unseen marks / divider even when the Posts page has new ones), own filter
 		localStorage.setItem("postsSeenIds", JSON.stringify(["x900"]));          // the Posts page has unseen posts now
@@ -266,6 +274,7 @@ code += `
 		S.route = { name: "tweets", params: {} };
 		const fo = drawPage("tweets", {});
 		expect("Posts: author name + avatar open the talent page", /class="fd-name" data-action="open-talent"/.test(fo));
+		expect("Posts: source chips are .fchip chips, posts keep li.fd-item[data-id] in ul.fd-list", fo.includes('class="fchip src-') && fo.includes('data-action="tw-src"') && /<ul class="fd-list"[^>]*>[^]*<li class="fd-item[^"]*" data-id=/.test(fo));
 		if (seenAtStart5 === null) localStorage.removeItem("postsSeenIds"); else localStorage.setItem("postsSeenIds", seenAtStart5);
 		S.feed.active = activeAtStart5;
 		// Clips & songs tab: setlists (jump links), fan clips, own clip channel, collabs; no key note
@@ -322,6 +331,8 @@ code += `
 		md = drawPage("myday", {});
 		expectO("My day: your oshi (live first), live now, birthdays today (escaped)", md.indexOf("Pekora Ch.") < md.indexOf("Kronii Ch.") && md.includes("Your oshi")
 			&& md.includes("Pekora &lt;x&gt;") && md.includes("today"));
+		expectO("My day: oshi tiles (avatar tile + status), Later today as a timeline row with its thumbnail slot, date cards", md.includes('class="md-oshi') && md.includes("md-avwrap") && md.includes("md-status")
+			&& md.includes('class="tl-list"') && md.includes("tl-thumb") && md.includes("tl-when") && md.includes('class="md-date'));
 		draw("My day", () => drawPage("myday", {}));
 		// the Live tabs: one header with a tab bar on all four routes, counts after the provider filter
 		const cnt = liveCounts();

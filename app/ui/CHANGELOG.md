@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.1.3 - 2026-11-30
+- **New look, part 4 - talent pages and the rest**: the **talent page** opens with a banner, a big picture (a red ring when they're live), their name, company, handle and your oshi stars, with Watch live and the other buttons on the right; the Streams tab shows the live stream big, what's coming up next to it, and their recent streams as cards.
+- **Today**: your oshi as big picture tiles, "Later today" as a timeline with thumbnails, birthdays and anniversaries as small cards. **Posts**: posts as rounded cards with the new filter chips. **Calendar**: rounded day cells with small talent pills, the toggles as chips.
+
 ## 2.1.2 - 2026-11-30
 - **New look, part 3 - Settings**: its own view with a category list on the left (and search), one clean column on the right - each setting on one line with its explanation under the name and the control right next to it, no more boxes; **toggle switches** instead of check boxes, choices of 2-4 options as a segmented control. Unsaved changes show a bar at the bottom (Discard / Save). Close settings takes you back to where you were. Toggles work with the keyboard (Space / Enter).
 

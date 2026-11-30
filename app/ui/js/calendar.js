@@ -77,7 +77,7 @@ function calCellItem(s) {
 	const ev = fl.events.length ? BIG_EVENTS.find(e => e.id === fl.events[0]) : null;
 	const cls = s.status === "live" ? "live" : s.status === "ended" ? "ended" : "upcoming";
 	return `<div class="cal-item ${cls} ${ev || fl.karaoke ? "big" : ""}" ${ev ? `style="--ev:${ev.color}"` : fl.karaoke ? `style="--ev:${KARAOKE_COLOR}"` : ""} title="${esc((s.channel || "") + " - " + (s.title || ""))}">
-		<span class="t">${s.status === "live" ? `<i class="fa fa-circle"></i>` : hhmm(streamTime(s))}</span><span class="n">${esc(s.channel || s.handle || "")}</span></div>`;
+		<span class="t">${s.status === "live" ? `<i class="fa fa-circle"></i>` : hhmm(streamTime(s))}</span>${s.avatar ? `<img class="ci-av" src="${esc(s.avatar)}" alt="" referrerpolicy="no-referrer">` : ""}<span class="n">${esc(s.channel || s.handle || "")}</span></div>`;
 }
 
 function renderCalendar() {
@@ -94,7 +94,7 @@ function renderCalendar() {
 		return `<div class="cal-day ${d.getMonth() !== S.cal.m ? "other" : ""} ${k === today ? "today" : ""} ${k === S.cal.sel ? "sel" : ""}" data-action="cal-day" data-day="${k}">
 			<div class="cal-num">${d.getDate()}</div>${dates}${items}${more}</div>`;
 	}).join("");
-	const toggle = (id, label, icon) => `<button type="button" class="btn ${S.cal.show[id] ? "btn-primary active" : "btn-default"} icon-and-text small" data-action="cal-toggle" data-id="${id}"><i class="fa ${icon}"></i>${label}</button>`;
+	const toggle = (id, label, icon) => fchip("tog", `data-action="cal-toggle" data-id="${id}"`, `<i class="fa ${icon}"></i>${label}`, !!S.cal.show[id]);
 	const head = `<header><h2>Calendar</h2>
 		<div class="cal-nav"><button type="button" class="btn btn-default" data-action="cal-move" data-n="-1" title="Previous month"><i class="fa fa-chevron-left"></i></button>
 		<span class="cal-month">${MONTHS[S.cal.m]} ${S.cal.y}</span>
@@ -116,10 +116,27 @@ function calDayList(b) {
 			${f && f.avatar ? `<img class="av" src="${esc(f.avatar)}" referrerpolicy="no-referrer" alt="">` : `<i class="fa ${dateIcon(x)} av"></i>`}
 			<span><b>${esc(x.name)}</b> - ${esc(dateLabel(x))}</span><i class="fa ${dateIcon(x)} mark"></i></li>`;
 	}).join("");
-	const streams = b.streams.map(calStreamRow).join("");
+	const streams = b.streams.map(tlStreamRow).join("");
 	const empty = !b.dates.length && !b.streams.length ? `<p class="cal-empty">Nothing on this day${S.cal.show.past ? "" : " (past streams are hidden)"}.</p>` : "";
 	return `<section class="cal-list"><h3>${esc(title)}</h3>${dates ? `<ul class="cal-dates-list">${dates}</ul>` : ""}
-		${streams ? `<ul class="cal-streams">${streams}</ul>` : ""}${empty}</section>`;
+		${streams ? `<ul class="tl-list">${streams}</ul>` : ""}${empty}</section>`;
+}
+
+// the timeline row (Today's "Later today", the Calendar day list): time | thumbnail | title + talent
+function tlStreamRow(s) {
+	const fl = streamFlags(s);
+	let when;
+	if (s.status === "live") when = `<span class="badge live">LIVE</span>`;
+	else if (s.status === "ended") when = `${hhmm(s.started_at)}<small>ended</small>`;
+	else when = `${hhmm(s.scheduled_at || 0)}<small>${esc(timeUntil(s.scheduled_at))}</small>`;
+	const key = s.channel_key || "";
+	const av = s.avatar ? `<img class="tl-av" src="${esc(s.avatar)}" referrerpolicy="no-referrer" alt="">` : `<i class="fa ${providerIcon(s.provider)} tl-av"></i>`;
+	return `<li class="tl-row ${s.status}" data-key="${esc(s.key)}" data-action="cal-launch" tabindex="0">
+		<div class="tl-when">${when}</div>
+		<div class="tl-thumb">${s.thumbnail ? `<img src="${esc(s.thumbnail)}" loading="lazy" alt="" referrerpolicy="no-referrer">` : ""}</div>
+		<div class="tl-what"><div class="tl-title" title="${esc(s.title || "")}">${esc(s.title || "")}</div>
+			<div class="tl-who">${av}<a data-action="open-profile" data-key="${esc(key)}">${esc(s.channel || s.handle || "")}</a><i class="fa ${providerIcon(s.provider)}"></i></div></div>
+		<div class="pills">${langPill(s)}${flagPills(fl)}</div></li>`;
 }
 
 function calStreamRow(s) {

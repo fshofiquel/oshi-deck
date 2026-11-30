@@ -7,7 +7,7 @@
 <script>
 // load the app's files with a version stamp so WebView2 never runs stale cached copies after an update
 window.__v = (location.search.match(/[?&]v=(\w+)/) || [, String(Date.now())])[1];
-for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css", "css/collab.css", "css/tags.css", "css/cards.css", "css/calendar.css", "css/settings.css", "css/talentpage.css", "css/feed.css", "css/rail.css"]) {
+for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css", "css/collab.css", "css/tags.css", "css/cards.css", "css/calendar.css", "css/settings.css", "css/talentpage.css", "css/pages.css", "css/feed.css", "css/rail.css"]) {
 	document.write('<link rel="stylesheet" href="' + href + '?v=' + window.__v + '">');
 }
 </script>

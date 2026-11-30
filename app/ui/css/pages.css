@@ -1,0 +1,56 @@
+/* 2.1.3: Today, and the timeline list shared by Today and the Calendar day list (js/oshi.js, js/calendar.js).
+ * Loaded after talentpage.css, so these override the old .myday / .md-* rules there. */
+.myday section { margin: 0 0 32px; }
+.myday h3 { margin: 0 0 14px; font-size: var(--fs-xs); font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--text-hint); }
+.myday h3 small { font-size: var(--fs-xs); letter-spacing: 0; text-transform: none; color: var(--text-hint); font-weight: 400; margin-left: 8px; }
+.myday h3 .btn { text-transform: none; letter-spacing: 0; margin-left: 12px; }
+
+/* your oshi: a row of big round tiles */
+.md-oshis, .md-dates { list-style: none; margin: 0; padding: 0; max-width: none; flex-direction: row; flex-wrap: wrap; gap: 14px; display: flex; }
+.md-oshi { flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; width: 132px; padding: 14px 8px 12px; border-radius: var(--r-lg); background: var(--surf-1); border: 1px solid var(--border-1); text-align: center; }
+.md-oshi:hover { background: var(--hover-bg); }
+.md-oshi:focus-visible, .md-date:focus-visible, .tl-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.md-avwrap { display: block; width: 76px; height: 76px; border-radius: 50%; padding: 3px; margin-bottom: 6px; box-sizing: border-box; border: 2px solid transparent; }
+.md-oshi.is-live .md-avwrap { border-color: var(--live); }
+.md-oshi img, .md-oshi .md-av { display: block; width: 100%; height: 100%; border-radius: 50%; object-fit: cover; background: var(--surf-2); }
+.md-oshi > b { font-weight: 500; color: #fff; font-size: var(--fs-sm); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-oshi > b .oshi-badge { margin-left: 4px; font-size: max(.75rem, .8em); }
+.md-oshi .md-status { margin: 0; max-width: 100%; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; white-space: normal; overflow: hidden; font-size: max(.75rem, .82em); line-height: 1.3; color: var(--text-hint); }
+.md-oshi.is-live .md-status { color: var(--text-alt); }
+.md-live { display: inline-block; margin: 0 4px 0 0; padding: 0 5px; border-radius: 3px; color: #fff; background: var(--live); font-weight: 700; }
+.md-more { margin-top: 14px; }
+
+/* birthdays & anniversaries: small cards */
+.md-dates { gap: 10px; }
+.md-date { display: flex; align-items: center; gap: 10px; width: 260px; padding: 10px 12px; border-radius: var(--r-lg); background: var(--surf-1); border: 1px solid var(--border-1); color: var(--text-alt); cursor: pointer; }
+.md-date:hover { background: var(--hover-bg); }
+.md-date.today { border-color: var(--gold); color: var(--text-alt); }
+.md-dav { flex: none; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--surf-2); }
+.md-dtext { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.md-dtext b { font-weight: 500; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-dtext b .oshi-badge { margin-right: 4px; font-size: max(.75rem, .8em); }
+.md-dtext span { color: var(--text-hint); font-size: max(.75rem, .85em); }
+.md-date .fa-birthday-cake, .md-date .fa-star { color: var(--gold); }
+.md-when { flex: none; font-style: normal; font-size: max(.75rem, .82em); color: var(--text-hint); }
+.md-date.today .md-when { color: var(--gold); font-weight: 600; }
+.md-quiet, .md-hint { color: var(--text-hint); }
+
+/* the timeline list (E "Upcoming" style) */
+.tl-list { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-direction: column; gap: 8px; max-width: 900px; }
+.tl-row { display: flex; align-items: center; gap: 16px; padding: 10px 14px 10px 10px; border-radius: var(--r-lg); background: var(--surf-1); border: 1px solid var(--border-1); cursor: pointer; }
+.tl-row:hover { background: var(--hover-bg); }
+.tl-row.ended { opacity: .75; }
+.tl-when { flex: none; width: 64px; display: flex; flex-direction: column; align-items: flex-end; color: #fff; font-weight: 500; font-variant-numeric: tabular-nums; }
+.tl-when small { color: var(--text-hint); font-weight: 400; font-size: max(.75rem, .8em); white-space: nowrap; }
+.tl-when .badge { padding: 0 6px; border-radius: 3px; color: #fff; background: var(--live); }
+.tl-thumb { flex: none; width: 128px; aspect-ratio: 16 / 9; border-radius: var(--r-md); overflow: hidden; background: var(--surf-2); }
+.tl-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tl-what { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.tl-title { color: #fff; font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-who { display: flex; align-items: center; gap: 6px; color: var(--text-alt); font-size: var(--fs-sm); min-width: 0; }
+.tl-who a { text-decoration: none; color: var(--text-alt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tl-who a:hover { color: #fff; text-decoration: underline; }
+.tl-who > i.fa { color: var(--text-hint); font-size: max(.75rem, .85em); }
+.tl-av { flex: none; width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: var(--chip-bg); font-size: 11px; line-height: 20px; text-align: center; }
+.tl-row .pills { display: flex; gap: 4px; flex: none; }
+@media (max-width: 760px) { .tl-thumb { width: 96px; } .tl-row .pills { display: none; } .md-date { width: 100%; } }

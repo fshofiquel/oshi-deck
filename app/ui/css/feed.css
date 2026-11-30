@@ -149,3 +149,35 @@ ul.fd-list { list-style: none; margin: 0; padding: 0; }
 .fd-list > li.fd-unseen { box-shadow: inset 3px 0 0 var(--accent); }
 .fd-replies { margin-left: auto; }
 .fd-replies + .fd-like { margin-left: .4rem; }
+
+/* 2.1.3: the new look - chips, posts as rounded cards, small rounded buttons */
+.fd-wrap { max-width: 680px; }
+.fd-filters { gap: 8px 10px; margin: 4px 0 12px; }
+.fd-filters .tw-chips, .tw-chips.orgs { display: flex; flex-wrap: wrap; gap: 8px 10px; margin: 0 0 12px; }
+.fd-filters .tw-chips { margin: 0; }
+.tw-chips .fchip small { opacity: .6; font-size: max(.75rem, .85em); }
+.tw-chips .fchip.on small { opacity: .7; }
+.fd-talent { height: 32px; padding: 0 14px; border-radius: 16px; background: var(--chip-bg); border-color: transparent; }
+.tw-intro.small { border-radius: var(--r-lg); border-color: var(--border-1); padding: 14px 18px; }
+.tw-status { margin: 0 0 16px; }
+.fd-pill { padding: 8px 18px; box-shadow: 0 4px 16px rgba(0, 0, 0, .55); }
+.fd-pill:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.fd-day { top: 0; padding: 18px 0 10px; letter-spacing: .1em; border-bottom: 0; background: linear-gradient(var(--bg) 75%, transparent); }
+.fd-new { margin: 10px 0; }
+.fd-item { margin: 0 0 12px; border: 1px solid var(--border-1); border-radius: var(--r-lg); background: var(--surf-1); overflow: hidden; }
+.fd-item:hover { background: var(--surf-1); border-color: var(--divider); }
+.fd-post { gap: 14px; padding: 16px 18px; }
+.fd-post.has-next { padding-bottom: 4px; }
+.fd-post.cont { padding-top: 4px; }
+.fd-morerow { padding: 0 18px 14px; gap: 14px; }
+.fd-name { color: #fff; font-weight: 600; }
+.fd-text { margin-top: 6px; line-height: 1.5; }
+.fd-media { gap: 3px; margin-top: 12px; border-radius: var(--r-lg); }
+.fd-quote, .fd-note, .fd-yv, .fd-space { border-radius: var(--r-lg); border-color: var(--border-1); }
+.fd-counts { margin-top: 12px; gap: 8px; align-items: center; }
+.fd-like, .fd-tr-link a { display: inline-flex; align-items: center; gap: 4px; height: 28px; padding: 0 12px; border-radius: 14px; border: 1px solid transparent; background: var(--chip-bg); color: var(--text-alt); font: inherit; font-size: max(.75rem, .85em); cursor: pointer; }
+.fd-like:hover, .fd-tr-link a:hover { background: var(--chip-bg-2); color: #fff; text-decoration: none; }
+.fd-like:hover { border-color: transparent; }
+.fd-like.done { color: #f91880; border-color: transparent; }
+.fd-like:focus-visible, .fd-tr-link a:focus-visible { outline: 2px solid var(--accent-light); outline-offset: 2px; }
+.fd-tr-link { margin-top: 10px; }
