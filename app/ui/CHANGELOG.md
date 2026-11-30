@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.35.0 - 2026-11-30
+- **Talent pages** (road to 2.0, phase 2): one page per talent, covering all their channels. On top: their logo, company and generation, oshi mark, languages (and Graduated if so), buttons for each of their channels, and a "Now" strip - live now, or when they stream next, their next birthday / anniversary, when they last streamed, what's coming up and their latest posts. Tabs below: **Streams** (upcoming + the last 60 days) and **About** (their profile from the official site / wiki, and every account they have, with Follow buttons for the ones you don't follow yet).
+- For now it opens from the Calendar (where the profile pages were); clicking a talent's name anywhere, a Posts tab and more follow in the next updates.
+
 ## 1.34.1 - 2026-11-30
 - Talent page, part 1 (no visible change yet): the app can now gather everything about a talent across all their linked channels in one go - their follows, one profile merged from all their channels (e.g. a birthday that's only on their second channel), graduation, their accounts on other platforms, and their streams of the last 60 days with when they last streamed.
 

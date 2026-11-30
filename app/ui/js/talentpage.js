@@ -1,0 +1,205 @@
+/* The talent page (docs/plan-step4-talent-page.md): one page per talent - all their linked channels.
+ * Header + "Now" strip always on top, tabs below (Streams / About; Posts follows in step 4). The header
+ * shows at once from what the UI has (follows, avatars, logos); the rest comes from api().talent_page(key)
+ * (main.py App.talent_page). The old "profile" route opens this page. */
+"use strict";
+
+S.tp = { key: null, data: null, loading: false, postsAsked: false };
+
+function tpKeys(key, d) {
+	if (d && Array.isArray(d.keys) && d.keys.length) return d.keys;
+	const main = typeof canonicalKey === "function" ? canonicalKey(key) : key;
+	return (S.talentGroups && S.talentGroups[main]) || [key];
+}
+
+async function loadTalentPage(key) {
+	S.tp = { key, data: S.tp.key === key ? S.tp.data : null, loading: true, postsAsked: S.tp.postsAsked };
+	let d = null;
+	try { d = await api().talent_page(key); } catch (e) { d = null; }
+	if (S.tp.key !== key) return;                                   // you moved on meanwhile
+	S.tp.loading = false;
+	S.tp.data = d;
+	if (d && d.main && d.main !== key && S.route.name === "talent") {
+		// opened from one of their other channels: show it under the talent's main key (replaces, no extra Back step)
+		S.route.params = Object.assign({}, S.route.params, { key: d.main });
+		S.tp.key = d.main;
+	}
+	if (S.route.name === "talent") render(false);
+}
+
+function tpAgo(t) {
+	if (!t) return "";
+	const d = Math.floor((Date.now() / 1000 - t) / 86400);
+	return d <= 0 ? "today" : d === 1 ? "yesterday" : `${d} days ago`;
+}
+
+function tpDates(prof) {
+	if (!prof) return [];
+	const today = new Date(), out = [];
+	if (prof.birthday && prof.birthday.month) {
+		const n = daysUntil(nextDate(prof.birthday.month, prof.birthday.day, today));
+		out.push({ n, html: `<i class="fa fa-birthday-cake"></i> Birthday ${inDays(n)}` });
+	}
+	if (prof.debut && prof.debut.date) {
+		const dd = fromDayKey(prof.debut.date), nd = nextDate(dd.getMonth() + 1, dd.getDate(), today), n = daysUntil(nd);
+		const years = nd.getFullYear() - dd.getFullYear();
+		if (years > 0) out.push({ n, html: `<i class="fa fa-star"></i> ${ordinal(years)} anniversary ${inDays(n)}` });
+	}
+	return out.sort((a, b) => a.n - b.n);
+}
+
+function tpHeader(main, keys, d, name, f) {
+	const prof = d && d.profile;
+	const av = typeof avatarFor === "function" ? avatarFor(main, f.avatar) : f.avatar;
+	const logo = typeof talentLogoImg === "function" ? talentLogoImg(main, name, "tp-logo") : "";
+	const g = channelGroup(ytIdOf({ channel_key: main, provider: main.slice(0, main.indexOf(":")), channel_id: main.slice(main.indexOf(":") + 1) }));
+	const gl = g && groupLogo(g);
+	const mark = S.wiki && S.wiki[main] && S.wiki[main].emoji;
+	const pl = (S.monitor.channel_langs || {})[main];
+	const grad = (d && d.graduated) || (S.graduated && S.graduated[main]);
+	const follows = (d && d.follows) || keys.map(k => followOf(k)).filter(Boolean);
+	const open = follows.map(x => `<button type="button" class="btn btn-default small" data-action="open-url" data-url="${esc(channelUrl(x.provider, x.id, x.handle))}"
+		title="${esc((x.name || x.id) + " on " + providerName(x.provider))}"><i class="fa ${providerIcon(x.provider)}"></i></button>`).join("");
+	const yt = follows.find(x => x.provider === "youtube");
+	return `<header class="tp-head" data-context="channel" data-provider="${esc(f.provider || "")}" data-id="${esc(f.id || "")}" data-name="${esc(name)}" data-handle="${esc(f.handle || "")}">
+		${av ? `<img class="tp-av" src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<div class="tp-av"></div>`}
+		<div class="tp-title">
+			<h2>${logo || esc(name)}${logo ? ` <span class="tp-name">${esc(name)}</span>` : ""}${prof && prof.name_native ? ` <small>${esc(prof.name_native)}</small>` : ""}</h2>
+			<div class="tp-meta">
+				${g ? `<span class="tp-group">${gl ? `<img class="group-logo ${gl.dark ? "dark" : ""}" src="${esc(gl.src)}" alt="">` : ""}${esc(g.org ? g.org + " › " : "")}${esc(g.label)}</span>` : ""}
+				${mark ? `<span class="tp-mark" title="Oshi mark">${typeof oshiMarkHtml === "function" ? oshiMarkHtml(mark) : esc(mark)}</span>` : ""}
+				${pl && pl.langs ? `<span class="tp-langs"><i class="fa fa-language"></i> ${esc(pl.langs.map(x => (typeof LANG_NAMES !== "undefined" && LANG_NAMES[x]) || x).join(", "))}</span>` : ""}
+				${grad ? `<span class="grad-badge" title="${esc(grad)}"><i class="fa fa-graduation-cap"></i> Graduated</span>` : ""}
+			</div>
+		</div>
+		<div class="tp-actions">${open}
+			${yt ? `<button type="button" class="btn btn-default icon-and-text small" data-action="profile-channel" data-id="${esc(yt.id)}"><i class="fa fa-youtube-play"></i>Videos</button>` : ""}
+			${follows.length ? `<button type="button" class="btn btn-default icon-and-text small" data-action="tp-unfollow"><i class="fa fa-heart"></i>Unfollow</button>` : ""}
+		</div>
+	</header>`;
+}
+
+function tpNow(keys, d) {
+	const grad = d && d.graduated;
+	const prof = d && d.profile;
+	const mine = S.monitor.streams.filter(s => keys.includes(s.channel_key));
+	mine.forEach(s => { S.itemIndex[s.key] = s; });
+	const live = mine.filter(s => s.status === "live");
+	const up = mine.filter(s => s.status === "upcoming").sort((a, b) => (a.scheduled_at || 0) - (b.scheduled_at || 0));
+	const facts = [];
+	if (grad) facts.push(`<span><i class="fa fa-graduation-cap"></i> ${esc(grad)}</span>`);
+	else if (!live.length && up[0] && up[0].scheduled_at) facts.push(`<span class="tp-next"><i class="fa fa-clock-o"></i> Next stream ${esc(fmtDate(up[0].scheduled_at))}</span>`);
+	else if (!live.length && !up.length) facts.push(`<span class="tp-quiet">Nothing scheduled</span>`);
+	if (!grad) for (const x of tpDates(prof).slice(0, 2)) facts.push(`<span>${x.html}</span>`);
+	if (d && d.last_streamed && !live.length) facts.push(`<span><i class="fa fa-history"></i> Last streamed ${esc(tpAgo(d.last_streamed))}</span>`);
+	let html = `<div class="tp-facts">${facts.join("")}</div>`;
+	if (live.length) html += `<h3 class="tp-h live"><i class="fa fa-circle"></i> Live now</h3><ul class="content-list streams">${live.map(streamItem).join("")}</ul>`;
+	if (up.length) html += `<h3 class="tp-h">Coming up</h3><ul class="cal-streams">${up.slice(0, 3).map(calStreamRow).join("")}</ul>`;
+	// their latest posts (from the Posts feed; read-only here - nothing is marked as seen)
+	if (typeof feedPosts === "function" && S.tweets && S.tweets.posts !== null && S.tweets.list !== null) {
+		const ks = new Set(keys);
+		const posts = feedPosts().filter(x => ks.has(x.key)).slice(0, 3);
+		if (posts.length) html += `<h3 class="tp-h">Latest posts</h3><ul class="tp-posts">${posts.map(x => `<li data-action="open-url" data-url="${esc(x.url || "")}" title="${esc(x.kind === "x" ? "Open on X" : "Open on YouTube")}">
+			<i class="fa ${x.kind === "x" ? "fa-twitter" : "fa-youtube-play"}"></i><span class="tp-ptext">${esc((x.text || (x.media && x.media.length ? "(media)" : "")).slice(0, 160))}</span>
+			<span class="tp-pwhen">${esc(typeof tweetAgo === "function" ? tweetAgo(x.date) : "")}</span></li>`).join("")}</ul>`;
+	}
+	return `<section class="tp-now">${html}</section>`;
+}
+
+function tpStreams(keys, d) {
+	const mine = S.monitor.streams.filter(s => keys.includes(s.channel_key) && s.status === "upcoming")
+		.sort((a, b) => (a.scheduled_at || 0) - (b.scheduled_at || 0));
+	const past = (d && d.history) || [];
+	[...mine, ...past].forEach(s => { S.itemIndex[s.key] = s; });
+	if (!d && !mine.length) return `<div class="loading-big"><span class="spinner"></span></div>`;
+	return (mine.length ? `<h3 class="tp-h">Upcoming</h3><ul class="cal-streams">${mine.map(calStreamRow).join("")}</ul>` : "")
+		+ `<h3 class="tp-h">Past streams <small>last 60 days</small></h3>`
+		+ (past.length ? `<ul class="cal-streams">${past.slice(0, 60).map(calStreamRow).join("")}</ul>`
+			: `<p class="cal-empty">No streams recorded in the last 60 days (the history starts with version 1.17).</p>`);
+}
+
+function tpAccounts(main, keys, d) {
+	const follows = (d && d.follows) || keys.map(k => followOf(k)).filter(Boolean);
+	const status = S.monitor.channel_status || {};
+	const rows = follows.map(x => {
+		const k = `${x.provider}:${x.id}`, st = status[k] || "";
+		return `<div class="talent-platform" data-action="open-url" data-url="${esc(channelUrl(x.provider, x.id, x.handle))}" title="${esc(channelUrl(x.provider, x.id, x.handle))}">
+			${typeof platIcon === "function" ? platIcon(x.provider) : `<i class="fa ${providerIcon(x.provider)}"></i>`}
+			<span class="tp-name">${esc(x.name || x.id)}</span>${x.handle ? ` <small>${esc(x.handle)}</small>` : ""}
+			<span class="tp-off ${esc(st)}">${st === "live" ? "Live" : st === "upcoming" ? "Scheduled" : esc(providerName(x.provider))}</span></div>`;
+	}).join("");
+	const extra = typeof extraRows === "function" ? extraRows(keys) : "";
+	return `<h3 class="tp-h">Accounts</h3><div class="tp-accounts">${rows}${extra}</div>`;
+}
+
+function tpAbout(main, keys, d) {
+	if (!d) return `<div class="loading-big"><span class="spinner"></span></div>`;
+	const prof = d.profile;
+	let html = "";
+	if (prof) {
+		const { facts, tags, links, srcs } = profileParts(prof, main);
+		html += `<div class="profile">
+			${prof.image ? `<div class="profile-art"><img src="${esc(prof.image)}" alt="" referrerpolicy="no-referrer"></div>` : ""}
+			<div class="profile-main">
+				${prof.catch ? `<p class="catch">${esc(prof.catch)}</p>` : ""}
+				${prof.intro ? `<p class="intro">${esc(prof.intro).replace(/\n/g, "<br>")}</p>` : ""}
+				${tags ? `<div class="hashtags">${tags}</div>` : ""}
+				<table class="profile-facts">${facts.join("")}</table>
+				${links ? `<div class="profile-links">${links}</div>` : ""}
+				${srcs ? `<p class="profile-src">From the ${srcs}.</p>` : ""}
+			</div></div>`;
+	} else {
+		html += `<p class="cal-empty">No profile found yet - it's looked up from their official site or the Virtual YouTuber wiki in the background.</p>`;
+	}
+	return html + tpAccounts(main, keys, d);
+}
+
+const TP_TABS = [["streams", "Streams"], ["about", "About"]];
+
+function renderTalent(p) {
+	const key = p.key || "";
+	if (S.tp.key !== key) loadTalentPage(key);
+	if (!S.tp.postsAsked && typeof loadTweets === "function" && S.tweets && S.tweets.posts === null) {
+		S.tp.postsAsked = true;
+		Promise.resolve(loadTweets(false)).then(() => { if (S.route.name === "talent") render(false); }).catch(() => {});
+	}
+	const d = S.tp.key === key ? S.tp.data : null;
+	const keys = tpKeys(key, d);
+	const main = (d && d.main) || (typeof canonicalKey === "function" ? canonicalKey(key) : key);
+	const f = followOf(main) || followOf(key) || ((d && d.follows && d.follows[0]) || {});
+	const name = (d && d.profile && d.profile.name) || f.name || key;
+	const tab = TP_TABS.some(t => t[0] === p.tab) ? p.tab : "streams";
+	const notFollowed = d && !d.followed;
+	const tabs = `<ul class="sub-menu tp-tabs">${TP_TABS.map(([id, label]) => `<li class="${id === tab ? "active" : ""}" data-action="tp-tab" data-tab="${id}">${esc(label)}</li>`).join("")}</ul>`;
+	const body = tab === "about" ? tpAbout(main, keys, d) : tpStreams(keys, d);
+	return `<div class="talent-page">${tpHeader(main, keys, d, name, f)}
+		${notFollowed ? `<p class="tp-notfollowed"><i class="fa fa-info-circle"></i> You don't follow ${esc(name)} (any more).</p>` : ""}
+		${tpNow(keys, d)}${tabs}<div class="tp-body">${body}</div></div>`;
+}
+
+ROUTES["talent"] = renderTalent;
+// the old profile page opens the talent page (Calendar links, hover card)
+ROUTES["profile"] = function (p) {
+	S.route = { name: "talent", params: { key: p.key } };
+	return renderTalent(S.route.params);
+};
+
+Object.assign(ACTIONS, {
+	"open-talent": el => { const k = el.dataset.key; if (k) go("talent", { key: typeof canonicalKey === "function" ? canonicalKey(k) : k }); },
+	"tp-tab": el => { S.route.params = Object.assign({}, S.route.params, { tab: el.dataset.tab }); render(false); },
+	"tp-unfollow": () => {
+		const d = S.tp.data, f = (d && d.follows && d.follows[0]) || followOf(S.route.params.key);
+		if (f && typeof unfollowFlow === "function") unfollowFlow(f, null);
+	},
+});
+
+// live state / avatars / talents / accounts change while the page is open: draw it again
+const _evtBeforeTalentPage = window.__evt;
+window.__evt = (name, data) => {
+	_evtBeforeTalentPage(name, data);
+	if (S.route.name !== "talent") return;
+	if (["monitor", "talents", "avatars", "newchannels", "talent-logos", "tweets", "posts"].includes(name)) {
+		if (name === "talents" || name === "newchannels") S.tp.key = null;        // links / accounts changed: ask again
+		render(false);
+	}
+};

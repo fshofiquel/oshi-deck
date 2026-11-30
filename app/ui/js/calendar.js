@@ -206,15 +206,8 @@ function daysUntil(d) {
 function inDays(n) { return n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days`; }
 function srcBadge(src) { return src ? `<span class="src ${esc(src)}" title="From the ${src === "official" ? "official website" : "Virtual YouTuber wiki"}">${src === "official" ? "Official" : "Wiki"}</span>` : ""; }
 
-function renderProfile(p) {
-	const key = p.key;
-	if (S.profile.key !== key) loadProfile(key);
-	const f = followOf(key) || {};
-	const d = S.profile.data;
-	if (!d) {
-		return `<header><h2>${esc(f.name || key)}</h2></header>` + (S.profile.loading ? `<div class="loading-big"><span class="spinner"></span></div>`
-			: `<p>No profile found for this channel yet (it's looked up from the official site or the VTuber wiki in the background).</p>`);
-	}
+// a profile's facts / hashtags / links / sources as HTML pieces (the profile page and the talent page's About)
+function profileParts(d, key) {
 	const today = new Date();
 	const facts = [];
 	if (d.birthday) {
@@ -240,6 +233,19 @@ function renderProfile(p) {
 	const links = (d.links || []).map(l => `<a class="btn btn-default icon-and-text small" data-action="open-url" data-url="${esc(l.url)}"><i class="fa fa-external-link"></i>${esc(l.label)}</a>`).join("");
 	const srcs = [d.official && `<a data-action="open-url" data-url="${esc(d.official)}">official website</a>`,
 		d.wiki && `<a data-action="open-url" data-url="${esc("https://virtualyoutuber.fandom.com/wiki/" + encodeURIComponent(d.wiki.replace(/ /g, "_")))}">Virtual YouTuber wiki</a>`].filter(Boolean).join(" and ");
+	return { facts, tags, links, srcs };
+}
+
+function renderProfile(p) {
+	const key = p.key;
+	if (S.profile.key !== key) loadProfile(key);
+	const f = followOf(key) || {};
+	const d = S.profile.data;
+	if (!d) {
+		return `<header><h2>${esc(f.name || key)}</h2></header>` + (S.profile.loading ? `<div class="loading-big"><span class="spinner"></span></div>`
+			: `<p>No profile found for this channel yet (it's looked up from the official site or the VTuber wiki in the background).</p>`);
+	}
+	const { facts, tags, links, srcs } = profileParts(d, key);
 	// this channel's streams: live / upcoming now, past from the history
 	const nowList = S.monitor.streams.filter(s => s.channel_key === key);
 	nowList.forEach(s => { S.itemIndex[s.key] = s; });

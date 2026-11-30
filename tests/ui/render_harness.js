@@ -99,7 +99,7 @@ code += `
 		return ROUTES[name](params);
 	});
 	for (const name of Object.keys(ROUTES)) {
-		if (name === "settings" || name === "channel" || name === "browse.game" || name === "profile") continue;
+		if (name === "settings" || name === "channel" || name === "browse.game" || name === "profile" || name === "talent") continue;
 		route(name);
 	}
 	for (const [id] of SETTINGS_TABS) {
@@ -132,6 +132,45 @@ code += `
 			keys_encrypted: true, has_keys: false, bad: ["talents.json (damaged)"], ignored: ["../evil"], versions: {} } };
 		draw("restore dialog: what to restore", () => { rsRender(); return S.modalOther; });
 		S.rs = null;
+	}
+	// the talent page: full / minimal / graduated / not followed, both tabs; the Posts page's state stays as it was
+	if (ROUTES.talent) {
+		const yt1 = "youtube:UCaaaaaaaaaaaaaaaaaaaaaa";
+		const seenBefore = localStorage.getItem("postsSeenIds"), filtersBefore = JSON.stringify([S.tweets.src, S.tweets.org, S.tweets.talent]);
+		const full = { main: yt1, keys: [yt1, "twitch:110059426"], followed: true, follows: [S.follows[0], S.follows[3]], graduated: null,
+			profile: { name: "Usada Pekora", name_native: "兎田ぺこら", image: "https://img/art.png", catch: "peko", intro: "Hi peko", birthday: { month: 1, day: 12, src: "official" },
+				debut: { date: "2019-07-17", src: "wiki" }, fields: [{ label: "Fan name", value: "Nousagi", src: "wiki" }, { label: "Site", value: "x", url: "https://x" }],
+				hashtags: [{ tag: "#ぺこらいぶ", label: "streams" }], links: [{ label: "X", url: "https://x.com/usadapekora" }], official: "https://hololive.tv", wiki: "Usada Pekora" },
+			profile_keys: [yt1], accounts: { x: "usadapekora", found: [] }, last_streamed: now - 86400 * 3,
+			history: [{ key: "youtube:old1", provider: "youtube", video_id: "old1", channel_key: yt1, channel: "Pekora", title: "old <b>stream</b>", status: "ended", started_at: now - 86400 * 2, ended_at: now - 86400 * 2 + 3600 }] };
+		const cases = [["full", full], ["minimal (no profile, no history)", { main: "youtube:UCbbbbbbbbbbbbbbbbbbbbbb", keys: ["youtube:UCbbbbbbbbbbbbbbbbbbbbbb"], followed: true, follows: [S.follows[1]], profile: null, profile_keys: [], graduated: null, accounts: { x: null, found: [] }, history: [], last_streamed: null }],
+			["graduated", Object.assign({}, full, { graduated: "Graduated (2025-01-01)" })],
+			["not followed any more", { main: "youtube:GONE", keys: ["youtube:GONE"], followed: false, follows: [], profile: null, profile_keys: [], graduated: null, accounts: { x: null, found: [] }, history: [], last_streamed: null }],
+			["still loading", null]];
+		for (const [label, data] of cases) {
+			const key = data ? data.main : yt1;
+			for (const tab of ["streams", "about"]) {
+				S.tp = { key, data, loading: !data, postsAsked: true };
+				S.route = { name: "talent", params: { key, tab } };
+				draw("talent page (" + label + "), " + tab, () => ROUTES.talent({ key, tab }));
+			}
+		}
+		const view = (data, tab) => { S.tp = { key: data.main, data, loading: false, postsAsked: true }; S.route = { name: "talent", params: { key: data.main, tab } }; return ROUTES.talent({ key: data.main, tab }); };
+		const expect = (name, ok) => results.push(ok ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const about = view(full, "about"), streams = view(full, "streams"), grad = view(Object.assign({}, full, { graduated: "Graduated (2025-01-01)" }), "streams");
+		expect("talent page shows profile facts + accounts", about.includes("Nousagi") && about.includes("Accounts") && about.includes("@usadapekora") && about.includes("Birthday"));
+		expect("talent page streams: past streams, escaped", streams.includes("old &lt;b&gt;stream") && !streams.includes("old <b>stream"));
+		expect("talent page Now: live card + last streamed hidden while live", streams.includes("Live now"));
+		expect("graduated: the graduation shown, no 'Next stream' countdown", grad.includes("Graduated (2025-01-01)") && !grad.includes("Next stream"));
+		S.tp = { key: "twitch:110059426", data: full, loading: false, postsAsked: true };
+		S.route = { name: "talent", params: { key: "twitch:110059426" } };
+		const viaAlias = ROUTES.talent({ key: "twitch:110059426" });
+		expect("opened from another channel of the talent: same talent", viaAlias.includes("Usada Pekora"));
+		S.tp = { key: yt1, data: full, loading: false, postsAsked: true };
+		draw("old profile link -> talent page", () => { const out = ROUTES.profile({ key: yt1 }); if (S.route.name !== "talent") throw new Error("not the talent page"); return out; });
+		const same = localStorage.getItem("postsSeenIds") === seenBefore && JSON.stringify([S.tweets.src, S.tweets.org, S.tweets.talent]) === filtersBefore;
+		results.push(same ? { name: "the Posts page's seen markers / filters untouched by the talent page", ok: true }
+			: { name: "the Posts page's seen markers / filters untouched by the talent page", ok: false, err: "changed" });
 	}
 	// pieces drawn outside the routes
 	for (const s of S.monitor.streams) draw("stream card " + s.key, () => streamItem(s));

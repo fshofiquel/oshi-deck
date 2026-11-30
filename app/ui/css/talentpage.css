@@ -1,0 +1,35 @@
+/* The talent page (js/talentpage.js) */
+.talent-page { max-width: 1100px; }
+.tp-head { display: flex; align-items: center; gap: 1rem; padding-bottom: .8rem; }
+.tp-av { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; background: var(--surf-2); flex: 0 0 auto; }
+.tp-title { flex: 1; min-width: 0; }
+.tp-title h2 { margin: 0; display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
+.tp-title h2 img { max-height: 46px; }
+.tp-title h2 .tp-name { font-size: .95rem; color: var(--text-hint); font-weight: 400; }
+.tp-title h2 small { font-size: .9rem; color: var(--text-hint); }
+.tp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin-top: .35rem; color: var(--text-alt); font-size: .9rem; }
+.tp-meta .group-logo { max-height: 18px; vertical-align: middle; margin-right: .35rem; }
+.tp-actions { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; }
+.tp-notfollowed { color: #e0a36b; }
+.tp-now { background: var(--surf-1); border: 1px solid var(--border-1); border-radius: 10px; padding: .8rem 1rem; margin: .4rem 0 1rem; }
+.tp-facts { display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; color: var(--text-alt); font-size: .92rem; }
+.tp-facts i { color: var(--text-hint); margin-right: .25rem; }
+.tp-facts .tp-next { color: #fff; }
+.tp-facts .tp-quiet { color: var(--text-hint); }
+.tp-h { font-size: .95rem; font-weight: 500; color: var(--text-alt); margin: 1rem 0 .4rem; }
+.tp-h small { color: var(--text-hint); font-weight: 400; margin-left: .3rem; }
+.tp-h.live i { color: var(--live); font-size: .7em; vertical-align: middle; }
+.tp-posts { list-style: none; margin: 0; padding: 0; }
+.tp-posts li { display: flex; gap: .6rem; align-items: baseline; padding: .3rem .4rem; border-radius: 6px; cursor: pointer; color: var(--text-alt); }
+.tp-posts li:hover { background: var(--hover-bg); }
+.tp-posts .tp-ptext { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tp-posts .tp-pwhen { color: var(--text-hint); font-size: .82em; white-space: nowrap; }
+.tp-posts .fa-twitter { color: #6fb6ff; }
+.tp-posts .fa-youtube-play { color: #ff4e45; }
+.tp-tabs { margin: 0 0 .6rem; }
+.tp-accounts { display: flex; flex-direction: column; gap: .25rem; max-width: 620px; }
+.tp-accounts .talent-platform { display: flex; align-items: center; gap: .5rem; padding: .3rem .5rem; border-radius: 6px; cursor: pointer; }
+.tp-accounts .talent-platform:hover { background: var(--hover-bg); }
+.tp-accounts .tp-off { margin-left: auto; color: var(--text-hint); font-size: .85em; }
+.tp-accounts .tp-off.live { color: var(--live); }
+.tp-accounts small { color: var(--text-hint); }
