@@ -100,7 +100,7 @@ code += `
 		return typeof drawPage === "function" ? drawPage(name, params) : ROUTES[name](params);   // with the features' page hooks
 	});
 	for (const name of Object.keys(ROUTES)) {
-		if (name === "settings" || name === "channel" || name === "browse.game" || name === "profile" || name === "talent") continue;
+		if (name === "settings" || name === "channel" || name === "profile" || name === "talent") continue;
 		route(name);
 	}
 	for (const [id] of SETTINGS_TABS) {
@@ -113,7 +113,6 @@ code += `
 	route("settings", { tab: "streaming" }); S.qualities = q;
 	S.settingsQuery = "key"; route("settings", { tab: "general" }); S.settingsQuery = "";
 	route("channel", { id: "UCaaaaaaaaaaaaaaaaaaaaaa", tab: "streams" });
-	route("browse.game", { id: "minecraft", name: "Minecraft" });
 	route("profile", { key: "youtube:UCaaaaaaaaaaaaaaaaaaaaaa" });
 	// the Posts page in every filter, and with an old-format feed only
 	S.route = { name: "tweets", params: {} };

@@ -53,7 +53,7 @@ function renderSettings(p) {
 		</fieldset>
 		<fieldset><legend>Homepage</legend>
 			${row("fa-home", "Homepage", "The page shown when the application starts.",
-			dropdown("homepage", [["myday", "My day"], ["user.followedStreams", "Followed streams"], ["user.followedUpcoming", "Upcoming streams"], ["user.followedChannels", "Followed channels"], ["watching", "Watching"]]))}
+			dropdown("homepage", [["myday", "My day"], ["user.followedStreams", "Live"], ["user.followedUpcoming", "Upcoming streams"], ["user.followedChannels", "Followed channels"], ["watching", "Watching"]]))}
 		</fieldset>`;
 	} else if (tab === "gui") {
 		body = `<fieldset><legend>Integration</legend>
@@ -197,7 +197,7 @@ function renderSettings(p) {
 	}
 	const dirty = JSON.stringify(S.draft) !== JSON.stringify(S.settings);
 	return `<div class="content-settings"><h2>Settings</h2>
-		<header><ul class="sub-menu">${SETTINGS_TABS.map(([id, name]) => `<li class="${id === tab ? "active" : ""}" data-action="settings-tab" data-tab="${id}">${name}</li>`).join("")}</ul></header>
+		<header>${settingsTabBar(tab)}</header>
 		${body}
 		<div class="settings-submit ${dirty ? "" : "faded"}" id="settings-submit">
 			<button type="button" class="btn btn-success icon-and-text" data-action="settings-apply"><i class="fa fa-check"></i>Apply</button>

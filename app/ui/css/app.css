@@ -746,6 +746,12 @@ input[type="number"] { width: 6em; }
 .sub-menu > li:first-of-type { margin-left: 0; }
 .sub-menu > li.active { border-bottom-color: var(--accent); }
 .sub-menu:hover > li, .sub-menu > li.active { opacity: 1; }
+/* small group label before each group of settings tabs */
+.sub-menu > li.sub-group {
+	margin-left: var(--sp-3, 1rem); padding-right: 0; cursor: default; pointer-events: none;
+	font-size: var(--fs-xs); font-weight: normal; text-transform: uppercase; letter-spacing: .05em; color: var(--text-hint); opacity: 1;
+}
+.sub-menu > li.sub-group:first-of-type { margin-left: 0; }
 fieldset { margin: 0 0 2rem; padding: 0; border: 0; min-width: 0; animation: animFadeInRight .333s ease-out; }
 legend {
 	width: 100%; margin-bottom: 1rem; padding: 0;
@@ -843,23 +849,6 @@ legend {
 .stream-item > header > .spacer { display: inline-flex; justify-content: center; }
 .live-dot { color: var(--live) !important; font-size: max(.75rem, .7em); vertical-align: middle; }
 
-/* games (game-item/styles.less) */
-.content-list.games { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); column-gap: 3%; }
-.game-item { margin-bottom: 20px; }
-.game-item > .preview::before { padding-top: 133.333%; }
-.game-item > .preview > img.previewImage { object-fit: cover; }
-.game-item > .preview > footer {
-	position: absolute; left: 0; right: 0; bottom: -2.2em; padding: .3em .5em; z-index: 1;
-	background: var(--overlay); color: var(--text); text-align: center; font-size: max(.75rem, .9em);
-	overflow: hidden; white-space: nowrap; text-overflow: ellipsis; opacity: 0;
-	transition: opacity .25s ease-out, bottom .25s ease-out;
-}
-.game-item > .preview:hover > footer { bottom: 0; opacity: 1; }
-.game-item > footer { display: flex; justify-content: space-between; gap: .5em; padding-top: .25em; }
-.game-item > footer > .title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.game-item > footer > span:last-child { flex-shrink: 0; }
-.game-item > footer i.fa { color: var(--icon); }
-
 /* infinite-scroll "Fetch more" */
 .infinite-scroll { display: flex; justify-content: center; margin: .5rem 0 2rem; }
 
@@ -876,11 +865,6 @@ legend {
 .channel-header > .text > .status { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-hint); }
 .channel-header > .button-list-horizontal { flex-shrink: 0; align-self: flex-start; }
 
-/* user page (routes/user) */
-.user-account { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.5rem; }
-.user-account > img { width: 5em; height: 5em; border-radius: 50%; }
-.user-account .name { font-size: 1.2rem; color: var(--text-alt); margin-bottom: .25em; }
-.user-account .name span { color: var(--text-hint); font-size: max(.75rem, .85em); margin-left: .35em; }
 main.content p.hint, main.content .hint { color: var(--text-hint); }
 main.content code { font-family: Consolas, monospace; font-size: max(.75rem, .95em); }
 

@@ -25,7 +25,7 @@ function renderFollowedStreams() {
 			<li><a data-action="focus-search"><i class="fa fa-caret-right"></i>Search YouTube for live streams</a></li>
 		</ul>`;
 	}
-	return `<header><h2>Followed Streams</h2>${headlineTotals(live.length)}
+	return `<header><h2>Live</h2>${headlineTotals(live.length)}
 		${quickBar(collabButton() + providerFilterButtons() + sortBtn + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>` + settingsCog("appearance", "Settings: stream cards and lists"))}</header>
 		${checkingLine()}${body}`;
 }
@@ -198,6 +198,7 @@ function renderAbout() {
 		<dt>Monitoring</dt><dd>YouTube via <a data-action="open-url" data-url="https://github.com/yt-dlp/yt-dlp">yt-dlp</a>, Twitch via Twitch's public GQL API</dd>
 		<dt>Followed channels</dt><dd>${S.follows.filter(f => f.provider === "youtube").length} YouTube, ${S.follows.filter(f => f.provider === "twitch").length} Twitch</dd>
 		<dt>Last check</dt><dd>${S.monitor.last_check ? esc(fmtDate(S.monitor.last_check)) : "never"}</dd>
+		<dt>Log</dt><dd><button type="button" class="btn btn-default small icon-and-text" data-action="goto" data-route="log"><i class="fa fa-file-text-o"></i>Open the log</button></dd>
 	</dl>
 	<section class="changelog" id="changelog">${S.changelogHtml || '<span class="spinner"></span>'}</section></main-about>`;
 }

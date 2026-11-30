@@ -1,9 +1,6 @@
 /* YouTube frontend pages, in Streamlink Twitch GUI's style:
- *   Browse > Streams (YouTube Live hub)     ~ Twitch GUI "Streams"
- *   Browse > Games / game page              ~ Twitch GUI "Games" / "games.game"
  *   YouTube > Home / Subscriptions / History (signed in)
  *   channel page (Live / Videos tabs, follow button)   ~ Twitch GUI "channel"
- *   user page (sign in / sign out)                     ~ Twitch GUI "user.index" / "user.auth"
  */
 "use strict";
 
@@ -76,39 +73,6 @@ function signInPrompt() {
 		<p><button type="button" class="btn btn-primary icon-and-text" data-action="signin"><i class="fa fa-sign-in"></i>Sign in to YouTube</button></p>`;
 }
 
-/* ---------------------------------------------------------------- browse */
-ROUTES["browse.streams"] = () => {
-	const p = usePage(() => api().browse_streams());
-	const head = `<header><h2>Streams</h2>${refreshQuickBar(collabButton() + cardSizeButtons())}</header>`;
-	const wait = loadingOrError(p);
-	if (wait) return head + wait;
-	return head + p.sections.map(s => `<h3>${esc(s.title)}</h3>${streamsList(s.items)}`).join("");
-};
-
-ROUTES["browse.games"] = () => {
-	const p = usePage(() => api().browse_games());
-	const head = `<header><h2>Games</h2>${refreshQuickBar()}</header>`;
-	const wait = loadingOrError(p);
-	if (wait) return head + wait;
-	return head + `<ul class="content-list games">${p.games.map(g => `
-		<li class="game-item" data-game="${esc(g.id)}" data-title="${esc(g.title)}">
-			<div class="preview game" data-action="open-game" title="${esc(g.title)}">
-				${g.box_art ? `<img class="previewImage" src="${esc(g.box_art)}" data-fallback="preview" loading="lazy">` : `<div class="previewError"></div>`}
-				<footer><span>${esc(g.title)}</span></footer>
-			</div>
-			<footer><span class="title">${esc(g.title)}</span><span>${fmtViewers(g.viewers)} <i class="fa fa-users"></i></span></footer>
-		</li>`).join("")}</ul>`;
-};
-
-ROUTES["browse.game"] = params => {
-	const p = usePage(() => api().browse_game(params.id, null));
-	const head = `<header><h2>${esc(p.title || params.title || "Game")}</h2>${p.items ? headlineTotals(p.items.length) : ""}${refreshQuickBar()}</header>`;
-	const wait = loadingOrError(p);
-	if (wait) return head + wait;
-	if (!p.items.length) return head + `<p>Nobody is streaming this game right now.</p>`;
-	return head + streamsList(p.items) + (p.continuation ? fetchMoreButton("page", p.fetching) : "");
-};
-
 /* ---------------------------------------------------------- channel page */
 ROUTES["channel"] = params => {
 	const tab = params.tab || "streams";
@@ -149,40 +113,9 @@ ROUTES["channel"] = params => {
 	return header + body + (p.continuation ? fetchMoreButton("page", p.fetching) : "");
 };
 
-/* -------------------------------------------------------------- user page */
-ROUTES["user"] = () => {
-	const yt = S.follows.filter(f => f.provider === "youtube").length;
-	const tw = S.follows.length - yt;
-	if (S.account) {
-		return `<h2>YouTube account</h2>
-		<section class="user-account">
-			${S.account.avatar ? `<img src="${esc(S.account.avatar)}">` : ""}
-			<div><p class="name">Signed in as <b>${esc(S.account.name)}</b> ${S.account.handle ? `<span>${esc(S.account.handle)}</span>` : ""}</p>
-			<p class="hint">The chat window and the video page inside the app use this account, so you can write in chat. Members-only streams, mark-as-watched and progress also use it.</p></div>
-		</section>
-		<div class="button-list-horizontal">
-			<button type="button" class="btn btn-danger icon-and-text" data-action="signout"><i class="fa fa-sign-out"></i>Sign out</button>
-		</div>
-		<h3>Monitoring</h3><p>${yt} YouTube and ${tw} Twitch channels followed. ${S.monitor.last_check ? "Last check " + esc(fmtDate(S.monitor.last_check, false)) + "." : ""}</p>`;
-	}
-	return `<h2>Sign in</h2>
-		<p>Sign in so the <b>chat window</b> and the <b>video page inside the app</b> are signed in to your YouTube account (to write in chat).
-		Playback, members-only streams and mark-as-watched already work with your <code>cookies.txt</code>.</p>
-		<p class="hint">A Google sign-in window opens inside the app. The session is kept in this app's data folder only.</p>
-		${S.signedIn && !S.account ? `<p class="hint"><span class="spinner"></span> Checking your session...</p>` : ""}
-		<div class="button-list-horizontal">
-			<button type="button" class="btn btn-primary icon-and-text" data-action="signin" ${S.loginPending ? "disabled" : ""}><i class="fa ${S.loginPending ? "fa-spinner fa-spin" : "fa-sign-in"}"></i>${S.loginPending ? "Waiting for sign-in" : "Sign in to YouTube"}</button>
-		</div>
-		<p class="hint" style="margin-top:1.5em">If Google refuses to sign in here ("This browser or app may not be secure"), you can still use a <code>cookies.txt</code>: Settings &gt; Streaming &gt; cookies.txt.</p>`;
-};
-
 /* ---------------------------------------------------------------- actions */
 Object.assign(ACTIONS, {
 	"reload-page": () => reloadPage(),
-	"open-game": el => {
-		const li = el.closest("[data-game]");
-		go("browse.game", { id: li.dataset.game, title: li.dataset.title });
-	},
 	"channel-tab": el => go("channel", { id: S.route.params.id, tab: el.dataset.tab }),
 	"channel-follow": async el => {
 		const id = el.dataset.id;
@@ -217,8 +150,7 @@ Object.assign(ACTIONS, {
 		p.fetching = true; render(false);
 		const rn = S.route.name, prm = S.route.params;
 		let more;
-		if (rn === "browse.game") more = await api().browse_game(prm.id, p.continuation);
-		else if (rn === "channel") more = await api().channel_page(prm.id, prm.tab || "streams", p.continuation);
+		if (rn === "channel") more = await api().channel_page(prm.id, prm.tab || "streams", p.continuation);
 		p.fetching = false;
 		if (more && more.ok) {
 			const seen = new Set(p.items.map(i => i.video_id));

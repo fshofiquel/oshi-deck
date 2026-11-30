@@ -4,6 +4,12 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.43.0 - 2026-11-30
+- **Simpler menu**: Live (your followed streams), Upcoming, Talents, Posts, Calendar, then Settings. The Browse section (YouTube / Twitch browsing from the Twitch-GUI days) is gone.
+- The **Log** moved to Settings > About (Open the log).
+- The **account button** in the title bar opens Settings > Accounts & keys, where the YouTube sign-in now shows everything the old account page did.
+- **Settings tabs in groups**: Everyday (General, Appearance, Notifications, Feeds), Watching (Streaming, Player, Chat), Sources (Accounts & keys, Channels), About.
+
 ## 1.42.0 - 2026-11-30
 - **A consistent look** (step 5 of the 2.0 tidy-up, the styles you picked): buttons with soft rounded corners and one height everywhere (button groups only round their outer ends); one round filter-chip style; every badge and pill (LIVE, Karaoke, Members, language, tags, status) in one round solid shape; one size each for page titles, sections and sub-sections on every page; one look for "nothing here" messages.
 - Under the hood: shared sizes for corners, text and spacing instead of 20+ one-off values.

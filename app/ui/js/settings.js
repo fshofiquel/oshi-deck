@@ -46,19 +46,34 @@ const OLD_SETTINGS_TABS = ["main", "gui", "streaming", "player", "streams", "cha
 const OLD_TO_NEW_TAB = { main: "general", gui: "appearance", streams: "appearance" };
 
 // the tab bar shows the new tabs (prefs.js draws it from this list)
-SETTINGS_TABS.splice(0, SETTINGS_TABS.length, ...SETTINGS_LAYOUT.map(([id, name]) => [id, name]),
-	["channels", "Channels"], ["about", "About"]);
+const SETTINGS_TAB_GROUPS = [
+	["Everyday", ["general", "appearance", "notifications", "feeds"]],
+	["Watching", ["streaming", "player", "chat"]],
+	["Sources", ["accounts", "channels"]],
+	["", ["about"]],
+];
+const _tabNames = Object.fromEntries([...SETTINGS_LAYOUT.map(([id, name]) => [id, name]), ["channels", "Channels"], ["about", "About"]]);
+SETTINGS_TABS.splice(0, SETTINGS_TABS.length, ...SETTINGS_TAB_GROUPS.flatMap(([, ids]) => ids.map(id => [id, _tabNames[id]])));
+
+// the tab bar: tabs in groups, a small label before each group (the label is not clickable)
+function settingsTabBar(tab, query = "") {
+	const lis = SETTINGS_TAB_GROUPS.map(([label, ids]) =>
+		(label ? `<li class="sub-group">${esc(label)}</li>` : "") +
+		ids.map(id => `<li class="${id === tab && !query.trim() ? "active" : ""}" data-action="settings-tab" data-tab="${id}">${esc(_tabNames[id])}</li>`).join("")).join("");
+	return `<ul class="sub-menu">${lis}</ul>`;
+}
 
 // rows that only existed elsewhere
 function extraSettingsRows() {
 	const acc = S.account, viaCookies = acc && acc.via === "cookies";
 	return {
 		"YouTube sign-in": row("fa-youtube-play", "YouTube sign-in", "Signs you in to YouTube inside the app (a Google sign-in window): members-only posts and streams, importing your subscriptions. Without it the app uses the cookies.txt below, if that is signed in.",
-			acc && !viaCookies ? `<div class="bk-row"><span class="result ok"><i class="fa fa-check"></i> Signed in as ${esc(acc.name || "your account")}${acc.handle ? ` (${esc(acc.handle)})` : ""}</span>
+			acc && !viaCookies ? `<div class="bk-row">${acc.avatar ? `<img src="${esc(acc.avatar)}" alt="" style="width:2.5em;height:2.5em;border-radius:50%">` : ""}<span class="result ok"><i class="fa fa-check"></i> Signed in as ${esc(acc.name || "your account")}${acc.handle ? ` (${esc(acc.handle)})` : ""}</span>
 				<button type="button" class="btn btn-default icon-and-text small" data-action="signout"><i class="fa fa-sign-out"></i>Sign out</button></div>`
 				: viaCookies ? `<div class="bk-row"><span class="result ok"><i class="fa fa-check"></i> Through your cookies.txt as ${esc(acc.name || "your account")}</span>
-				<button type="button" class="btn btn-default icon-and-text small" data-action="signin"><i class="fa fa-sign-in"></i>Sign in here instead</button></div>`
-				: `<div class="bk-row"><button type="button" class="btn btn-primary icon-and-text small" data-action="signin" ${S.loginPending ? "disabled" : ""}><i class="fa fa-sign-in"></i>${S.loginPending ? "Waiting for sign-in" : "Sign in to YouTube"}</button></div>`),
+				<button type="button" class="btn btn-default icon-and-text small" data-action="signin" ${S.loginPending ? "disabled" : ""}><i class="fa ${S.loginPending ? "fa-spinner fa-spin" : "fa-sign-in"}"></i>${S.loginPending ? "Waiting for sign-in" : "Sign in here instead"}</button></div>`
+				: `${S.signedIn ? `<p class="hint"><span class="spinner"></span> Checking your session...</p>` : ""}<div class="bk-row"><button type="button" class="btn btn-primary icon-and-text small" data-action="signin" ${S.loginPending ? "disabled" : ""}><i class="fa ${S.loginPending ? "fa-spinner fa-spin" : "fa-sign-in"}"></i>${S.loginPending ? "Waiting for sign-in" : "Sign in to YouTube"}</button></div>`,
+			`<p class="hint">The chat window and the video page inside the app use this account, so you can write in chat. A Google sign-in window opens inside the app; the session stays in this app's data folder. If Google refuses ("This browser or app may not be secure"), use the cookies.txt below instead.</p>`),
 		"Like": row("fa-heart", "Like", "The Like button under tweets opens X's own Like window, where you click Like. Optionally the app clicks it for you, out of sight - that's automating X's website, which X's rules don't allow; use it only with a spare X account.",
 			chk("x_auto_like", "Click Like for me (one click, in the background)", "Off by default. If X wants a sign-in or its page changed, the window shows so you can finish it.")),
 		"While in full screen": row("fa-desktop", "While in full screen", "When a game, video or anything else fills the screen (also borderless full screen like mpv's), notifications don't pop up over it.",
@@ -149,7 +164,7 @@ ROUTES["settings"] = function (p) {
 	}
 	const dirty = JSON.stringify(S.draft) !== JSON.stringify(S.settings);
 	return settingsSearchBox(`<div class="content-settings"><h2>Settings</h2>
-		<header><ul class="sub-menu">${SETTINGS_TABS.map(([id, name]) => `<li class="${id === tab && !query.trim() ? "active" : ""}" data-action="settings-tab" data-tab="${id}">${esc(name)}</li>`).join("")}</ul></header>
+		<header>${settingsTabBar(tab, query)}</header>
 		<div id="settings-body">${body}</div>
 		<div class="settings-submit ${dirty ? "" : "faded"}" id="settings-submit">
 			<button type="button" class="btn btn-success icon-and-text" data-action="settings-apply"><i class="fa fa-check"></i>Apply</button>

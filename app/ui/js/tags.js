@@ -219,5 +219,5 @@ ACTIONS["activity-toggle"] = () => {
 onEvt("tags", data => {
 	S.tags = data || { channels: {}, videos: {} };
 	loadGroupLogos();                // also picks up logos added to data/group-logos since
-	if (["user.followedStreams", "user.followedUpcoming", "user.followedChannels", "browse.streams", "search", "channel"].includes(S.route.name)) render(false);
+	if (["user.followedStreams", "user.followedUpcoming", "user.followedChannels", "search", "channel"].includes(S.route.name)) render(false);
 });

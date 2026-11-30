@@ -315,12 +315,12 @@ function coreEvt(name, data) {
 		S.account = data;
 		S.signedIn = !!data;
 		S.pages = {};
-		if (S.route.name === "user") render(true);
+		if (S.route.name === "settings") render(true);
 		else updateChrome();
 		if (data) toast(`Signed in as ${data.name}`);
 	} else if (name === "account-login-failed") {
 		S.loginPending = false;
-		if (S.route.name === "user") render(false);
+		if (S.route.name === "settings") render(false);
 	} else if (name === "follows") {
 		S.follows = data;
 		render(false);

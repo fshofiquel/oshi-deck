@@ -16,7 +16,7 @@ for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css
 <div id="app">
 	<header class="title-bar" id="titlebar">
 		<h1>Streamlink YouTube GUI</h1>
-		<div class="logo" data-action="home" title="Followed Streams">
+		<div class="logo" data-action="home" title="Home">
 			<svg viewBox="0 0 280 92" xmlns="http://www.w3.org/2000/svg" aria-label="YouTube">
 				<text x="6" y="68" font-family="Roboto, Arial Black, sans-serif" font-weight="700" font-size="66"
 				      letter-spacing="-2" fill="var(--accent)" stroke="#000" stroke-opacity=".35" stroke-width="3"
@@ -34,7 +34,7 @@ for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css
 			<div class="searchbar-dropdown hidden" id="search-dropdown"></div>
 		</div>
 		<nav class="buttons buttons-main">
-			<button type="button" class="btn-user btn-no-user btn-indicator fa fa-user" id="btn-user" data-action="goto" data-route="user">
+			<button type="button" class="btn-user btn-no-user btn-indicator fa fa-user" id="btn-user" data-action="goto" data-route="settings" data-tab="accounts">
 				<span class="indicator fa fa-bullhorn" id="user-indicator"></span>
 			</button>
 			<button type="button" class="btn-watching btn-indicator btn-hidden fa fa-desktop" id="btn-watching" data-action="goto" data-route="watching" title="You're watching">
@@ -55,24 +55,18 @@ for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css
 	</header>
 	<div class="wrapper horizontal">
 		<nav class="main-menu" id="main-menu">
-			<h3>Browse</h3>
-			<ul>
-				<li><a data-route="browse.streams">Streams</a></li>
-				<li><a data-route="browse.games">Games</a></li>
-			</ul>
 			<h3>Followed</h3>
 			<ul>
 				<li><a data-route="myday">My day</a></li>
-				<li><a data-route="user.followedStreams">Streams<span class="count" id="count-live"></span></a></li>
+				<li><a data-route="user.followedStreams">Live<span class="count" id="count-live"></span></a></li>
 				<li><a data-route="user.followedUpcoming">Upcoming<span class="count" id="count-upcoming"></span></a></li>
 				<li><a data-route="user.followedChannels">Talents<span class="count" id="count-channels"></span></a></li>
-				<li><a data-route="calendar">Calendar</a></li>
 				<li><a data-route="tweets">Posts</a></li>
+				<li><a data-route="calendar">Calendar</a></li>
 			</ul>
 			<h3>Misc</h3>
 			<ul>
 				<li><a data-route="settings">Settings</a></li>
-				<li><a data-route="log">Log</a></li>
 			</ul>
 		</nav>
 		<main class="content" id="content"></main>

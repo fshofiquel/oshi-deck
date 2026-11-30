@@ -1,4 +1,4 @@
-"""Account sign-in and the in-app YouTube pages (browse, games, channel pages, search)."""
+"""Account sign-in and the in-app YouTube pages (channel pages, search)."""
 
 
 
@@ -16,38 +16,6 @@ class PagesApi:
 
 
     # ---- frontend pages (InnerTube)
-    def browse_streams(self):
-        try:
-            sections = self._app.innertube.live_hub()
-            for sec in sections:
-                if isinstance(sec, dict) and "items" in sec:
-                    sec["items"] = self._app.flagged(sec["items"])
-            return {"ok": True, "sections": sections}
-        except Exception as e:
-            return {"ok": False, "message": str(e)}
-
-
-    def browse_games(self):
-        try:
-            return {"ok": True, "games": self._app.innertube.games()}
-        except Exception as e:
-            return {"ok": False, "message": str(e)}
-
-
-    def browse_game(self, game_id, continuation=None):
-        try:
-            it = self._app.innertube
-            if continuation:
-                from core.sources.innertube import continuation_token, parse_items
-                j = it.browse(continuation=continuation, auth=False)
-                return {"ok": True, "items": self._app.flagged([i for i in parse_items(j) if i["status"] == "live"]),
-                        "continuation": continuation_token(j)}
-            r = it.game_streams(game_id)
-            return {"ok": True, **r, "items": self._app.flagged(r.get("items"))}
-        except Exception as e:
-            return {"ok": False, "message": str(e)}
-
-
     def channel_page(self, cid, tab="streams", continuation=None):
         try:
             r = self._app.innertube.channel(cid, tab, continuation)
