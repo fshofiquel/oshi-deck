@@ -3,7 +3,7 @@
 /* tag chips (tags.js) */
 .tag-row { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .3rem; }
 .tag-chip {
-	display: inline-block; padding: .05rem .5rem; font-size: .78rem; line-height: 1.5; border-radius: 1rem;
+	display: inline-block; padding: .05rem .5rem; line-height: 1.5;
 	background: var(--chip-bg); color: var(--text-alt); cursor: pointer; white-space: nowrap;
 }
 .tag-chip:hover { background: var(--accent); color: #fff; }
@@ -25,7 +25,7 @@
 .check-progress .cp-pct { color: var(--text-alt); font-variant-numeric: tabular-nums; }
 .check-progress .cp-toggle { height: 1.9rem; font-size: .85rem; padding: 0 .7rem; }
 .check-progress .cp-toggle i.fa { margin-left: .35em; font-size: max(.75rem, .8em); }
-.check-progress .cp-bar { margin-top: .5rem; height: 6px; background: var(--chip-bg-2); border-radius: 3px; overflow: hidden; }
+.check-progress .cp-bar { margin-top: .5rem; height: 6px; background: var(--chip-bg-2); border-radius: var(--r-sm); overflow: hidden; }
 .check-progress .cp-bar > div { height: 100%; background: var(--accent); transition: width .25s ease-out; }
 .act-steps { list-style: none; margin: .7rem 0 0; padding: 0; display: grid; gap: .45rem; }
 .act-steps li { display: flex; gap: .6rem; align-items: flex-start; }
@@ -63,8 +63,8 @@
 /* Settings > About: What's new (ui/CHANGELOG.md) */
 .content-about .changelog { margin-top: 1.5rem; max-width: 60rem; color: var(--text-alt); }
 .content-about .changelog h2 { font-size: 1.3em; margin: 0 0 .6rem; }
-.content-about .changelog h3 { font-size: 1.1em; margin: 1.2rem 0 .3rem; color: var(--text-alt); }
-.content-about .changelog h4 { font-size: max(.75rem, .95em); margin: .7rem 0 .2rem; color: var(--text-hint); text-transform: uppercase; letter-spacing: .04em; }
+.content-about .changelog h3 { font-weight: 300; font-size: 1.1em; margin: 1.2rem 0 .3rem; color: var(--text-alt); }
+.content-about .changelog h4 { font-weight: 300; font-size: max(.75rem, .95em); margin: .7rem 0 .2rem; color: var(--text-hint); text-transform: uppercase; letter-spacing: .04em; }
 .content-about .changelog ul { margin: 0; padding-left: 1.2rem; }
 .content-about .changelog li { margin: .15rem 0; line-height: 1.4; color: var(--text-hint); }
 .upd-item .upd-optional { color: var(--text-hint); font-size: max(.75rem, .85em); }
@@ -84,14 +84,13 @@
 .stream-item .org-band > .org-badge.indie .org-group .group-name,
 .stream-item .org-band > .org-badge.text .org-group .group-name { color: #fff; }
 .stream-item .org-band > .org-badge .org-group img.group-logo { height: 100%; width: auto; max-width: 6em; object-fit: contain; display: block; }
-.stream-item .org-band > .org-badge .org-group.dark img.group-logo { background: #111; border-radius: .2em; padding: .08em .25em; box-sizing: border-box; }
+.stream-item .org-band > .org-badge .org-group.dark img.group-logo { background: #111; border-radius: var(--r-sm); padding: .08em .25em; box-sizing: border-box; }
 .stream-item .org-band > .org-badge .org-group:hover { opacity: .75; }
 .stream-item .band-pills .flag-pill.lang, #hover-card .flag-pill.lang { background: var(--lang); }
-#hover-card .hover-langs { margin-left: auto; padding: 0 .45em; border-radius: .3em; background: var(--lang); color: #fff; font-size: .78rem; font-weight: 600; }
+#hover-card .hover-langs { margin-left: auto; padding: 0 .45em; background: var(--lang); color: #fff; }
 #hover-card .hover-org { display: flex; align-items: center; gap: .35em; margin: 0 0 .45rem; font-size: .85rem; color: var(--text-alt); }
 #hover-card .hover-org i.fa { opacity: .7; }
 #hover-card .hover-org b { font-weight: 600; color: #fff; }
 .org-section { margin-bottom: 1.5rem; }
-.org-section > .org-head { margin: 1rem 0 .4rem; font-weight: 400; }
-.org-section > .group-head { margin: .6rem 0 .5rem; font-size: 1.05rem; font-weight: 400; color: var(--text-alt); border-bottom: 1px solid rgba(255, 255, 255, .08); padding-bottom: .25rem; }
+.org-section > .group-head { border-bottom: 1px solid rgba(255, 255, 255, .08); padding-bottom: .25rem; }
 .org-section > .org-head small, .org-section > .group-head small { font-size: max(.75rem, .75em); opacity: .55; margin-left: .3em; }

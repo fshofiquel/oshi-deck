@@ -23,7 +23,7 @@
 /* dialog */
 .collab-dialog { width: 48rem; }
 .collab-dialog .radio-buttons.horizontal { flex-wrap: wrap; gap: .3rem; }
-.collab-dialog .radio-buttons.horizontal > .btn { border-left-width: 1px !important; }
+.collab-dialog .radio-buttons.horizontal > .btn { border-left-width: 1px !important; border-radius: var(--r-md); }   /* spaced apart here: every button fully rounded */
 .collab-dialog .check-box { margin-top: .2rem; }
 .collab-list { margin: 0 0 .6rem; padding: 0; list-style: none; }
 .collab-list li { display: flex; align-items: center; gap: .6rem; padding: .3rem .5rem; cursor: pointer; border: 1px solid transparent; }

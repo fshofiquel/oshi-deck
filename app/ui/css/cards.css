@@ -2,7 +2,7 @@
  * colours, label with logo + oshi mark, pills), big-event glows, platform icons, blocked channels. */
 
 .stream-item > header > .spacer { flex: 0 0 1.333em; }     /* fixed: only the name grows */
-.stream-item > header > img.platform-icon { width: 1.15em; height: 1.15em; margin: 0 .09em; border-radius: .2em; object-fit: contain; flex-shrink: 0; }
+.stream-item > header > img.platform-icon { width: 1.15em; height: 1.15em; margin: 0 .09em; border-radius: var(--r-sm); object-fit: contain; flex-shrink: 0; }
 
 /* band */
 .stream-item .org-band {
@@ -62,7 +62,7 @@
 /* pills */
 .flag-pill {
 	display: inline-flex; align-items: center; gap: .3em; flex-shrink: 0; height: 1.55em; padding: 0 .5em;
-	border-radius: .3em; font-size: max(.75rem, .82em); font-weight: 700; letter-spacing: .03em; color: #fff; white-space: nowrap;
+	font-size: max(.75rem, .82em); letter-spacing: .03em; color: #fff; white-space: nowrap;
 	box-shadow: 0 1px 3px rgba(0, 0, 0, .45);
 }
 .flag-pill i.fa { color: #fff; font-size: 1.05em; }
@@ -102,21 +102,20 @@ body.cards-small .flag-pill.members .short,
 
 /* Upcoming: big events strip (js/orgs.js bigStrip) */
 .big-strip { margin: 0 0 1rem; }
-.big-strip h3 { font-size: .95rem; font-weight: 500; color: var(--text-alt); margin: 0 0 .5rem; }
 .big-strip h3 i { color: var(--gold); margin-right: .3rem; }
 .big-strip h3 small { color: var(--text-hint); margin-left: .3rem; }
 .big-strip ul { display: flex; gap: .6rem; overflow-x: auto; list-style: none; margin: 0; padding: 0 0 .4rem; }
-.big-tile { flex: 0 0 210px; cursor: pointer; border-radius: 8px; overflow: hidden; background: var(--surf-2); border: 1px solid var(--border-1); border-top: 3px solid var(--ev); transition: transform .12s, border-color .12s; }
+.big-tile { flex: 0 0 210px; cursor: pointer; border-radius: var(--r-md); overflow: hidden; background: var(--surf-2); border: 1px solid var(--border-1); border-top: 3px solid var(--ev); transition: transform .12s, border-color .12s; }
 .big-tile:hover { transform: translateY(-2px); border-color: var(--ev); }
 .big-tile .bt-thumb { position: relative; aspect-ratio: 16 / 9; background: var(--surf-1); }
 .big-tile .bt-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.big-tile .bt-label { position: absolute; left: 6px; bottom: 6px; padding: 1px 7px; border-radius: 10px; font-size: .75rem; font-weight: 600; color: #fff; background: var(--ev); }
+.big-tile .bt-label { position: absolute; left: 6px; bottom: 6px; padding: 1px 7px; color: #fff; background: var(--ev); }
 .big-tile .bt-info { display: flex; justify-content: space-between; gap: .4rem; padding: .35rem .5rem; font-size: .8rem; }
 .big-tile .bt-info b { color: var(--text-alt); font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .big-tile .bt-info span { color: var(--text-hint); white-space: nowrap; }
 @keyframes big-flash { 0%, 60% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
-.big-flash { animation: big-flash 1.6s ease-out; border-radius: 6px; }
+.big-flash { animation: big-flash 1.6s ease-out; border-radius: var(--r-md); }
 
 /* the strip's sideways scrollbar: the app's style, slimmer (no scrollbar-width: it would switch to Windows' own bar) */
 .big-strip ul::-webkit-scrollbar { height: 10px; }
-.big-strip ul::-webkit-scrollbar-thumb { border-width: 3px; border-radius: 6px; }
+.big-strip ul::-webkit-scrollbar-thumb { border-width: 3px; border-radius: var(--r-md); }

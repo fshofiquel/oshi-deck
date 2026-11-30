@@ -12,7 +12,7 @@
 .cal-day.other { opacity: .45; }
 .cal-day.sel { outline: 2px solid var(--accent); outline-offset: -2px; background: #262230; }
 .cal-num { font-size: .85rem; color: var(--text-alt); }
-.cal-day.today .cal-num { display: inline-block; align-self: flex-start; min-width: 1.5em; text-align: center; border-radius: 1em; background: var(--accent); color: #fff; font-weight: 700; }
+.cal-day.today .cal-num { display: inline-block; align-self: flex-start; min-width: 1.5em; text-align: center; border-radius: var(--r-pill); background: var(--accent); color: #fff; font-weight: 700; }
 .cal-item { display: flex; gap: .3em; font-size: .75rem; line-height: 1.35; white-space: nowrap; overflow: hidden; border-left: 2px solid #4869a5; padding-left: .25em; color: var(--text-alt); }
 .cal-item .t { color: var(--text-hint); flex-shrink: 0; }
 .cal-item .n { overflow: hidden; text-overflow: ellipsis; }
@@ -22,15 +22,13 @@
 .cal-item.big { border-left-color: var(--ev); background: color-mix(in srgb, var(--ev) 18%, transparent); }
 .cal-more { font-size: .75rem; color: var(--text-hint); padding-left: .3em; }
 .cal-dates { display: flex; flex-wrap: wrap; gap: .15rem; }
-.cal-date { display: inline-flex; align-items: center; gap: .2em; max-width: 100%; font-size: .75rem; padding: 0 .35em; border-radius: .25em; background: #3a2f12; color: var(--gold); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.cal-date { display: inline-flex; align-items: center; gap: .2em; max-width: 100%; font-size: .75rem; padding: 0 .35em; border-radius: var(--r-sm); background: #3a2f12; color: var(--gold); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .cal-date.anniversary, .cal-date.debut { background: #2b2140; color: var(--accent-light); }
 .cal-date.more { background: var(--chip-bg); color: var(--text-alt); }
 
 /* day list */
-.cal-list h3 { margin: .5rem 0 .6rem; }
-.cal-empty { color: var(--text-hint); }
 .cal-dates-list, .cal-streams { list-style: none; margin: 0 0 1rem; padding: 0; }
-.cal-date-row { display: flex; align-items: center; gap: .6rem; padding: .4rem .5rem; margin-bottom: .3rem; border-radius: .3rem; background: #2a2614; cursor: pointer; }
+.cal-date-row { display: flex; align-items: center; gap: .6rem; padding: .4rem .5rem; margin-bottom: .3rem; border-radius: var(--r-sm); background: #2a2614; cursor: pointer; }
 .cal-date-row.anniversary, .cal-date-row.debut { background: #241d33; }
 .cal-date-row:hover { filter: brightness(1.2); }
 .cal-date-row .mark { margin-left: auto; color: var(--gold); }
@@ -41,7 +39,7 @@
 .cal-stream:hover { background: var(--hover-bg); }
 .cal-stream .when { width: 4.6rem; flex-shrink: 0; color: var(--text-alt); display: flex; flex-direction: column; font-size: .95rem; }
 .cal-stream .when small { color: var(--text-hint); font-size: .75rem; }
-.cal-stream .when .badge { align-self: flex-start; padding: 0 .4em; font-size: max(.75rem, .75em); font-weight: 700; color: #fff; background: var(--live); }
+.cal-stream .when .badge { align-self: flex-start; padding: 0 .4em; color: #fff; background: var(--live); }
 .cal-stream.ended { opacity: .75; }
 .cal-stream .what { min-width: 0; flex: 1; }
 .cal-stream .who { display: flex; align-items: center; gap: .4em; color: var(--text-alt); }
@@ -59,16 +57,16 @@
 .profile-main .catch { font-size: 1.15rem; color: #fff; font-style: italic; margin: 0 0 .6rem; }
 .profile-main .intro { line-height: 1.55; color: var(--text-alt); }
 .hashtags { display: flex; flex-wrap: wrap; gap: .4rem; margin: .6rem 0; }
-.hashtag { padding: .1rem .55rem; border-radius: 1rem; background: #1d3347; color: #8cc8ff; cursor: pointer; }
+.hashtag { padding: .1rem .55rem; border-radius: var(--r-pill); background: #1d3347; color: #8cc8ff; cursor: pointer; }
 .hashtag:hover { background: #24445f; }
 .profile-facts { border-collapse: collapse; margin: .8rem 0; width: 100%; }
 .profile-facts th { text-align: left; font-weight: 400; color: var(--text-hint); padding: .35rem 1rem .35rem 0; width: 9rem; vertical-align: top; white-space: nowrap; }
 .profile-facts td { color: var(--text-alt); padding: .35rem 0; border-bottom: 1px solid var(--border-1); }
 .profile-facts td a { color: var(--accent-light); cursor: pointer; }
 .profile-facts .soon { margin-left: .5em; color: var(--gold); font-size: max(.75rem, .85em); }
-.profile-facts img.group-logo { height: 1.6em; max-width: 7em; object-fit: contain; vertical-align: middle; margin-right: .5em; background: #fff; border-radius: .2em; padding: .1em .3em; }
+.profile-facts img.group-logo { height: 1.6em; max-width: 7em; object-fit: contain; vertical-align: middle; margin-right: .5em; background: #fff; border-radius: var(--r-sm); padding: .1em .3em; }
 .profile-facts img.group-logo.dark { background: #111; }
-.src { margin-left: .5em; font-size: max(.75rem, .68em); padding: 0 .4em; border-radius: .2em; vertical-align: middle; background: var(--chip-bg); color: var(--text-hint); text-transform: uppercase; letter-spacing: .04em; }
+.src { margin-left: .5em; font-size: max(.75rem, .68em); padding: 0 .4em; border-radius: var(--r-sm); vertical-align: middle; background: var(--chip-bg); color: var(--text-hint); text-transform: uppercase; letter-spacing: .04em; }
 .src.official { background: #1f3a2a; color: #7fd39b; }
 .profile-links { display: flex; flex-wrap: wrap; gap: .4rem; margin: .5rem 0 1rem; }
 .profile-src { color: var(--text-hint); font-size: .85rem; }
@@ -77,7 +75,7 @@ main.content > header h2 small { font-size: max(.75rem, .6em); color: var(--text
 
 /* talent name logos (js/talents.js) */
 img.talent-logo { display: inline-block; height: 1.5em; width: auto; max-width: 100%; object-fit: contain; vertical-align: middle; }
-img.talent-logo.light { background: rgba(255, 255, 255, .85); border-radius: .2em; padding: .05em .25em; box-sizing: border-box; }
+img.talent-logo.light { background: rgba(255, 255, 255, .85); border-radius: var(--r-sm); padding: .05em .25em; box-sizing: border-box; }
 .stream-item > header img.talent-logo { height: 1.6em; max-width: 11em; }
 .channel-item > .text > header img.talent-logo { height: 1.7em; max-width: 14em; }
 #hover-card .hover-logo { margin: 0 0 .4rem; }
@@ -115,7 +113,6 @@ main.content > header h2.with-logo img.talent-logo { height: 2.8rem; max-width: 
 
 /* new channels of followed talents (js/discover.js) */
 .new-channels { margin: .5rem 0 1rem; padding: .6rem .8rem; border: 1px solid var(--border-4); border-left: 3px solid var(--accent); background: var(--surf-e); }
-.new-channels h3 { margin: 0 0 .2rem; font-size: 1.1rem; }
 .new-channels h3 small { opacity: .6; margin-left: .3em; }
 .new-channels .nc-hint { margin: 0 0 .5rem; color: var(--text-hint); font-size: .85rem; }
 .new-channels ul { list-style: none; margin: 0; padding: 0; }
@@ -126,13 +123,11 @@ main.content > header h2.with-logo img.talent-logo { height: 2.8rem; max-width: 
 .new-channels .nc-more { display: inline-block; margin-top: .4rem; color: var(--accent-light); cursor: pointer; }
 
 /* Tweets page (js/discover.js): a centered feed of cards, day headings, company chips */
-.tw-intro { max-width: 46rem; padding: 1rem 1.2rem; background: var(--surf-1); border: 1px solid var(--border-3); border-radius: .6rem; line-height: 1.55; }
+.tw-intro { max-width: 46rem; padding: 1rem 1.2rem; background: var(--surf-1); border: 1px solid var(--border-3); border-radius: var(--r-md); line-height: 1.55; }
 .tw-intro .tw-steps { display: flex; gap: .8rem; align-items: center; margin-top: .7rem; }
 .tw-chips { display: flex; flex-wrap: wrap; gap: .4rem; margin: .2rem 0 .6rem; }
-.tw-chip { border: 1px solid var(--border-5); background: var(--surf-1); color: var(--text-alt); border-radius: 1rem; padding: .2rem .75rem; font: inherit; font-size: .85rem; cursor: pointer; }
 .tw-chip small { opacity: .55; margin-left: .25em; }
 .tw-chip:hover { border-color: var(--accent-light); }
-.tw-chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
 .tw-status { color: var(--text-hint); font-size: .8rem; margin: 0 0 .8rem; }
 .tw-status .fa-exclamation-triangle { color: var(--warn); }
 /* new channels: Follow all + errors per row */
@@ -141,7 +136,7 @@ main.content > header h2.with-logo img.talent-logo { height: 2.8rem; max-width: 
 .new-channels .nc-error { flex-basis: 100%; color: var(--warn); font-size: .82rem; padding-left: 1.6rem; }
 
 /* graduated talents (js/talentlink.js) + unfollow-talent dialog */
-.channel-item .grad-badge { margin-left: auto; padding: 0 .45em; border-radius: .3em; font-size: .75rem; font-weight: 600; background: #3b3350; color: #cdb8ff; white-space: nowrap; }
+.channel-item .grad-badge { margin-left: auto; padding: 0 .45em; background: #3b3350; color: #cdb8ff; white-space: nowrap; }
 .unfollow-list { list-style: none; margin: .3rem 0 .6rem; padding: 0; }
 .unfollow-list li { padding: .15rem 0; color: var(--text-alt); }
 
@@ -152,7 +147,7 @@ main.content > header h2.with-logo img.talent-logo { height: 2.8rem; max-width: 
 .tw-chip i.fa { font-size: max(.75rem, .9em); }
 
 /* every account of a talent on their card (js/talentlink.js) */
-.channel-item .talent-platform img.tp-icon { width: 1em; height: 1em; object-fit: contain; border-radius: .2em; }
+.channel-item .talent-platform img.tp-icon { width: 1em; height: 1em; object-fit: contain; border-radius: var(--r-sm); }
 .channel-item .talent-platform.extra .tp-name { color: var(--text-hint); }
 .channel-item .talent-platform.notfollowed { opacity: .85; }
 .channel-item .talent-platform .tp-follow { margin-left: auto; padding: 0 .5em; line-height: 1.5; font-size: .75rem; }
@@ -166,8 +161,8 @@ main.content > header h2.with-logo img.talent-logo { height: 2.8rem; max-width: 
 .bk-row { display: flex; align-items: center; gap: .6rem; margin: .4rem 0; flex-wrap: wrap; }
 .bk-setup { margin-top: .5rem; }
 .bk-setup summary { cursor: pointer; color: var(--accent-light); }
-.bk-setup pre { white-space: pre-wrap; font: inherit; font-size: .85rem; line-height: 1.5; color: var(--text-alt); background: var(--surf-d); padding: .6rem .8rem; border-radius: .4rem; max-height: 24rem; overflow: auto; }
+.bk-setup pre { white-space: pre-wrap; font: inherit; font-size: .85rem; line-height: 1.5; color: var(--text-alt); background: var(--surf-d); padding: .6rem .8rem; border-radius: var(--r-sm); max-height: 24rem; overflow: auto; }
 
 .unfollow-list label { display: flex; align-items: center; gap: .45rem; cursor: pointer; }
 .unfollow-list small { color: var(--text-hint); }
-.unf-guess { font-size: .75rem; color: var(--warn-soft); border: 1px solid #5a4430; border-radius: 8px; padding: 0 6px; }
+.unf-guess { font-size: .75rem; color: var(--warn-soft); border: 1px solid #5a4430; border-radius: var(--r-md); padding: 0 6px; }
