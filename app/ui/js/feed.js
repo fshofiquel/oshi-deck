@@ -425,22 +425,35 @@ function feedAnchor() {
 }
 function restoreAnchor(a) {
 	const c = $("#content");
-	if (!a || !c) return;
+	if (!a || !c) return false;
 	const el = [...c.querySelectorAll(".fd-list > li.fd-item")].find(li => li.dataset.id === a.id);
 	if (el) c.scrollTop += (el.getBoundingClientRect().top - c.getBoundingClientRect().top) - a.off;
+	return !!el;
 }
+// where you were is also kept across restarts ("postsLeftAt")
+function saveLeftAt(a) {
+	S.feed.leftAt = a;
+	try { localStorage.setItem("postsLeftAt", JSON.stringify(a)); } catch (e) { /* storage blocked */ }
+}
+function loadLeftAt() {
+	try { const a = JSON.parse(localStorage.getItem("postsLeftAt") || "null"); return a && a.id ? a : null; } catch (e) { return null; }
+}
+window.addEventListener("beforeunload", () => { if (S.route.name === "tweets") { const a = feedAnchor(); if (a) saveLeftAt(a); } });
 const _renderBeforeFeed = render;
 render = function (routeChanged) {
 	const anchor = feedAnchor();                                // taken from the page as it is now
 	_renderBeforeFeed(routeChanged);
 	if (S.route.name !== "tweets") {
-		if (anchor) S.feed.leftAt = anchor;                     // where you were, for when you come back
+		if (anchor) saveLeftAt(anchor);                         // where you were, for when you come back (also after a restart)
 		if (S.feed.view) closeViewer();
 		leaveFeed();
 		return;
 	}
 	if (!routeChanged) restoreAnchor(anchor);                   // an update: stay on the same post
-	else if (S.feed.leftAt) { restoreAnchor(Object.assign({}, S.feed.leftAt)); }
+	else S.feed.goBack = S.feed.leftAt || loadLeftAt();          // coming back: return to where you were...
+	if (S.feed.goBack && (restoreAnchor(Object.assign({}, S.feed.goBack)) || S.tweets.posts !== null && S.tweets.list !== null)) {
+		S.feed.goBack = null;                                   // ...as soon as that post is on the page (after a restart they load a moment later)
+	}
 	if (gifObserver) { gifObserver.disconnect(); $$("#content video.fd-gif").forEach(v => gifObserver.observe(v)); }
 };
 

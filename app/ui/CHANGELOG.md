@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.31.1 - 2026-11-30
+- Posts remembers where you were across restarts too: reopening the app and going to Posts returns to the post you were reading (as soon as the posts have loaded).
+
 ## 1.31.0 - 2026-11-30
 - Notifications no longer pop up over full screen (games, videos, borderless full screen like mpv): they're held and shown when you leave full screen - several as one summary. Settings > Notifications > While in full screen: Hold them / Don't show them / Show them anyway.
 - Posts: "Replies" under each tweet (and right-click > Show replies) opens the tweet on X in an app window, signed in with the app's X sign-in, so you can read (and answer) the replies.
