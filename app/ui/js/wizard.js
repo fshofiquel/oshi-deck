@@ -195,6 +195,7 @@ function wizEnter(e) {
 	if (!wizActive() || S.wiz.closing) return false;
 	const t = e.target && e.target.tagName;
 	if (t === "BUTTON" || t === "A" || t === "SELECT" || t === "TEXTAREA" || t === "INPUT") return false;
+	if (e.target.closest && e.target.closest(".check-box, .radio-item")) return false;    // Enter on a toggle / choice flips it only
 	if (S.wiz.step === WIZ_STEPS.length - 1) wizFinish(); else wizMove(1, true);
 	return true;
 }

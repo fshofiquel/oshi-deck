@@ -119,7 +119,7 @@ function settingsTabBody(tabId, rows, query, extra = []) {
 		// rows not in the layout (e.g. one a feature only shows in some states) join this tab's last section
 		const all = i === last ? titles.concat(extra.filter(t => !titles.includes(t))) : titles;
 		const inner = all.filter(t => rows[t] && match(rows[t])).map(t => rows[t]).join("");
-		return inner ? `<fieldset><legend>${esc(legend)}</legend>${inner}</fieldset>` : "";
+		return inner ? `<div class="set-sec"><h4 class="set-sec-head">${esc(legend)}</h4>${inner}</div>` : "";
 	}).join("");
 }
 // the rows not placed in the layout whose own tab is tabId (other tabs' strays go to General)
@@ -154,31 +154,48 @@ function settingsSearchResults(rows, order, query, home = {}) {
 	return html || `<p class="set-none">No setting matches "${esc(query)}".</p>`;
 }
 
+// the category list (left column): search box, the categories, Close settings
+const SETTINGS_CATS = [
+	["general", "sliders"], ["appearance", "paint-brush"], ["notifications", "bell"], ["feeds", "newspaper-o"], ["streaming", "play-circle"],
+	["player", "film"], ["chat", "comments"], ["accounts", "key"], ["channels", "users"], ["about", "info-circle"],
+];
+function settingsSide(tab, query) {
+	const q = (query || "").trim();
+	return `<aside class="set-side"><div class="set-search"><i class="fa fa-search"></i><input type="text" id="settings-search" placeholder="Search settings" aria-label="Search settings" value="${esc(query || "")}">${query ? `<i class="fa fa-times" data-action="settings-search-clear" title="Clear"></i>` : ""}</div>
+		<nav class="set-cats" aria-label="Settings categories">${SETTINGS_CATS.map(([id, ico]) =>
+			`<button type="button" class="set-cat ${id === tab && !q ? "active" : ""}" data-action="settings-tab" data-tab="${id}"><i class="fa fa-${ico}"></i>${esc(_tabNames[id])}</button>`).join("")}</nav>
+		<div class="set-side-sep"></div>
+		<button type="button" class="set-cat set-close" data-action="settings-close"><i class="fa fa-sign-out"></i>Close settings</button></aside>`;
+}
+// the floating "unsaved changes" bar (shown only while S.draft differs from S.settings)
+function settingsSaveBar() {
+	const dirty = JSON.stringify(S.draft) !== JSON.stringify(S.settings);
+	return `<div class="settings-submit ${dirty ? "" : "faded"}" id="settings-submit" role="status"><span>You have unsaved changes</span>
+		<button type="button" class="btn btn-default" data-action="settings-discard">Discard</button>
+		<button type="button" class="btn btn-success icon-and-text" data-action="settings-apply"><i class="fa fa-check"></i>Save</button></div>`;
+}
+function settingsView(tab, query, title, body) {
+	return `<div class="content-settings set-view">${settingsSide(tab, query)}<div class="set-col"><h2 id="set-title">${esc(title)}</h2>${body}${settingsSaveBar()}</div></div>`;
+}
+
 ROUTES["settings"] = function (p) {
 	let tab = p.tab || "general";
 	tab = OLD_TO_NEW_TAB[tab] || tab;                   // old links (e.g. "main") still land somewhere sensible
-	if (SETTINGS_PASS[tab]) return settingsSearchBox(_renderSettingsBeforeLayout({ tab }));
+	const query = S.settingsQuery || "";
+	if (SETTINGS_PASS[tab]) {
+		// Channels / About are drawn by prefs.js / pages.js: take their body, drop their own heading, tab bar and Apply bar
+		const full = _renderSettingsBeforeLayout({ tab });
+		const i = full.indexOf("</header>"), j = full.indexOf('<div class="settings-submit');
+		const inner = i >= 0 ? full.slice(i + 9, j >= 0 ? j : undefined) : full;
+		return settingsView(tab, query, SETTINGS_PASS[tab], `<div id="settings-pass" class="set-pass">${inner}</div>`);
+	}
 	S.draft = S.draft || deepCopy(S.settings);
 	const { rows, order, home } = collectSettingsRows();
-	const query = S.settingsQuery || "";
 	let body;
 	if (query.trim()) body = settingsSearchResults(rows, order, query, home);
 	else body = (tab === "accounts" ? settingsBadges() : "") + settingsTabBody(tab, rows, "", strayRows(tab, rows, order, home));
-	const dirty = JSON.stringify(S.draft) !== JSON.stringify(S.settings);
-	return settingsSearchBox(`<div class="content-settings"><h2>Settings</h2>
-		<header>${settingsTabBar(tab, query)}</header>
-		<div id="settings-body">${body}</div>
-		<div class="settings-submit ${dirty ? "" : "faded"}" id="settings-submit">
-			<button type="button" class="btn btn-success icon-and-text" data-action="settings-apply"><i class="fa fa-check"></i>Apply</button>
-			<button type="button" class="btn btn-danger icon-and-text" data-action="settings-discard"><i class="fa fa-trash-o"></i>Discard</button>
-		</div></div>`);
+	return settingsView(tab, query, query.trim() ? "Search results" : _tabNames[tab] || "Settings", `<div id="settings-body">${body}</div>`);
 };
-
-// the search box goes right under the "Settings" heading
-function settingsSearchBox(html) {
-	const box = `<div class="set-search"><i class="fa fa-search"></i><input type="text" id="settings-search" placeholder="Search settings (e.g. key, tweet, quality)" value="${esc(S.settingsQuery || "")}">${S.settingsQuery ? `<i class="fa fa-times" data-action="settings-search-clear" title="Clear"></i>` : ""}</div>`;
-	return html.replace("<h2>Settings</h2>", "<h2>Settings</h2>" + box);
-}
 
 // typing filters in place (render() leaves the page alone while an input has focus)
 document.addEventListener("input", e => {
@@ -197,7 +214,9 @@ document.addEventListener("input", e => {
 	const tab = OLD_TO_NEW_TAB[S.route.params && S.route.params.tab] || (S.route.params && S.route.params.tab) || "general";
 	bodyEl.innerHTML = S.settingsQuery.trim() ? settingsSearchResults(rows, order, S.settingsQuery)
 		: (tab === "accounts" ? settingsBadges() : "") + settingsTabBody(tab, rows, "");
-	$$(".content-settings .sub-menu li").forEach(li => li.classList.toggle("active", !S.settingsQuery.trim() && li.dataset.tab === tab));
+	$$(".set-cats .set-cat").forEach(li => li.classList.toggle("active", !S.settingsQuery.trim() && li.dataset.tab === tab));
+	const t = $("#set-title");
+	if (t) t.textContent = S.settingsQuery.trim() ? "Search results" : _tabNames[tab] || "Settings";
 	bindImages(bodyEl);
 });
 ACTIONS["settings-jump"] = el => {
@@ -222,3 +241,19 @@ ACTIONS["open-logs"] = () => api().open_logs_folder();
 ACTIONS["settings-search-clear"] = () => { S.settingsQuery = ""; render(false); };
 const _settingsTabAction = ACTIONS["settings-tab"];
 ACTIONS["settings-tab"] = (el, e) => { S.settingsQuery = ""; return _settingsTabAction(el, e); };
+
+// the frame's navigation column is hidden while Settings is open (the rail stays); Close settings goes back
+aroundRender(() => { document.body.classList.toggle("view-settings", S.route.name === "settings"); return null; });
+ACTIONS["settings-close"] = () => {
+	S.settingsQuery = "";
+	while (S.back.length && S.back[S.back.length - 1].name === "settings") S.back.pop();
+	if (S.back.length) goBack(); else go(S.settings.homepage || "myday", {}, false);    // no history: home, without Settings to go back to
+};
+// toggles and segmented choices are keyboard-usable: Tab to them, Space / Enter flips (the markup has tabindex + role)
+document.addEventListener("keydown", e => {
+	const el = e.target;
+	if ((e.key !== " " && e.key !== "Enter") || !el || !el.classList || !el.dataset || !el.dataset.action) return;
+	if (el.classList.contains("check-box") || el.classList.contains("radio-item")) { e.preventDefault(); el.click(); }
+});
+const _toggleSettingAction = ACTIONS["toggle-setting"];
+ACTIONS["toggle-setting"] = (el, e) => { const r = _toggleSettingAction(el, e); el.setAttribute("aria-checked", String(el.classList.contains("checked"))); return r; };

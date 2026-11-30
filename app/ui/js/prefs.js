@@ -15,11 +15,15 @@ function row(icon, title, descr, control, extra = "") {
 }
 function chk(key, label, descr = "") {
 	const on = !!S.draft[key];
-	return `<div class="check-box ${on ? "checked" : ""}" data-action="toggle-setting" data-key="${key}"><i></i><div><div>${label}</div>${descr ? `<div>${descr}</div>` : ""}</div></div>`;
+	return `<div class="check-box ${on ? "checked" : ""}" data-action="toggle-setting" data-key="${key}" tabindex="0" role="switch" aria-checked="${on}"><i></i><div><div>${label}</div>${descr ? `<div>${descr}</div>` : ""}</div></div>`;
 }
 function radios(key, items) {
-	return `<div class="radio-buttons">${items.map(([v, label, descr]) => `<div class="radio-item ${String(S.draft[key]) === String(v) ? "checked" : ""}"
-		data-action="radio-setting" data-key="${key}" data-value="${v}"><i></i><div><div>${label}</div>${descr ? `<div>${descr}</div>` : ""}</div></div>`).join("")}</div>`;
+	// 2-4 choices on the Settings page are drawn as a segmented control (the CSS decides); the choices' own notes then show under it
+	// only the chosen one's note shows (the click handler in actions.js switches it)
+	const notes = items.filter(it => it[2]).map(([v, label, descr]) => `<div class="seg-note ${String(S.draft[key]) === String(v) ? "on" : ""}" data-key="${key}" data-value="${v}"><b>${label}</b> ${descr}</div>`).join("");
+	const list = `<div class="radio-buttons ${items.length <= 4 ? "seg" : ""}" role="radiogroup">${items.map(([v, label, descr]) => `<div class="radio-item ${String(S.draft[key]) === String(v) ? "checked" : ""}"
+		data-action="radio-setting" data-key="${key}" data-value="${v}" tabindex="0" role="radio" title="${esc(descr || "")}"><i></i><div><div>${label}</div>${descr ? `<div>${descr}</div>` : ""}</div></div>`).join("")}</div>`;
+	return items.length <= 4 && notes ? list + `<div class="seg-notes">${notes}</div>` : list;
 }
 function dropdown(key, items) {
 	// the list can still be empty (e.g. qualities not loaded yet): show the current value, don't throw

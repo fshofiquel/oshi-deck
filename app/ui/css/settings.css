@@ -83,3 +83,105 @@
 .wn-list { margin: 0 0 var(--sp-3); padding-left: 1.4em; }
 .wn-list li { margin: var(--sp-1) 0; }
 .whats-new .modal-footer { display: flex; gap: var(--sp-2); }
+
+/* ---------- Settings as its own view (2.1.2): category list left, one column right (js/settings.js) ---------- */
+body.view-settings .main-menu { display: none; }                  /* the rail stays; the navigation column gives way to the category list */
+.set-view { display: flex; flex-direction: row; align-items: flex-start; gap: 3rem; min-height: 100%; overflow: visible; }
+.set-side { flex: 0 0 260px; position: sticky; top: 1rem; display: flex; flex-flow: column nowrap; gap: .15rem; padding-top: 1rem; }
+.set-side .set-search { max-width: none; margin: 0 0 .75rem; }
+.set-side .set-search input { height: 2.4rem; padding: 0 2rem 0 2.2rem; border-radius: var(--r-md); border-color: var(--border-5); }
+.set-cat {
+	display: flex; align-items: center; gap: .8rem; width: 100%; padding: .55rem .8rem; border: 0; border-radius: var(--r-md);
+	font: inherit; font-weight: 500; text-align: left; color: var(--text); background: transparent; cursor: pointer;
+}
+.set-cat > i { width: 1.1rem; text-align: center; color: var(--text-hint); }
+.set-cat:hover { background: var(--hover-bg); color: var(--text-alt); }
+.set-cat.active { background: var(--surf-3); color: var(--text-alt); font-weight: 700; }
+.set-cat.active > i { color: var(--accent-light); }
+.set-cat.set-close, .set-cat.set-close > i { color: var(--accent-light); }
+.set-side-sep { height: 1px; margin: .75rem .8rem; background: var(--border-2); }
+.set-col { flex: 1 1 auto; min-width: 0; max-width: 720px; padding-bottom: 1rem; }
+.set-col > h2 { margin: 1rem 0 .5rem; font-size: 1.8rem; font-weight: 700; color: var(--text-alt); }
+.set-sec, .set-col fieldset { margin: 0; padding: 0; border: 0; animation: none; min-width: 0; }
+.set-sec-head, .set-col legend {
+	display: block; width: auto; margin: 2rem 0 .1rem; padding: 0; border: 0;
+	font-size: .8rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent-light);
+}
+.set-col .set-tab-head { margin: 2.2rem 0 0; padding-bottom: .4rem; font-size: 1.3rem; font-weight: 700; color: var(--text-alt); border-bottom: 1px solid var(--border-2); }
+.set-col .set-tab-head:first-child { margin-top: 1rem; }
+
+/* a row: label + hint on the left, the control on the right, a thin divider between rows */
+.set-col section.settings-row { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; margin: 0; padding: 1rem 0; border-bottom: 1px solid var(--border-2); }
+.set-col .set-sec > section.settings-row:last-child, .set-col fieldset > section.settings-row:last-of-type { border-bottom: 0; }
+.set-col section.settings-row > div:first-child { flex: 1 1 0; width: auto; min-width: 0; margin: 0; }
+.set-col section.settings-row > div:first-child > * { margin: 0; }
+.set-col section.settings-row > div:first-child > :first-child > i.fa { display: none; }
+.set-col section.settings-row > div:first-child > :first-child { font-size: 1rem; font-weight: 600; color: var(--text-alt); }
+.set-col section.settings-row:not(:hover) > div:first-child > :not(:first-child), .set-col section.settings-row > div:first-child > :not(:first-child) {
+	margin-top: .25rem; margin-bottom: 0; font-size: max(.75rem, .85em); line-height: 1.45; color: var(--text-hint);
+}
+.set-col section.settings-row > div:last-child { flex: 0 1 auto; max-width: 55%; min-width: 0; margin: 0; display: flex; flex-flow: column nowrap; align-items: flex-end; gap: .5rem; }
+.set-col section.settings-row > div:last-child > :not(:first-child) { margin-top: 0; }
+/* wide controls (text fields, lists, several switches) go under the label instead of beside it */
+.set-col section.settings-row:has(> div:last-child > :nth-child(2)),
+.set-col section.settings-row:has(.input-group, .updates-list, .hl-list, .bk-row, .radio-buttons:not(.seg), .seg-notes) { flex-direction: column; align-items: stretch; gap: .75rem; }
+.set-col section.settings-row:has(> div:last-child > :nth-child(2)) > div:last-child,
+.set-col section.settings-row:has(.input-group, .updates-list, .hl-list, .bk-row, .radio-buttons:not(.seg), .seg-notes) > div:last-child { max-width: none; align-items: stretch; }
+.set-col .settings-row .hint, .set-col .settings-row .result { font-size: max(.75rem, .85em); }
+
+/* toggle switches (the check boxes) */
+.set-col .check-box { display: flex; align-items: center; justify-content: space-between; gap: 1rem; width: 100%; padding: .2rem 0; cursor: pointer; }
+.set-col .check-box > div { order: 1; flex: 1 1 auto; min-width: 0; color: var(--text); }
+.set-col .check-box > div > div:nth-of-type(2) { font-size: max(.75rem, .85em); color: var(--text-hint); }
+.set-col section.settings-row > div:last-child > .check-box:only-child { width: auto; justify-content: flex-end; }
+.set-col .check-box > i {
+	order: 2; position: relative; flex: 0 0 42px; width: 42px; height: 24px; margin: 0; outline: 0; border-radius: var(--r-pill);
+	background: var(--border-7); transition: background .15s ease-out;
+}
+.set-col .check-box > i::after {
+	content: ""; inset: auto; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; opacity: 1; font: 0;
+	transition: transform .15s ease-out;
+}
+.set-col .check-box.checked > i { background: var(--accent); }
+.set-col .check-box.checked > i::after { opacity: 1; transform: translateX(18px); }
+.set-col .check-box:hover > i { outline: 0; filter: brightness(1.15); }
+
+/* choices: 2-4 of them are a segmented control; the choices' notes sit under it */
+.set-col .radio-buttons.seg { display: inline-flex; align-self: flex-start; flex-flow: row wrap; gap: 2px; padding: 3px; border: 1px solid var(--border-5); border-radius: var(--r-md); background: var(--input-bg); }
+.set-col .radio-buttons.seg .radio-item { display: block; padding: .3rem .85rem; border-radius: 6px; font-size: .9rem; font-weight: 500; color: var(--text-hint); }
+.set-col .radio-buttons.seg .radio-item > i, .set-col .radio-buttons.seg .radio-item > div > div:nth-of-type(2) { display: none; }
+.set-col .radio-buttons.seg .radio-item:hover { color: var(--text-alt); }
+.set-col .radio-buttons.seg .radio-item.checked { color: var(--text-alt); font-weight: 700; background: color-mix(in srgb, var(--text) 16%, var(--input-bg)); }
+.seg-notes { display: none; }
+.set-col .seg-notes { display: block; margin-top: .5rem; font-size: max(.75rem, .85em); color: var(--text-hint); }
+.set-col .seg-note { display: none; }
+.set-col .seg-note.on { display: block; }
+.set-col .seg-note b { font-weight: 600; color: var(--text); }
+.set-col .radio-buttons:not(.seg) .radio-item > div > div:nth-of-type(2) { font-size: max(.75rem, .85em); }
+
+/* text / number inputs, drop-downs, buttons in the app's rounded style */
+.set-col input[type="text"], .set-col input[type="number"], .set-col input[type="password"] { height: 2.4em; padding: .3em .8em; border-radius: var(--r-md); border-color: var(--border-5); }
+.set-col .input-group { gap: .4rem; }
+.set-col .input-group > .btn { height: auto; min-height: 2.4em; border: 1px solid; border-radius: var(--r-md); }
+.set-col .drop-down > .selection { padding: .5em 2.3em .5em .8em; border-radius: var(--r-md); border-color: var(--border-5); }
+.set-col .drop-down > ul { max-height: 16rem; margin-top: 2px; border-radius: var(--r-md); }
+.set-col .drop-down > ul > li { padding: .4rem .8rem; }
+
+/* the floating bar, only while there are unsaved changes */
+.set-col .settings-submit {
+	position: sticky; bottom: 1.25rem; z-index: 20; display: flex; justify-content: flex-start; align-items: center; gap: .6rem; margin: 2rem 0 .5rem;
+	padding: .6rem .6rem .6rem 1.1rem; border: 1px solid var(--border-5); border-radius: var(--r-lg); background: var(--surf-3); box-shadow: 0 6px 24px rgba(0, 0, 0, .5);
+	overflow: visible; transition: opacity .2s ease-out, transform .2s ease-out;
+}
+.set-col .settings-submit > span { flex: 1; font-weight: 600; color: var(--text-alt); }
+.set-col .settings-submit > .btn { margin: 0; }
+.set-col .settings-submit.faded { opacity: 0; transform: translateY(1rem); visibility: hidden; pointer-events: none; transition: opacity .2s ease-out, transform .2s ease-out, visibility 0s .2s; }
+.set-col .settings-submit.faded > .btn { opacity: 1; transform: none; }
+
+/* Channels / About (drawn by other code) in the same column */
+.set-pass .content-about { display: block; max-width: none; }
+@media (max-width: 900px) {
+	.set-view { flex-direction: column; gap: 1rem; }
+	.set-side { position: static; flex-basis: auto; width: 100%; }
+	.set-col { width: 100%; }
+}

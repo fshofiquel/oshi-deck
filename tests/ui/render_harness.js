@@ -134,6 +134,35 @@ code += `
 	const q = S.qualities; S.qualities = [];                    // opened before the qualities arrived
 	route("settings", { tab: "streaming" }); S.qualities = q;
 	S.settingsQuery = "key"; route("settings", { tab: "general" }); S.settingsQuery = "";
+	// Settings as its own view: category list, rows without boxes, controls restyled, the unsaved-changes bar
+	{
+		const chkS = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const saveD = S.draft, saveQ = S.settingsQuery;
+		S.settingsQuery = "";
+		S.draft = deepCopy(S.settings);
+		const draw = tab => { S.route = { name: "settings", params: { tab } }; return drawPage("settings", { tab }); };
+		const gen = draw("general");
+		chkS("settings: category list with every category", SETTINGS_CATS.every(([id]) => gen.includes('data-action="settings-tab" data-tab="' + id + '"')) && gen.includes('class="set-cats"'));
+		chkS("settings: Close settings + search box", gen.includes('data-action="settings-close"') && gen.includes('id="settings-search"'));
+		chkS("settings: the active category is marked", /set-cat active" data-action="settings-tab" data-tab="general"/.test(gen));
+		const boxes = [];
+		for (const [id] of SETTINGS_TABS) if (/<fieldset|<legend/.test(draw(id).replace(/<div id="settings-pass"[\\s\\S]*$/, ""))) boxes.push(id);
+		chkS("settings: no fieldset / legend boxes in the topic tabs " + boxes.join(","), boxes.length === 0);
+		chkS("settings: section headings and rows", gen.includes('class="set-sec-head"') && gen.includes('<section class="settings-row">'));
+		chkS("settings: toggles are keyboard-usable (tabindex + role)", /class="check-box[^"]*"[^>]*tabindex="0" role="switch"/.test(draw("notifications")));
+		chkS("settings: 2-4 choices are a segmented control", draw("appearance").includes('class="radio-buttons seg"'));
+		chkS("settings: the old tab bar is gone", !gen.includes("sub-menu"));
+		chkS("settings: Channels / About keep their body in the column", draw("channels").includes('id="settings-pass"') && draw("about").includes('id="settings-pass"') && !draw("about").includes("sub-menu"));
+		chkS("settings: unsaved bar hidden while nothing changed", /class="settings-submit faded" id="settings-submit"/.test(gen) && gen.includes("You have unsaved changes"));
+		S.draft = Object.assign(deepCopy(S.settings), { notify: !S.settings.notify });
+		const dirty = draw("general");
+		chkS("settings: unsaved bar shown after an edit, with Discard + Save", /class="settings-submit " id="settings-submit"/.test(dirty) && dirty.includes('data-action="settings-discard"') && dirty.includes('data-action="settings-apply"'));
+		S.draft = deepCopy(S.settings);
+		S.settingsQuery = "key";
+		const found = draw("general");
+		chkS("settings: search results grouped under the tab name, same rows", found.includes('class="set-tab-head"') && found.includes('<section class="settings-row">') && !/<fieldset/.test(found));
+		S.settingsQuery = saveQ; S.draft = saveD;
+	}
 	route("channel", { id: "UCaaaaaaaaaaaaaaaaaaaaaa", tab: "streams" });
 	route("profile", { key: "youtube:UCaaaaaaaaaaaaaaaaaaaaaa" });
 	// the Posts page in every filter, and with an old-format feed only

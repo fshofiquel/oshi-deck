@@ -222,6 +222,7 @@ const ACTIONS = {
 	"radio-setting": el => {
 		S.draft[el.dataset.key] = el.dataset.value;
 		$$(`.radio-item[data-key="${el.dataset.key}"]`).forEach(r => r.classList.toggle("checked", r === el));
+		$$(`.seg-note[data-key="${el.dataset.key}"]`).forEach(n => n.classList.toggle("on", n.dataset.value === el.dataset.value));
 		settingsDirtyUpdate();
 	},
 	"dropdown-setting": el => {
