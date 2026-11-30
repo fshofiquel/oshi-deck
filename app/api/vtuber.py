@@ -28,6 +28,11 @@ class VTuberApi:
         return self._app.profiles_index()
 
 
+    def talent_page(self, key):
+        """The talent page's data (main.py App.talent_page)."""
+        return self._app.talent_page(key)
+
+
     def channel_history(self, key):
         return self._app.channel_history(key)
 

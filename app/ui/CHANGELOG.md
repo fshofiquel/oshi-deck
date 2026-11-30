@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.34.1 - 2026-11-30
+- Talent page, part 1 (no visible change yet): the app can now gather everything about a talent across all their linked channels in one go - their follows, one profile merged from all their channels (e.g. a birthday that's only on their second channel), graduation, their accounts on other platforms, and their streams of the last 60 days with when they last streamed.
+
 ## 1.34.0 - 2026-11-30
 - Road to 2.0, step 3: **Restore from backup** (Settings > General > Backups > Restore...). Pick a backup from your backup folder, your Google Drive or any backup file, see what's in it, tick what to bring back (follows & talents, settings, watch history, notification memory, your own logos), and the app restarts to apply it. Before anything changes it saves a copy of your current data, every file is swapped in whole (a crash, full disk or locked file rolls everything back), and **Undo** puts it all back. This PC's paths and window layout stay unless you tick them; your own logos added since the backup are kept.
 - **API keys in backups are now always encrypted**: set a backup password (Settings > General > Backups) and the keys are stored with AES-256 in the backup - never readable. The password is remembered on this PC (protected by your Windows account); you only type it to restore keys, e.g. on a new PC. Without a password the keys are left out.

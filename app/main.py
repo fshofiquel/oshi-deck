@@ -816,6 +816,38 @@ class App:
         past = [dict(h, status="ended") for h in self.history.range(now - days * 86400, now) if h.get("channel_key") == key]
         return self.flagged(sorted(past, key=lambda h: h.get("started_at") or 0, reverse=True)[:30])
 
+    def talent_page(self, key):
+        """Everything for the talent page (docs/plan-step4-talent-page.md), for the whole talent (all linked
+        channels): {main, keys, followed, follows, profile (merged), profile_keys, graduated, accounts,
+        history (60 days, newest first, max 150), last_streamed}. Live / upcoming streams and posts come
+        from what the UI already has."""
+        from core.sources import talentpage
+        try:
+            groups = self.talents.groups()                    # once per request (it may save)
+        except Exception:
+            groups = {}
+        t = talentpage.resolve(groups, str(key or ""))
+        keys = t["keys"]
+        follows = [f for f in self.follows.all() if f"{f.get('provider')}:{f.get('id')}" in keys]
+        follows.sort(key=lambda f: keys.index(f"{f['provider']}:{f['id']}"))
+        profile, profile_keys = talentpage.merge_profiles([(k, self.profiles.get(k)) for k in keys])
+        try:
+            grad = self.graduation.all()
+        except Exception:
+            grad = {}
+        graduated = next((grad[k] for k in keys if k in grad), None)
+        try:
+            xh = self.newchannels.x_handles() or {}
+            found = [c for c in self.newchannels.candidates() if c.get("from_key") in keys]
+        except Exception:
+            xh, found = {}, []
+        now = time.time()
+        history, last = talentpage.history_for(self.history.range(now - 365 * 86400, now), keys, now)
+        return {"main": t["main"], "keys": keys, "followed": bool(follows), "follows": follows,
+                "profile": profile, "profile_keys": profile_keys, "graduated": graduated,
+                "accounts": {"x": next((xh[k] for k in keys if xh.get(k)), None), "found": found},
+                "history": self.flagged(history), "last_streamed": last}
+
     def talent_dates(self, start, end):
         """[{key, name, kind: birthday|anniversary|debut, date: "YYYY-MM-DD", years}] in [start, end)."""
         import datetime
