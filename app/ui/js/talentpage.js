@@ -374,12 +374,9 @@ ACTIONS["open-profile"] = (el, e) => {
 	return key ? go("talent", { key }) : _openProfileBeforeTalent(el, e);
 };
 // right-click menus of streams / channels (app.js) and posts (feed.js)
-if (typeof talentMenuItems === "function") {
-	const _talentMenuBeforePage = talentMenuItems;
-	talentMenuItems = function (key, name) {
-		const k = talentKeyFor(key);
-		const own = _talentMenuBeforePage(key, name);
-		return k ? ["-", { icon: "fa-id-card-o", label: "Open talent page", run: () => go("talent", { key: k }) }, ...own] : own;
-	};
-}
+// (added before the items so far; oshi.js / multiview.js, loaded later, add theirs around it)
+addHook("talentMenuItems", (own, key) => {
+	const k = talentKeyFor(key);
+	return k ? ["-", { icon: "fa-id-card-o", label: "Open talent page", run: () => go("talent", { key: k }) }, ...own] : own;
+});
 // (Posts' own right-click menu adds "Open talent page" itself - js/feed.js loads after this file)

@@ -325,6 +325,17 @@ code += `
 		}
 		S.oshi = {};
 	}
+	// right-click menu order (talentMenuItems hooks, in load order): "Watch all POVs" first, then "Open talent page"
+	if (typeof mvPovsOf === "function" && typeof talentKeyFor === "function") {
+		const povsBefore = mvPovsOf;
+		mvPovsOf = () => [{ key: "p1", channel_key: "x:1" }, { key: "p2", channel_key: "x:2" }];
+		try {
+			const key = S.follows.map(f => f.provider + ":" + f.id).find(k => talentKeyFor(k));
+			const labels = key ? talentMenuItems(key, "n").filter(i => i !== "-").map(i => i.label) : [];
+			const ok = labels[0] && labels[0].startsWith("Watch all POVs") && labels[1] === "Open talent page";
+			results.push(ok ? { name: "right-click menu order", ok: true } : { name: "right-click menu order", ok: false, err: JSON.stringify(labels.slice(0, 3)) });
+		} finally { mvPovsOf = povsBefore; }
+	}
 	// Calendar > Export (.ics)
 	if (typeof icsDialog === "function") {
 		S.route = { name: "calendar", params: {} };

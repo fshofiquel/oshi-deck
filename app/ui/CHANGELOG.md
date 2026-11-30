@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.40.5 - 2026-11-30
+- Fixed: in 1.40.4 the right-click menu of a talent in a collab showed "Open talent page" above "Watch all POVs together" - the old order is back.
+
 ## 1.40.4 - 2026-11-30
 - Under the hood (code audit, the rest of step 3): features no longer wrap the app's shared drawing code (stream cards, channel rows, filters, menus, pages...) one around the other; each adds its part to a shared list instead, so one feature can't accidentally hide another's. Nothing looks or works differently.
 
