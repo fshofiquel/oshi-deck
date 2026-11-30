@@ -143,25 +143,50 @@ function unfollowLabel(c, target) {
 	const keys = talentChannelsOf(c, target);
 	return keys.length > 1 ? `Unfollow talent (all ${keys.length} channels)` : "Unfollow";
 }
+// channels that are probably the same talent but aren't linked (an indie's "Bao The Whale Plays",
+// "...VODs", "bao" on Twitch): one name / handle starts with the other, or they share a long start
+function normName(s) { return String(s || "").toLowerCase().replace(/^@/, "").replace(/[^a-z0-9\u3040-\u30ff\u4e00-\u9fff]/g, ""); }
+function sameNameAs(a, b) {
+	const xs = [normName(a.name), normName(a.handle)].filter(x => x.length >= 3);
+	const ys = [normName(b.name), normName(b.handle)].filter(y => y.length >= 3);
+	return xs.some(x => ys.some(y => {
+		if (x.startsWith(y) || y.startsWith(x)) return true;
+		let n = 0;
+		while (n < x.length && n < y.length && x[n] === y[n]) n++;
+		return n >= 6;
+	}));
+}
+function lookAlikes(c, keys) {
+	const have = new Set(keys);
+	return S.follows.filter(f => !have.has(followKey(f)) && sameNameAs(c, f)).map(followKey);
+}
 async function unfollowFlow(c, target) {
 	const keys = talentChannelsOf(c, target);
-	if (keys.length < 2) {
+	const onRow = target && target.closest && target.closest(".talent-platform");
+	const similar = onRow ? [] : lookAlikes(c, keys);
+	if (keys.length < 2 && !similar.length) {
 		S.follows = await api().unfollow(c.provider, c.id);
 		render(false);
 		return;
 	}
-	S.unfollowKey = `${c.provider}:${c.id}`;
-	const names = keys.map(k => { const f = followOf(k) || {}; return `<li><i class="fa ${providerIcon(f.provider)}"></i> ${esc(f.name || k)}</li>`; }).join("");
+	const li = (k, guess) => { const f = followOf(k) || {}; return `<li><label><input type="checkbox" data-unf-key="${esc(k)}" checked>
+		<i class="fa ${providerIcon(f.provider)}"></i> ${esc(f.name || k)}${f.handle ? ` <small>${esc(f.handle)}</small>` : ""}${guess ? ` <span class="unf-guess" title="Not linked to this talent - found by its name">same name?</span>` : ""}</label></li>`; };
 	confirmModal(`Unfollow ${esc(c.name || "this talent")}?`,
-		`<p>This unfollows all their channels:</p><ul class="unfollow-list">${names}</ul>
-		<p class="hint">To unfollow just one platform, right-click its row in the channel entry.</p>`,
-		`<button type="button" class="btn btn-danger icon-and-text" data-action="unfollow-talent"><i class="fa fa-heart"></i>Unfollow all ${keys.length}</button>
+		`<p>${keys.length > 1 ? "This talent's channels" : "This channel"}${similar.length ? " and channels with the same name" : ""} - untick any you want to keep:</p>
+		<ul class="unfollow-list">${keys.map(k => li(k, false)).join("")}${similar.map(k => li(k, true)).join("")}</ul>
+		<p class="hint">To unfollow just one platform, right-click its row in the talent's entry.</p>`,
+		`<button type="button" class="btn btn-danger icon-and-text" data-action="unfollow-talent"><i class="fa fa-heart"></i>Unfollow selected</button>
 		 <button type="button" class="btn btn-default icon-and-text" data-action="modal-dismiss"><i class="fa fa-times"></i>Cancel</button>`);
 }
 ACTIONS["unfollow-talent"] = async () => {
-	S.follows = await api().unfollow_talent(S.unfollowKey);
+	const keys = $$("input[data-unf-key]").filter(i => i.checked).map(i => i.dataset.unfKey);
 	closeModal();
-	toast("Unfollowed");
+	if (!keys.length) return;
+	for (const k of keys) {
+		const at = k.indexOf(":");
+		S.follows = await api().unfollow(k.slice(0, at), k.slice(at + 1));
+	}
+	toast(`Unfollowed ${keys.length} channel${keys.length > 1 ? "s" : ""}`);
 	render(false);
 };
 

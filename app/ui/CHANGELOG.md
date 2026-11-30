@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.31.2 - 2026-11-30
+- Unfollowing a talent also offers their channels that aren't linked to them but carry the same name (e.g. an indie's "... Plays", "... VODs", "... Clips" and Twitch channels): all listed and ticked, untick any you want to keep, then Unfollow selected.
+
 ## 1.31.1 - 2026-11-30
 - Posts remembers where you were across restarts too: reopening the app and going to Posts returns to the post you were reading (as soon as the posts have loaded).
 

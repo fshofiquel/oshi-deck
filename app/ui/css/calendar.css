@@ -167,3 +167,7 @@ main.content > header h2.with-logo img.talent-logo { height: 2.8rem; max-width: 
 .bk-setup { margin-top: .5rem; }
 .bk-setup summary { cursor: pointer; color: var(--accent-light); }
 .bk-setup pre { white-space: pre-wrap; font: inherit; font-size: .85rem; line-height: 1.5; color: var(--text-alt); background: var(--surf-d); padding: .6rem .8rem; border-radius: .4rem; max-height: 24rem; overflow: auto; }
+
+.unfollow-list label { display: flex; align-items: center; gap: .45rem; cursor: pointer; }
+.unfollow-list small { color: var(--text-hint); }
+.unf-guess { font-size: .75rem; color: #e0a36b; border: 1px solid #5a4430; border-radius: 8px; padding: 0 6px; }
