@@ -26,7 +26,7 @@ function renderFollowedStreams() {
 		</ul>`;
 	}
 	return `<header><h2>Followed Streams</h2>${headlineTotals(live.length)}
-		${quickBar(collabButton() + providerFilterButtons() + sortBtn + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>`)}</header>
+		${quickBar(collabButton() + providerFilterButtons() + sortBtn + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>` + settingsCog("appearance", "Settings: stream cards and lists"))}</header>
 		${checkingLine()}${body}`;
 }
 
@@ -38,7 +38,7 @@ function renderFollowedUpcoming() {
 		: (!S.monitor.last_check ? `<div class="loading-big"><span class="spinner"></span></div>`
 			: `<p>None of your followed channels has a stream scheduled within the next ${hours} hours.</p>`);
 	return `<header><h2>Upcoming Streams</h2>${headlineTotals(up.length)}
-		${quickBar(providerFilterButtons() + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>`)}</header>
+		${quickBar(providerFilterButtons() + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>` + settingsCog("appearance", "Settings: stream cards and lists"))}</header>
 		${checkingLine()}${body}`;
 }
 
@@ -60,7 +60,7 @@ function renderFollowedChannels() {
 	const groupBtn = `<button type="button" class="btn ${S.channelGroups ? "btn-primary active" : "btn-default"}" data-action="toggle-channel-groups" title="${S.channelGroups ? "Grouped by company and generation - click for one list" : "Group by company and generation"}"><i class="fa fa-sitemap"></i></button>`;
 	const addBtn = `<button type="button" class="btn btn-default" data-action="goto" data-route="settings" data-tab="channels" title="Add / import channels"><i class="fa fa-plus"></i></button>`;
 	return `<header><h2>Talents</h2>${headlineTotals(list.length)}
-		${quickBar(providerFilterButtons() + sortBtn + groupBtn + addBtn)}</header>
+		${quickBar(providerFilterButtons() + sortBtn + groupBtn + addBtn + settingsCog("channels", "Settings: channels (add, import, blocked)"))}</header>
 		${checkingLine()}
 		${list.length && S.channelGroups ? groupedChannels(list)
 		: list.length ? `<ul class="content-list channels">${list.map(c => channelItem(c)).join("")}</ul>`

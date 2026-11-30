@@ -141,8 +141,8 @@ class WindowMixin:
         self.monitor.stop()
         try:
             self.history.flush()
-        except Exception:
-            pass
+        except Exception as e:
+            self.log("app", "warning", f"History save at close failed: {e}")
         if self.tray:
             self.tray.stop()
         if self.window:

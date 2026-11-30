@@ -8,7 +8,7 @@
 	display: flex; align-items: center; justify-content: center;
 	background: rgba(0, 0, 0, .55); border: 2px solid #fff; pointer-events: none;
 }
-.stream-item.collab-pick > .pick-mark i.fa { color: transparent; font-size: .9em; }
+.stream-item.collab-pick > .pick-mark i.fa { color: transparent; font-size: max(.75rem, .9em); }
 .stream-item.collab-pick.picked > .pick-mark { background: var(--accent); border-color: var(--accent); }
 .stream-item.collab-pick.picked > .pick-mark i.fa { color: #fff; }
 .stream-item.collab-pick.picked > .preview { outline: 3px solid var(--accent); outline-offset: -3px; }
@@ -33,7 +33,7 @@
 .collab-list li span { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-hint); }
 .collab-list li i.fa { width: 1.2em; }
 .collab-list li.audio i.fa { color: var(--c-success); }
-.launch-label { margin: .8rem 0 .35rem; font-size: .85em; text-transform: uppercase; letter-spacing: .05em; color: var(--text-hint); }
+.launch-label { margin: .8rem 0 .35rem; font-size: max(.75rem, .85em); text-transform: uppercase; letter-spacing: .05em; color: var(--text-hint); }
 
 /* Watching page: one header per multi-stream group */
 .collab-head {

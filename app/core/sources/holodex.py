@@ -20,6 +20,7 @@ import time
 import requests
 
 from core.common.job import BackgroundJob
+from core.common.timeutil import parse_time
 from core.desktop.settings import DATA_DIR
 
 API = "https://holodex.net/api/v2"
@@ -410,11 +411,7 @@ class Holodex(BackgroundJob):
 def _iso(t):
     if not t:
         return None
-    try:
-        from datetime import datetime
-        return datetime.fromisoformat(t.replace("Z", "+00:00")).timestamp()
-    except ValueError:
-        return None
+    return parse_time(t)
 
 
 def _guest_stream(v, guests):

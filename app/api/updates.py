@@ -56,10 +56,6 @@ class UpdatesApi:
 
 
     # ---- daily update check: title-bar icon + startup popup (core/desktop/updates.py)
-    def updates_state(self):
-        return self._app.updates.summary()
-
-
     def updates_skip(self, name, version):
         return self._app.updates.skip(name, version)
 

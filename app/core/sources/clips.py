@@ -18,11 +18,9 @@ TTL = 6 * 3600
 def _ts(iso):
     if not iso:
         return 0
-    try:
-        from datetime import datetime
-        return int(datetime.fromisoformat(str(iso).replace("Z", "+00:00")).timestamp())
-    except ValueError:
-        return 0
+    from core.common.timeutil import parse_time
+    t = parse_time(str(iso))
+    return 0 if t is None else int(t)
 
 
 def holo_video(v):

@@ -22,6 +22,20 @@ function oshiStarsHtml(key) {
 	return `<span class="oshi-stars" title="Your oshi - click a star (click the same star again to remove)">${[1, 2, 3].map(i =>
 		`<i class="fa ${i <= t ? "fa-star" : "fa-star-o"}" data-action="oshi-set" data-key="${esc(key)}" data-tier="${i <= t && i === t ? 0 : i}" title="${esc(tips[i])}"></i>`).join("")}</span>`;
 }
+// Talents list: each talent's stars (set them right there; faint until hovered when not an oshi) + "Oshi only"
+addHook("channelItem", (html, c, opts) => {
+	if (!c || (opts && opts.search) || S.route.name !== "user.followedChannels" || !S.oshi || typeof talentKeyFor !== "function") return html;
+	const k = talentKeyFor(followKey(c));
+	if (!k) return html;
+	return html.replace("</header>", () => `<span class="ci-oshi ${oshiTier(k) ? "" : "none"}">${oshiStarsHtml(k)}</span></header>`);
+});
+addHook("providerFilterButtons", html => {
+	if (S.route.name !== "user.followedChannels" || !S.oshi) return html;
+	const on = !!S.oshiOnly;
+	return `<button type="button" class="btn ${on ? "btn-primary active" : "btn-default"} icon-and-text" data-action="oshi-only" title="${on ? "Showing only your oshi - click to show everyone" : "Show only your oshi"}"><i class="fa fa-star"></i>Oshi only</button><span class="toolbar-gap"></span>` + html;
+});
+// its own switch (not the shared tag filter): only the Talents list, and your tag filter stays as it was
+ACTIONS["oshi-only"] = () => { S.oshiOnly = !S.oshiOnly; render(false); };
 ACTIONS["oshi-set"] = async el => {
 	const key = typeof canonicalKey === "function" ? canonicalKey(el.dataset.key) : el.dataset.key;
 	const tier = +el.dataset.tier || 0;
@@ -51,8 +65,8 @@ addHook("pinStreams", (out, list) => {
 });
 
 // the stream filter (tags dropdown): "★ Oshi"
-addHook("filtered", list => S.tagFilter !== "flag:oshi" ? list
-	: list.filter(x => oshiTier(x.channel_key || (x.provider && x.id ? `${x.provider}:${x.id}` : ""))));
+addHook("filtered", list => S.tagFilter === "flag:oshi" || (S.oshiOnly && S.oshi && S.route.name === "user.followedChannels")
+	? list.filter(x => oshiTier(x.channel_key || (x.provider && x.id ? `${x.provider}:${x.id}` : ""))) : list);
 addHook("tagFilterControl", (html, source) => {
 	const saved = S.tagFilter;
 	const any = (source || []).some(x => oshiTier(x.channel_key || (x.provider && x.id ? `${x.provider}:${x.id}` : "")));
@@ -113,7 +127,7 @@ function renderMyDay() {
 			<b>${esc(f.name || k)}</b><i class="fa fa-star oshi-badge t${S.oshi[k]}"></i><span class="md-status">${status}</span></li>`;
 	};
 	const today = d0.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
-	return `<div class="myday"><header><h2>My day <small>${esc(today)}</small></h2></header>
+	return `<div class="myday"><header><h2>My day <small>${esc(today)}</small></h2>${quickBar(settingsCog("notifications", "Settings: notifications (your oshi's too)"))}</header>
 		${oshiKeys.length ? `<section><h3>Your oshi</h3><ul class="md-oshis">${oshiKeys.map(oshiRow).join("")}</ul></section>`
 			: `<p class="md-hint"><i class="fa fa-star-o"></i> Star your oshi on their talent page (or right-click a stream > Oshi ★) - they'll be first here.</p>`}
 		<section><h3>Live now <small>${live.length}</small></h3>${live.length ? `<ul class="content-list streams">${live.map(streamItem).join("")}</ul>` : `<p class="md-quiet">Nobody you follow is live right now.</p>`}</section>

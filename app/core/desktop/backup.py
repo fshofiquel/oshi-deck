@@ -108,8 +108,8 @@ class Backup:
                     try:
                         from core.common import migrate
                         z.writestr("versions.json", json.dumps(migrate.read_versions(self.data_dir) or {f: 1 for f in FILES}))
-                    except Exception:
-                        pass
+                    except Exception as e:
+                        self.log("backup", "warning", f"Backup: versions.json not saved: {e}")
                     for folder in FOLDERS:
                         base = os.path.join(self.data_dir, folder)
                         if os.path.isdir(base):

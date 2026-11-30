@@ -170,16 +170,6 @@ class VTuberApi:
         self._app.monitor.refresh()
         return r
 
-    def unfollow_talent(self, key):
-        """Unfollow every channel of the talent this channel belongs to."""
-        main = self._app.talents.mapping().get(key)
-        keys = (self._app.talents.groups().get(main) or [key]) if main else [key]
-        for k in keys:
-            provider, cid = k.split(":", 1)
-            self._app.follows.remove(provider, cid)
-        self._app._emit_talents()
-        return self._app.follows.all()
-
     def talent_accounts(self):
         """{"x": {followed key: X handle}, "found": [new-channel candidates]} for the talent cards."""
         grad = self._app.graduation.all()
@@ -260,10 +250,6 @@ class VTuberApi:
         r = self._app.talentlogos.reset_logo(key)
         self._app._emit_talent_logos()
         return r
-
-    def profiles_activity(self):
-        return self._app.profiles.activity()
-
 
     def group_logos(self):
         """Your own group / generation logos: image files in data/group-logos named after the group,

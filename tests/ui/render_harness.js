@@ -336,6 +336,31 @@ code += `
 			results.push(ok ? { name: "right-click menu order", ok: true } : { name: "right-click menu order", ok: false, err: JSON.stringify(labels.slice(0, 3)) });
 		} finally { mvPovsOf = povsBefore; }
 	}
+	// Talents list: oshi stars + "Oshi only"; a settings cog on Live / Upcoming / Talents / Posts / My day
+	if (typeof talentKeyFor === "function" && typeof settingsCog === "function") {
+		const key = S.follows.map(f => f.provider + ":" + f.id).find(k => talentKeyFor(k));
+		const oshiBefore = S.oshi;
+		S.oshi = key ? { [talentKeyFor(key)]: 2 } : {};
+		S.route = { name: "user.followedChannels", params: {} };
+		const tl = drawPage("user.followedChannels", {});
+		results.push(tl.includes("ci-oshi") && tl.includes('data-action="oshi-only"') ? { name: "talents: oshi stars + Oshi only", ok: true } : { name: "talents: oshi stars + Oshi only", ok: false, err: "missing" });
+		S.oshiOnly = true;
+		const only = drawPage("user.followedChannels", {});
+		S.route = { name: "user.followedStreams", params: {} };
+		const streamsAll = filtered(S.monitor.streams).length, streamsBefore = S.monitor.streams.length;
+		S.oshiOnly = false;
+		results.push(streamsAll === streamsBefore || S.filter !== "all" ? { name: "Oshi only stays on the Talents list", ok: true } : { name: "Oshi only stays on the Talents list", ok: false, err: "Streams filtered too" });
+		results.push((only.match(/class="channel-item/g) || []).length < (tl.match(/class="channel-item/g) || []).length || !key
+			? { name: "talents: Oshi only filters", ok: true } : { name: "talents: Oshi only filters", ok: false, err: "nothing filtered" });
+		for (const [route, tab] of [["user.followedStreams", "appearance"], ["user.followedUpcoming", "appearance"], ["user.followedChannels", "channels"], ["tweets", "feeds"], ["myday", "notifications"]]) {
+			S.route = { name: route, params: {} };
+			let html = "";
+			try { html = drawPage(route, {}); } catch (e) { html = ""; }
+			const ok = html.includes('data-route="settings" data-tab="' + tab + '"');
+			results.push(ok ? { name: "cog: " + route, ok: true } : { name: "cog: " + route, ok: false, err: "no settings button" });
+		}
+		S.oshi = oshiBefore;
+	}
 	// Calendar > Export (.ics)
 	if (typeof icsDialog === "function") {
 		S.route = { name: "calendar", params: {} };

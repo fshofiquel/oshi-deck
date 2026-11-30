@@ -146,7 +146,8 @@ function renderTweets() {
 	const on = !!S.settings.tweets_enabled, signed = !!S.xSignedIn;
 	const head = `<header><h2>Posts</h2>${quickBar(
 		(on ? `<div class="check-box ${S.settings.tweets_replies ? "checked" : ""}" data-action="tw-replies" title="Also their replies to other people on X"><i></i><div><div>X replies to others</div></div></div>` : "")
-		+ `<button type="button" class="btn btn-default" data-action="tw-refresh" title="Refresh"><i class="fa fa-refresh"></i></button>`)}</header>`;
+		+ `<button type="button" class="btn btn-default" data-action="tw-refresh" title="Refresh"><i class="fa fa-refresh"></i></button>`
+		+ settingsCog("feeds", "Settings: Posts (tweets, Like)"))}</header>`;
 	// tweets aren't set up: a small banner (YouTube posts show anyway)
 	const banner = on && signed ? "" : `<section class="tw-intro small">
 		<p><i class="fa fa-twitter"></i> <b>Tweets</b> can join this feed too: it reads X <b>through the X account you sign in with</b>,

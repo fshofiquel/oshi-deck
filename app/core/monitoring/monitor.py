@@ -13,8 +13,8 @@ import threading
 import time
 import traceback
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime
 
+from core.common.timeutil import parse_time
 from core.sources import twitch, youtube, ytcheck
 
 DISCOVERY_SECONDS = 5 * 60
@@ -27,10 +27,8 @@ SCHEDULE_DAYS = 31                  # upcoming streams beyond the Upcoming windo
 def _iso_to_epoch(s):
     if not s:
         return None
-    try:
-        return int(datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp())
-    except ValueError:
-        return None
+    t = parse_time(s)
+    return None if t is None else int(t)
 
 
 RETRY_SECONDS = 30                  # after no internet / a mostly failed check
@@ -280,8 +278,8 @@ class Monitor:
         if self.active_fn is not None:                  # graduated talents: not checked at all
             try:
                 follows = self.active_fn(follows)
-            except Exception:
-                pass
+            except Exception as e:
+                self.log("monitor", "warning", f"Graduation filter failed, checking everyone: {e}")
         yt = [f for f in follows if f["provider"] == "youtube"]
         tw = [f for f in follows if f["provider"] == "twitch"]
         key = (self.settings.get("youtube_api_key") or "").strip()
@@ -598,8 +596,8 @@ class Monitor:
                 try:
                     m = it.channel(cid, "streams")["info"]
                     self.follows.update_meta("youtube", cid, name=m.get("name"), handle=m.get("handle"), avatar=m.get("avatar"))
-                except Exception:
-                    pass
+                except Exception as e:
+                    self.log("monitor", "warning", f"Channel info for {cid} failed: {e}")
         return feeds_ok, sweep_ok
 
     def _status(self, vids, key, errors):

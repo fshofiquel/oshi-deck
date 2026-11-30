@@ -8,6 +8,10 @@ function quickBar(inner) {
 	// always-visible page toolbar (Twitch GUI hides these behind a "..." button - too many clicks)
 	return `<div class="page-toolbar">${inner}</div>`;
 }
+// a page's settings button: opens its part of Settings
+function settingsCog(tab, title) {
+	return `<button type="button" class="btn btn-default" data-action="goto" data-route="settings" data-tab="${esc(tab)}" title="${esc(title)}"><i class="fa fa-cog"></i></button>`;
+}
 function providerFilterButtons() { return runHooks("providerFilterButtons", providerFilterButtonsBase()); }
 function providerFilterButtonsBase() {
 	const b = (id, icon, title) => `<button type="button" class="btn btn-default ${S.filter === id ? "active" : ""}"

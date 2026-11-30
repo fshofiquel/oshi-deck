@@ -10,7 +10,7 @@
 .tp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: .8rem; margin-top: .35rem; color: var(--text-alt); font-size: .9rem; }
 .tp-meta .group-logo { max-height: 18px; vertical-align: middle; margin-right: .35rem; }
 .tp-actions { display: flex; gap: .4rem; flex-wrap: wrap; justify-content: flex-end; }
-.tp-notfollowed { color: #e0a36b; }
+.tp-notfollowed { color: var(--warn-soft); }
 .tp-now { background: var(--surf-1); border: 1px solid var(--border-1); border-radius: 10px; padding: .8rem 1rem; margin: .4rem 0 1rem; }
 .tp-facts { display: flex; flex-wrap: wrap; gap: .5rem 1.4rem; color: var(--text-alt); font-size: .92rem; }
 .tp-facts i { color: var(--text-hint); margin-right: .25rem; }
@@ -18,19 +18,19 @@
 .tp-facts .tp-quiet { color: var(--text-hint); }
 .tp-h { font-size: .95rem; font-weight: 500; color: var(--text-alt); margin: 1rem 0 .4rem; }
 .tp-h small { color: var(--text-hint); font-weight: 400; margin-left: .3rem; }
-.tp-h.live i { color: var(--live); font-size: .7em; vertical-align: middle; }
+.tp-h.live i { color: var(--live); font-size: max(.75rem, .7em); vertical-align: middle; }
 .tp-posts { list-style: none; margin: 0; padding: 0; }
 .tp-posts li { display: flex; gap: .6rem; align-items: baseline; padding: .3rem .4rem; border-radius: 6px; cursor: pointer; color: var(--text-alt); }
 .tp-posts li:hover { background: var(--hover-bg); }
 .tp-posts .tp-ptext { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.tp-posts .tp-pwhen { color: var(--text-hint); font-size: .82em; white-space: nowrap; }
-.tp-posts .fa-twitter { color: #6fb6ff; }
-.tp-posts .fa-youtube-play { color: #ff4e45; }
+.tp-posts .tp-pwhen { color: var(--text-hint); font-size: max(.75rem, .82em); white-space: nowrap; }
+.tp-posts .fa-twitter { color: var(--link); }
+.tp-posts .fa-youtube-play { color: var(--yt-red); }
 .tp-tabs { margin: 0 0 .6rem; }
 .tp-accounts { display: flex; flex-direction: column; gap: .25rem; max-width: 620px; }
 .tp-accounts .talent-platform { display: flex; align-items: center; gap: .5rem; padding: .3rem .5rem; border-radius: 6px; cursor: pointer; }
 .tp-accounts .talent-platform:hover { background: var(--hover-bg); }
-.tp-accounts .tp-off { margin-left: auto; color: var(--text-hint); font-size: .85em; }
+.tp-accounts .tp-off { margin-left: auto; color: var(--text-hint); font-size: max(.75rem, .85em); }
 .tp-accounts .tp-off.live { color: var(--live); }
 .tp-accounts small { color: var(--text-hint); }
 .tp-chips { margin: 0 0 .6rem; }
@@ -45,10 +45,10 @@
 .tp-outfit figcaption small { display: block; color: var(--text-hint); }
 .tp-outfit:hover { border-color: var(--accent); }
 .tp-outfit.new { border-color: var(--accent); }
-.tp-new { position: absolute; top: 6px; left: 6px; background: var(--accent); color: #fff; font-size: .7rem; font-weight: 600; padding: 1px 7px; border-radius: 9px; }
+.tp-new { position: absolute; top: 6px; left: 6px; background: var(--accent); color: #fff; font-size: .75rem; font-weight: 600; padding: 1px 7px; border-radius: 9px; }
 .tp-3d summary { cursor: pointer; color: var(--text-hint); margin: .2rem 0; }
 .tp-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); vertical-align: middle; margin-left: .3rem; }
-.fd-src.outfit { color: #d48cff; font-size: .8rem; }
+.fd-src.outfit { color: var(--accent-light); font-size: .8rem; }
 .tp-feed { max-width: 680px; margin: 0; }
 .tp-art { width: 64px; height: 72px; object-fit: cover; object-position: top; border-radius: 8px; cursor: pointer; border: 1px solid var(--border-1); flex: 0 0 auto; }
 .tp-art:hover { border-color: var(--accent); }
@@ -59,10 +59,15 @@
 .tp-partner b { font-weight: 500; color: var(--text-alt); font-size: .88rem; }
 .tp-partner small { color: var(--text-hint); font-size: .75rem; }
 /* oshi (js/oshi.js) */
-.oshi-stars { font-size: 1.05rem; color: #e6a700; margin-left: .3rem; }
+.oshi-stars { font-size: 1.05rem; color: var(--gold); margin-left: .3rem; }
 .oshi-stars i { cursor: pointer; padding: 0 1px; }
 .oshi-stars i:hover { transform: scale(1.2); }
-.oshi-badge { color: #e6a700; margin-right: .3rem; font-size: .85em; }
+/* Talents list: oshi stars on each talent - faint until hovered for the others (oshi.js) */
+.channel-item .ci-oshi { margin-left: .4rem; white-space: nowrap; }
+.channel-item .ci-oshi .oshi-stars { font-size: .9rem; margin-left: 0; cursor: pointer; }
+.channel-item .ci-oshi.none { opacity: 0; transition: opacity .15s; }
+.channel-item:hover .ci-oshi.none { opacity: .55; }
+.oshi-badge { color: var(--gold); margin-right: .3rem; font-size: max(.75rem, .85em); }
 .oshi-badge.t2, .oshi-badge.t3 { text-shadow: 0 0 6px rgba(230, 167, 0, .6); }
 .myday section { margin: 0 0 1.4rem; }
 .myday h3 { font-size: 1rem; font-weight: 500; color: var(--text-alt); margin: 0 0 .5rem; }
@@ -84,7 +89,7 @@
 .tp-clip:hover { border-color: var(--accent); }
 .tp-cthumb { position: relative; aspect-ratio: 16 / 9; background: var(--surf-2); }
 .tp-cthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.tp-cthumb span { position: absolute; right: 5px; bottom: 5px; background: rgba(0, 0, 0, .8); color: #fff; font-size: .72rem; padding: 0 5px; border-radius: 4px; }
+.tp-cthumb span { position: absolute; right: 5px; bottom: 5px; background: rgba(0, 0, 0, .8); color: #fff; font-size: .75rem; padding: 0 5px; border-radius: 4px; }
 .tp-clip figcaption { padding: .35rem .5rem; font-size: .84rem; color: var(--text-alt); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .tp-clip figcaption small { display: block; color: var(--text-hint); margin-top: .15rem; }
 .tp-setlist { margin: .2rem 0 .5rem; background: var(--surf-1); border: 1px solid var(--border-1); border-radius: 8px; padding: .4rem .7rem; }

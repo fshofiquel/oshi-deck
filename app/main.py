@@ -371,7 +371,7 @@ def main():
             if keep:                                   # an empty list (couldn't be read?) never deletes copies
                 app.avatars.prune(keep)                # unfollowed channels' copies
         except Exception:
-            pass
+            app.log("app", "warning", "Avatar clean-up failed: " + traceback.format_exc(limit=1))
 
         def account_startup():
             try:
@@ -384,7 +384,7 @@ def main():
                 try:
                     app.refresh_cookies()
                 except Exception:
-                    pass
+                    app.log("account", "warning", "Cookie refresh failed: " + traceback.format_exc(limit=1))
         threading.Thread(target=account_startup, name="account", daemon=True).start()
 
     webview.start(started, gui="edgechromium", http_server=True, private_mode=False, storage_path=WEBVIEW_DIR)
@@ -395,7 +395,11 @@ def main():
         from core.desktop import logfiles
         logfiles.save(app.logbuf)                # data/logs, newest 30 / 14 days kept
     except Exception:
-        pass
+        try:                                     # the log files themselves failed: leave a note in data/ instead
+            with open(os.path.join(DATA_DIR, "logs-save-error.txt"), "w", encoding="utf-8") as f:
+                f.write(traceback.format_exc())
+        except OSError:
+            pass
     os._exit(0)
 
 

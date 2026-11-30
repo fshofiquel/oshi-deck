@@ -11,10 +11,11 @@ No account cookies are ever sent from here.
 """
 import re
 import threading
-from datetime import datetime
 from html import unescape
 
 import requests
+
+from core.common.timeutil import parse_time
 
 ORIGIN = "https://www.youtube.com"
 CLIENT_VERSION = "2.20251120.01.00"
@@ -53,10 +54,8 @@ def _session():
 def _iso(s):
     if not s:
         return None
-    try:
-        return int(datetime.fromisoformat(s.replace("Z", "+00:00")).timestamp())
-    except ValueError:
-        return None
+    t = parse_time(s)
+    return None if t is None else int(t)
 
 
 # ------------------------------------------------------------------ discovery

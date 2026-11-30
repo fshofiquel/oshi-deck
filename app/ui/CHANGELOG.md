@@ -4,6 +4,19 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.41.1 - 2026-11-30
+- Fixed: **Oshi only** on Talents also filtered Streams and Upcoming after you left the page (and replaced the tag filter you had picked) - it now only applies to the Talents list.
+- If the log files can't be saved when the app closes, the reason is written to data/logs-save-error.txt.
+
+## 1.41.0 - 2026-11-30
+- **Talents**: each talent shows its oshi stars right on the list - click one to set it (the empty stars appear when you point at a talent); an **Oshi only** button shows just your oshi.
+- A **settings button** (cog) on Streams, Upcoming, Talents, Posts and My day opens that page's part of Settings.
+- **Back / forward** (buttons, mouse side buttons, Alt+arrows) bring you back to where you had scrolled on that page.
+- Using the keyboard (Tab / arrow keys) now shows a ring around the focused button; mouse clicks don't.
+- Easier to read: no text smaller than 10.5 px any more, and grey hint text and empty-box placeholders are a bit lighter on the pitch-black background.
+- One colour per meaning everywhere (YouTube red, gold for oshi / birthdays, orange for warnings...); the Holodex tag chips now match the theme, and the company chip follows your accent colour.
+- Under the hood: one shared time parser; three unused parts of the app's interface removed; problems at startup, closing, in the channel check and in backups that used to be silent now leave a line in the Log.
+
 ## 1.40.5 - 2026-11-30
 - Fixed: in 1.40.4 the right-click menu of a talent in a collab showed "Open talent page" above "Watch all POVs together" - the old order is back.
 

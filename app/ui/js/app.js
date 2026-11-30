@@ -36,6 +36,7 @@ const ROUTES = {
 function go(name, params = {}, push = true) {
 	if (!ROUTES[name]) name = "user.followedStreams";
 	if (push) {
+		keepScroll();
 		S.back.push(S.route);
 		S.fwd = [];
 	}
@@ -43,8 +44,16 @@ function go(name, params = {}, push = true) {
 	S.route = { name, params };
 	render(true);
 }
-function goBack() { if (S.back.length) { S.fwd.push(S.route); S.route = S.back.pop(); render(true); } }
-function goForward() { if (S.fwd.length) { S.back.push(S.route); S.route = S.fwd.pop(); render(true); } }
+function goBack() { if (S.back.length) { keepScroll(); S.fwd.push(S.route); S.route = S.back.pop(); render(true); restoreScroll(); } }
+function goForward() { if (S.fwd.length) { keepScroll(); S.back.push(S.route); S.route = S.fwd.pop(); render(true); restoreScroll(); } }
+// back / forward return to where you were on that page (the Posts page keeps its own place: feed.js)
+function keepScroll() { const m = $("#content"); if (m) S.route.scroll = m.scrollTop; }
+function restoreScroll() {
+	const y = S.route.scroll, m = $("#content");
+	if (!y || !m || S.route.name === "tweets") return;
+	m.scrollTop = y;
+	if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => { if (m.scrollTop < y) m.scrollTop = y; });   // pictures still loading
+}
 
 // a page's HTML: its route + the features' "page:<name>" hooks
 function drawPage(name, params) { return runHooks("page:" + name, ROUTES[name](params), params); }
