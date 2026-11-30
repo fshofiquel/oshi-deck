@@ -65,7 +65,7 @@ function tpHeader(main, keys, d, name, f) {
 	return `<header class="tp-head" data-context="channel" data-provider="${esc(f.provider || "")}" data-id="${esc(f.id || "")}" data-name="${esc(name)}" data-handle="${esc(f.handle || "")}">
 		${av ? `<img class="tp-av" src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<div class="tp-av"></div>`}
 		<div class="tp-title">
-			<h2>${logo || esc(name)}${logo ? ` <span class="tp-name">${esc(name)}</span>` : ""}${prof && prof.name_native ? ` <small>${esc(prof.name_native)}</small>` : ""}</h2>
+			<h2>${logo || esc(name)}${logo ? ` <span class="tp-name">${esc(name)}</span>` : ""}${prof && prof.name_native ? ` <small>${esc(prof.name_native)}</small>` : ""}${typeof oshiStarsHtml === "function" && follows.length ? oshiStarsHtml(main) : ""}</h2>
 			<div class="tp-meta">
 				${g ? `<span class="tp-group">${gl ? `<img class="group-logo ${gl.dark ? "dark" : ""}" src="${esc(gl.src)}" alt="">` : ""}${esc(g.org ? g.org + " › " : "")}${esc(g.label)}</span>` : ""}
 				${mark ? `<span class="tp-mark" title="Oshi mark">${typeof oshiMarkHtml === "function" ? oshiMarkHtml(mark) : esc(mark)}</span>` : ""}

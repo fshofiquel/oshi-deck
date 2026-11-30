@@ -24,7 +24,7 @@ import zipfile
 PENDING = "restore-pending"
 LAST = "restore-last.json"
 GROUPS = [   # id, label, files, folders
-    ("follows", "Follows & talents", ["follows.json", "talents.json", "graduated.json", "newchannels.json"], []),
+    ("follows", "Follows & talents", ["follows.json", "talents.json", "graduated.json", "newchannels.json", "oshi.json"], []),
     ("settings", "Settings", ["settings.json"], []),
     ("history", "Watch history & progress", ["history.json", "progress.json"], []),
     ("notified", "Notification memory", ["notified.json"], []),

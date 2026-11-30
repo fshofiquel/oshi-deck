@@ -185,37 +185,43 @@ def _release_held():
         if len(items) == 1:
             _show(*items[0])
         elif items:
-            titles = ", ".join(dict.fromkeys(t for t, _m, _i, _l in items))
+            titles = ", ".join(dict.fromkeys(it[0] for it in items))
             _show(f"{len(items)} notifications while you were in full screen", titles[:200], None, f"{PROTOCOL}://show")
         return
 
 
-def notify(title, message, icon_path=None, launch=None):
+def notify(title, message, icon_path=None, launch=None, priority=0):
+    """priority (oshi tiers, core/desktop/oshi.py): 2+ another sound, 3 stays on screen and isn't held in full screen."""
     global _held_thread
     try:
         mode = _fullscreen_mode() or "hold"
     except Exception:
         mode = "hold"
-    if mode != "show" and fullscreen_busy():
+    if mode != "show" and priority < 3 and fullscreen_busy():
         if mode == "skip":
             return
         with _held_lock:
-            _held.append((title, message, icon_path, launch))
+            _held.append((title, message, icon_path, launch, priority))
             del _held[:-50]
             if _held_thread is None:
                 _held_thread = threading.Thread(target=_release_held, name="notify-held", daemon=True)
                 _held_thread.start()
         return
-    _show(title, message, icon_path, launch)
+    _show(title, message, icon_path, launch, priority)
 
 
-def _show(title, message, icon_path=None, launch=None):
+def _show(title, message, icon_path=None, launch=None, priority=0):
     try:
         from winotify import Notification, audio
         n = Notification(app_id=APP_ID, title=title, msg=message,
                          icon=icon_path if icon_path and os.path.isfile(icon_path) else ICON_PNG,
                          launch=launch or "")
-        n.set_audio(audio.Default, loop=False)
+        n.set_audio(audio.Reminder if priority >= 2 else audio.Default, loop=False)
+        if priority >= 3:
+            # Windows' "reminder" toast stays on screen until you act on it (it needs a button: Watch)
+            n.duration = 'long" scenario="reminder'
+            if launch:
+                n.add_actions(label="Watch", launch=launch)
         n.show()
     except Exception:
         pass

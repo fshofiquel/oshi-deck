@@ -24,7 +24,7 @@ def check(cond, msg):
 
 
 shown, state = [], {"fs": False, "mode": "hold"}
-system._show = lambda title, msg, icon=None, launch=None: shown.append(title)
+system._show = lambda title, msg, icon=None, launch=None, priority=0: shown.append(title)
 system.fullscreen_busy = lambda: state["fs"]
 system._fullscreen_mode = lambda: state["mode"]
 real_sleep = time.sleep

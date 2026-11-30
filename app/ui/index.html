@@ -62,6 +62,7 @@ for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css
 			</ul>
 			<h3>Followed</h3>
 			<ul>
+				<li><a data-route="myday">My day</a></li>
 				<li><a data-route="user.followedStreams">Streams<span class="count" id="count-live"></span></a></li>
 				<li><a data-route="user.followedUpcoming">Upcoming<span class="count" id="count-upcoming"></span></a></li>
 				<li><a data-route="user.followedChannels">Talents<span class="count" id="count-channels"></span></a></li>
@@ -87,7 +88,7 @@ for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css
 <div class="resize bottomleft" data-resize="bottomleft"></div>
 <div class="resize bottomright" data-resize="bottomright"></div>
 <script>
-for (const src of ["js/app.js", "js/frontend.js", "js/tags.js", "js/orgs.js", "js/updates.js", "js/collab.js", "js/calendar.js", "js/talents.js", "js/talentlink.js", "js/talentpage.js", "js/discover.js", "js/feed.js", "js/backup.js", "js/hover.js", "js/settings.js"]) {
+for (const src of ["js/app.js", "js/frontend.js", "js/tags.js", "js/orgs.js", "js/updates.js", "js/collab.js", "js/calendar.js", "js/talents.js", "js/talentlink.js", "js/talentpage.js", "js/discover.js", "js/feed.js", "js/oshi.js", "js/backup.js", "js/hover.js", "js/settings.js"]) {
 	document.write('<script src="' + src + '?v=' + window.__v + '"><\/script>');
 }
 </script>

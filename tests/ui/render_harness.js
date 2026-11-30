@@ -243,6 +243,43 @@ code += `
 		results.push(same ? { name: "the Posts page's seen markers / filters untouched by the talent page", ok: true }
 			: { name: "the Posts page's seen markers / filters untouched by the talent page", ok: false, err: "changed" });
 	}
+	// oshi (js/oshi.js): My day with / without oshi, stars, badges, pinning, filters
+	if (ROUTES.myday) {
+		const yt1 = "youtube:UCaaaaaaaaaaaaaaaaaaaaaa", yt2 = "youtube:UCbbbbbbbbbbbbbbbbbbbbbb";
+		const expectO = (name, ok) => results.push(ok ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		S.oshi = {}; S.myday = { dates: [], at: Date.now() };
+		S.route = { name: "myday", params: {} };
+		let md = ROUTES.myday({});
+		expectO("My day without oshi: a hint to star them", md.includes("Star your oshi") && md.includes("Live now"));
+		S.oshi = { [yt2]: 3, [yt1]: 1 };
+		const dk = new Date(); const todayKey = dk.getFullYear() + "-" + String(dk.getMonth() + 1).padStart(2, "0") + "-" + String(dk.getDate()).padStart(2, "0");
+		S.myday = { dates: [{ key: yt1, name: "Pekora <x>", kind: "birthday", date: todayKey, years: 0 }], at: Date.now() };
+		md = ROUTES.myday({});
+		expectO("My day: your oshi (most stars first), live now, birthdays today (escaped)", md.indexOf("Kronii Ch.") < md.indexOf("Pekora Ch.") && md.includes("Your oshi")
+			&& md.includes("Pekora &lt;x&gt;") && md.includes("today"));
+		draw("My day", () => ROUTES.myday({}));
+		S.tp = { key: yt1, data: null, loading: true, postsAsked: true };
+		S.route = { name: "talent", params: { key: yt1 } };
+		const head = ROUTES.talent({ key: yt1 });
+		expectO("talent page header: the star control", head.includes('data-action="oshi-set"') && (head.match(/fa-star"/g) || []).length >= 1);
+		const card = streamItem(S.monitor.streams[0]);
+		expectO("stream card: oshi star badge", card.includes("oshi-badge"));
+		S.route = { name: "user.followedStreams", params: {} };
+		const order = pinStreams(S.monitor.streams.filter(s => s.status === "live"));
+		expectO("Followed streams: oshi first", order[0].channel_key === yt1);
+		const menu = talentMenuItems(yt2, "Kronii");
+		expectO("right-click: oshi star choices", menu.some(m => m && m.label === "Oshi ★") && menu.some(m => m && m.label === "Not an oshi"));
+		const keepSeen = localStorage.getItem("postsSeenIds"), act = S.feed.active;
+		S.route = { name: "tweets", params: {} };
+		const fo = ROUTES.tweets({});
+		expectO("Posts: an Oshi chip", fo.includes('data-src="oshi"'));
+		if (keepSeen === null) localStorage.removeItem("postsSeenIds"); else localStorage.setItem("postsSeenIds", keepSeen);
+		S.feed.active = act;
+		S.tagFilter = "flag:oshi";
+		expectO("stream filter: '★ Oshi' keeps only oshi streams", filtered(S.monitor.streams).every(s => [yt1, yt2].includes(s.channel_key)));
+		S.tagFilter = "";
+		S.oshi = {};
+	}
 	// pieces drawn outside the routes
 	for (const s of S.monitor.streams) draw("stream card " + s.key, () => streamItem(s));
 	if (typeof hoverTalentHtml === "function") draw("hover talent", () => hoverTalentHtml("youtube:UCaaaaaaaaaaaaaaaaaaaaaa", S.profiles && S.profiles["youtube:UCaaaaaaaaaaaaaaaaaaaaaa"]));

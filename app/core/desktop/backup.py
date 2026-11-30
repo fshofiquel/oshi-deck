@@ -20,7 +20,7 @@ import zipfile
 
 from core.desktop.settings import DATA_DIR
 
-FILES = ["follows.json", "talents.json", "graduated.json", "newchannels.json", "settings.json",
+FILES = ["follows.json", "talents.json", "graduated.json", "newchannels.json", "oshi.json", "settings.json",
          "history.json", "progress.json", "notified.json"]
 FOLDERS = ["talent-logos", "group-logos"]
 CHANGE_WATCH = ["follows.json", "talents.json", "graduated.json"]     # a change here -> a backup soon

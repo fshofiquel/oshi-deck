@@ -14,7 +14,7 @@ import os
 import shutil
 import time
 
-KNOWN = ["follows.json", "talents.json", "graduated.json", "newchannels.json", "settings.json", "history.json",
+KNOWN = ["follows.json", "talents.json", "graduated.json", "newchannels.json", "oshi.json", "settings.json", "history.json",
          "progress.json", "notified.json"]
 CURRENT = {f: 1 for f in KNOWN}
 MIGRATIONS = {}                # e.g. "talents.json": [(2, upgrade_talents_v2)]

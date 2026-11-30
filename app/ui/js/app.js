@@ -681,7 +681,7 @@ function renderSettings(p) {
 		</fieldset>
 		<fieldset><legend>Homepage</legend>
 			${row("fa-home", "Homepage", "The page shown when the application starts.",
-			dropdown("homepage", [["user.followedStreams", "Followed streams"], ["user.followedUpcoming", "Upcoming streams"], ["user.followedChannels", "Followed channels"], ["watching", "Watching"]]))}
+			dropdown("homepage", [["myday", "My day"], ["user.followedStreams", "Followed streams"], ["user.followedUpcoming", "Upcoming streams"], ["user.followedChannels", "Followed channels"], ["watching", "Watching"]]))}
 		</fieldset>`;
 	} else if (tab === "gui") {
 		body = `<fieldset><legend>Integration</legend>

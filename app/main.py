@@ -104,6 +104,8 @@ class App:
         # talents' name logos (Hololive Fan Wiki) for the cards, channel list and profiles
         self.talentlogos = TalentLogos(self.log, self._emit_talent_logos, self.vtwiki)
         self._logos_sent = {}         # key -> logo already sent to the UI (only new ones are sent)
+        from core.desktop.oshi import Oshi
+        self.oshi = Oshi()                # your oshi: 1-3 stars per talent (core/desktop/oshi.py)
         from core.sources.outfits import Outfits
         # talents' outfits (About > Outfits on the talent page), new ones checked daily
         self.outfits = Outfits(self.log, self._on_new_outfits, self.vtwiki, follows_fn=self.active_follows)
@@ -946,12 +948,27 @@ class App:
         system.notify(title, text, icon, f"{system.PROTOCOL}://open/calendar")
         self._mark_notified(f"date:{d['key']}:{d['kind']}:{d['date']}" for d in due)
 
+    def oshi_tier(self, channel_key):
+        """The star tier (0-3) of the talent a channel belongs to (core/desktop/oshi.py)."""
+        if not channel_key:
+            return 0
+        memo = getattr(self, "_talent_map_memo", None)
+        if memo is None or time.time() - memo[0] > 3:      # the grouping is rebuilt on each call: reuse it briefly
+            try:
+                memo = (time.time(), self.talents.mapping())
+            except Exception:
+                memo = (time.time(), {})
+            self._talent_map_memo = memo
+        main = memo[1].get(channel_key, channel_key)
+        return max(self.oshi.tier(main), self.oshi.tier(channel_key))
+
     def _notifiable(self, streams):
-        """Followed / not blocked / provider switched on."""
+        """Followed / not blocked / provider switched on (2+ star oshi come through the provider switches)."""
         blocked = self.monitor.blocked_keys()
         return [s for s in streams if s.get("channel_key") not in blocked
-                and not (s["provider"] == "youtube" and not self.settings.get("notify_youtube"))
-                and not (s["provider"] == "twitch" and not self.settings.get("notify_twitch"))]
+                and (self.oshi_tier(s.get("channel_key")) >= 2 or (
+                    not (s["provider"] == "youtube" and not self.settings.get("notify_youtube"))
+                    and not (s["provider"] == "twitch" and not self.settings.get("notify_twitch"))))]
 
     def _on_went_live(self, streams):
         """Streams that went live since the last check. Upcoming streams aren't announced when they're
@@ -1016,7 +1033,8 @@ class App:
         shown = ", ".join(names[:5]) + (f" and {len(names) - 5} more" if len(names) > 5 else "")
         title = f"{len(group)} channels went live"
         icon = system.cache_avatar(group[0].get("avatar"), group[0].get("channel_key") or group[0]["key"])
-        system.notify(title, shown, icon, f"{system.PROTOCOL}://open/{route}")
+        prio = max((self.oshi_tier(x.get("channel_key")) for x in group), default=0)
+        system.notify(title, shown, icon, f"{system.PROTOCOL}://open/{route}", priority=prio)
         for s in group:
             self.emit("notification", s)
 
@@ -1029,6 +1047,8 @@ class App:
     def _notify_one(self, s, soon=None):
         """soon: minutes until an upcoming stream starts (the "about to go live" notification)."""
         icon = system.cache_avatar(s.get("avatar"), s.get("channel_key") or s["key"])
+        tier = self.oshi_tier(s.get("channel_key"))
+        prio = tier if s.get("status") == "live" else min(tier, 2)          # tier 3's on-screen alert: going live
         when = f" (in {soon} min)" if soon else ""
         f = self._karaoke(s)
         if f["karaoke"] or f["events"]:
@@ -1038,18 +1058,18 @@ class App:
             kind = " ".join(labels[:2]) + (" stream" if f["events"] and f["events"][0] in ("birthday", "anniversary", "graduation", "debut") else "")
             kind = ("Unarchived " + kind[0].lower() + kind[1:]) if f["unarchived"] else kind
             title = (f"{kind} about to start: {s['channel']}{when}" if s["status"] == "upcoming" else f"{kind}: {s['channel']}")
-            system.notify(title, s.get("title") or "", icon, f"{system.PROTOCOL}://launch/{quote(s['key'], safe='')}")
+            system.notify(title, s.get("title") or "", icon, f"{system.PROTOCOL}://launch/{quote(s['key'], safe='')}", priority=prio)
             self.emit("notification", s)
             return
         if s.get("guests"):
             who = ", ".join(s["guests"][:3]) + (" and more" if len(s["guests"]) > 3 else "")
             title = (f"{who}: guest on {s['channel']}'s stream" + (f" - about to start{when}" if s["status"] == "upcoming" else ""))
-            system.notify(title, s.get("title") or "", icon, f"{system.PROTOCOL}://launch/{quote(s['key'], safe='')}")
+            system.notify(title, s.get("title") or "", icon, f"{system.PROTOCOL}://launch/{quote(s['key'], safe='')}", priority=prio)
             self.emit("notification", s)
             return
         if s.get("placeholder") == "event":
             title = (f"{s['channel']}: event about to start{when}" if s["status"] == "upcoming" else f"{s['channel']}: event now")
-            system.notify(title, s.get("title") or "", icon, f"{system.PROTOCOL}://launch/{quote(s['key'], safe='')}")
+            system.notify(title, s.get("title") or "", icon, f"{system.PROTOCOL}://launch/{quote(s['key'], safe='')}", priority=prio)
             self.emit("notification", s)
             return
         from core.sources import platforms
@@ -1060,7 +1080,7 @@ class App:
             title = f"{s['channel']}: premiere is live"
         else:
             title = f"{s['channel']} is live{where}"
-        system.notify(title, s.get("title") or "", icon, f"{system.PROTOCOL}://launch/{quote(s['key'], safe='')}")
+        system.notify(title, s.get("title") or "", icon, f"{system.PROTOCOL}://launch/{quote(s['key'], safe='')}", priority=prio)
         self.emit("notification", s)
 
     # ------------------------------------------------- external commands

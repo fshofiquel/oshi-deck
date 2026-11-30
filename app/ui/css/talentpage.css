@@ -58,3 +58,21 @@
 .tp-partner img, .tp-partner .tp-pav { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: var(--surf-2); }
 .tp-partner b { font-weight: 500; color: var(--text-alt); font-size: .88rem; }
 .tp-partner small { color: var(--text-hint); font-size: .75rem; }
+/* oshi (js/oshi.js) */
+.oshi-stars { font-size: 1.05rem; color: #e6a700; margin-left: .3rem; }
+.oshi-stars i { cursor: pointer; padding: 0 1px; }
+.oshi-stars i:hover { transform: scale(1.2); }
+.oshi-badge { color: #e6a700; margin-right: .3rem; font-size: .85em; }
+.oshi-badge.t2, .oshi-badge.t3 { text-shadow: 0 0 6px rgba(230, 167, 0, .6); }
+.myday section { margin: 0 0 1.4rem; }
+.myday h3 { font-size: 1rem; font-weight: 500; color: var(--text-alt); margin: 0 0 .5rem; }
+.myday h3 small, .myday h2 small { color: var(--text-hint); font-weight: 400; margin-left: .4rem; }
+.md-oshis, .md-dates { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .2rem; max-width: 780px; }
+.md-oshi, .md-date { display: flex; align-items: center; gap: .55rem; padding: .35rem .55rem; border-radius: 8px; cursor: pointer; color: var(--text-alt); }
+.md-oshi:hover, .md-date:hover { background: var(--hover-bg); }
+.md-oshi img, .md-oshi .md-av { width: 30px; height: 30px; border-radius: 50%; object-fit: cover; background: var(--surf-2); }
+.md-status { margin-left: auto; color: var(--text-hint); font-size: .88rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 55%; }
+.md-live { color: #fff; background: var(--live); border-radius: 4px; padding: 0 5px; font-size: .75rem; font-weight: 600; margin-right: .3rem; }
+.md-date.today { color: #fff; }
+.md-date span { color: var(--text-hint); }
+.md-quiet, .md-hint { color: var(--text-hint); }

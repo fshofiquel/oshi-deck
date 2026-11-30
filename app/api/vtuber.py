@@ -28,6 +28,17 @@ class VTuberApi:
         return self._app.profiles_index()
 
 
+    def oshi(self):
+        """{talent main key: 1-3} (core/desktop/oshi.py)."""
+        return self._app.oshi.all()
+
+
+    def set_oshi(self, key, tier):
+        tiers = self._app.oshi.set(str(key or ""), tier)
+        self._app.emit("oshi", tiers)
+        return tiers
+
+
     def outfits_news(self):
         """New outfits of the last 30 days (cards in Posts)."""
         return self._app.outfits.news()
