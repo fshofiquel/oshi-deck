@@ -162,6 +162,23 @@ code += `
 		expect("talent page streams: past streams, escaped", streams.includes("old &lt;b&gt;stream") && !streams.includes("old <b>stream"));
 		expect("talent page Now: live card + last streamed hidden while live", streams.includes("Live now"));
 		expect("graduated: the graduation shown, no 'Next stream' countdown", grad.includes("Graduated (2025-01-01)") && !grad.includes("Next stream"));
+		// Streams tab: account chips, filter, 30 at a time, summary, day headers
+		const many = Object.assign({}, full, { history: Array.from({ length: 45 }, (_, i) => ({ key: "youtube:h" + i, provider: i % 3 ? "youtube" : "twitch",
+			video_id: "h" + i, channel_key: i % 3 ? yt1 : "twitch:110059426", channel: "Pekora", title: "stream " + i, status: "ended",
+			started_at: now - 86400 - i * 40000, ended_at: now - 86400 - i * 40000 + 7200 })) });
+		S.tp = { key: yt1, data: many, loading: false, postsAsked: true, streams: null };
+		S.route = { name: "talent", params: { key: yt1, tab: "streams" } };
+		let out = ROUTES.talent({ key: yt1, tab: "streams" });
+		expect("streams tab: account chips for a multi-account talent", out.includes("All accounts") && out.includes('data-key="twitch:110059426"'));
+		expect("streams tab: 30 at first + 'Show 15 more'", (out.match(/data-key="youtube:h[0-9]+"/g) || []).length === 30 && out.includes("Show 15 more"));
+		expect("streams tab: summary (count + hours)", out.includes("45 streams in the last 60 days") && out.includes("90 h live"));
+		expect("streams tab: day headers", out.includes('class="tp-day"'));
+		S.tp.streams = { only: "twitch:110059426", shown: 30 };
+		out = ROUTES.talent({ key: yt1, tab: "streams" });
+		expect("streams tab: filtered to one account", out.includes("15 streams in the last 60 days") && !out.includes('data-key="youtube:h1"'));
+		S.tp.streams = { only: "", shown: 60 };
+		out = ROUTES.talent({ key: yt1, tab: "streams" });
+		expect("streams tab: 'Show more' adds the rest", (out.match(/data-key="youtube:h[0-9]+"/g) || []).length === 45 && !out.includes("more</button>"));
 		S.tp = { key: "twitch:110059426", data: full, loading: false, postsAsked: true };
 		S.route = { name: "talent", params: { key: "twitch:110059426" } };
 		const viaAlias = ROUTES.talent({ key: "twitch:110059426" });

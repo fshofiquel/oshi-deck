@@ -13,7 +13,8 @@ function tpKeys(key, d) {
 }
 
 async function loadTalentPage(key) {
-	S.tp = { key, data: S.tp.key === key ? S.tp.data : null, loading: true, postsAsked: S.tp.postsAsked };
+	const same = S.tp.key === key;
+	S.tp = { key, data: same ? S.tp.data : null, loading: true, postsAsked: S.tp.postsAsked, streams: same ? S.tp.streams : null };
 	let d = null;
 	try { d = await api().talent_page(key); } catch (e) { d = null; }
 	if (S.tp.key !== key) return;                                   // you moved on meanwhile
@@ -106,16 +107,41 @@ function tpNow(keys, d) {
 	return `<section class="tp-now">${html}</section>`;
 }
 
+// Streams tab: upcoming + the last 60 days, per account if they have several, by day, 30 past streams at a time
+const TP_PAGE = 30;
+function tpDayKey(ts) { const d = new Date((ts || 0) * 1000); return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); }
+function tpDayLabel(ts) { return typeof postDay === "function" ? postDay(ts) : new Date((ts || 0) * 1000).toLocaleDateString(); }
+function tpRowsByDay(list, when) {
+	let html = "", day = "";
+	for (const s of list) {
+		const k = tpDayKey(when(s));
+		if (k !== day) { html += `<li class="tp-day">${esc(tpDayLabel(when(s)))}</li>`; day = k; }
+		html += calStreamRow(s);
+	}
+	return html;
+}
 function tpStreams(keys, d) {
-	const mine = S.monitor.streams.filter(s => keys.includes(s.channel_key) && s.status === "upcoming")
+	const st = S.tp.streams || (S.tp.streams = { only: "", shown: TP_PAGE });
+	const accounts = ((d && d.follows) || keys.map(k => followOf(k)).filter(Boolean)).map(f => ({ key: `${f.provider}:${f.id}`, f }));
+	const only = accounts.some(a => a.key === st.only) ? st.only : "";
+	const pick = s => !only || s.channel_key === only;
+	const up = S.monitor.streams.filter(s => keys.includes(s.channel_key) && s.status === "upcoming" && pick(s))
 		.sort((a, b) => (a.scheduled_at || 0) - (b.scheduled_at || 0));
-	const past = (d && d.history) || [];
-	[...mine, ...past].forEach(s => { S.itemIndex[s.key] = s; });
-	if (!d && !mine.length) return `<div class="loading-big"><span class="spinner"></span></div>`;
-	return (mine.length ? `<h3 class="tp-h">Upcoming</h3><ul class="cal-streams">${mine.map(calStreamRow).join("")}</ul>` : "")
-		+ `<h3 class="tp-h">Past streams <small>last 60 days</small></h3>`
-		+ (past.length ? `<ul class="cal-streams">${past.slice(0, 60).map(calStreamRow).join("")}</ul>`
-			: `<p class="cal-empty">No streams recorded in the last 60 days (the history starts with version 1.17).</p>`);
+	const past = ((d && d.history) || []).filter(pick);
+	[...up, ...past].forEach(s => { S.itemIndex[s.key] = s; });
+	if (!d && !up.length) return `<div class="loading-big"><span class="spinner"></span></div>`;
+	const chips = accounts.length > 1 ? `<div class="tw-chips tp-chips">
+		<button type="button" class="tw-chip ${only ? "" : "on"}" data-action="tp-sf" data-key="">All accounts</button>
+		${accounts.map(a => `<button type="button" class="tw-chip ${only === a.key ? "on" : ""}" data-action="tp-sf" data-key="${esc(a.key)}"><i class="fa ${providerIcon(a.f.provider)}"></i> ${esc(a.f.name || a.f.id)}</button>`).join("")}</div>` : "";
+	const hours = Math.round(past.reduce((t, s) => t + Math.max(0, (s.ended_at || s.started_at || 0) - (s.started_at || 0)), 0) / 3600);
+	const summary = past.length ? `<p class="tp-sum">${past.length} stream${past.length > 1 ? "s" : ""} in the last 60 days${hours ? ` &middot; ${hours} h live` : ""}</p>` : "";
+	const shown = past.slice(0, st.shown);
+	return chips
+		+ (up.length ? `<h3 class="tp-h">Upcoming</h3><ul class="cal-streams tp-list">${tpRowsByDay(up, s => s.scheduled_at)}</ul>` : "")
+		+ `<h3 class="tp-h">Past streams <small>last 60 days</small></h3>${summary}`
+		+ (past.length ? `<ul class="cal-streams tp-list">${tpRowsByDay(shown, s => s.started_at)}</ul>`
+			+ (past.length > shown.length ? `<button type="button" class="btn btn-default icon-and-text small tp-more" data-action="tp-more"><i class="fa fa-chevron-down"></i>Show ${Math.min(TP_PAGE, past.length - shown.length)} more</button>` : "")
+			: `<p class="cal-empty">No streams recorded in the last 60 days${only ? " on this account" : ""} (the history starts with version 1.17).</p>`);
 }
 
 function tpAccounts(main, keys, d) {
@@ -186,6 +212,8 @@ ROUTES["profile"] = function (p) {
 
 Object.assign(ACTIONS, {
 	"open-talent": el => { const k = el.dataset.key; if (k) go("talent", { key: typeof canonicalKey === "function" ? canonicalKey(k) : k }); },
+	"tp-sf": el => { S.tp.streams = { only: el.dataset.key || "", shown: TP_PAGE }; render(false); },
+	"tp-more": () => { const st = S.tp.streams || { only: "", shown: TP_PAGE }; st.shown += TP_PAGE; S.tp.streams = st; render(false); },
 	"tp-tab": el => { S.route.params = Object.assign({}, S.route.params, { tab: el.dataset.tab }); render(false); },
 	"tp-unfollow": () => {
 		const d = S.tp.data, f = (d && d.follows && d.follows[0]) || followOf(S.route.params.key);

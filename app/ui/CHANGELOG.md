@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.35.1 - 2026-11-30
+- Talent page, Streams tab: grouped by day, a summary ("14 streams in the last 60 days - 38 h live"), past streams 30 at a time (Show more), and for talents with several channels a filter per account (e.g. only their Twitch, only their VODs channel).
+
 ## 1.35.0 - 2026-11-30
 - **Talent pages** (road to 2.0, phase 2): one page per talent, covering all their channels. On top: their logo, company and generation, oshi mark, languages (and Graduated if so), buttons for each of their channels, and a "Now" strip - live now, or when they stream next, their next birthday / anniversary, when they last streamed, what's coming up and their latest posts. Tabs below: **Streams** (upcoming + the last 60 days) and **About** (their profile from the official site / wiki, and every account they have, with Follow buttons for the ones you don't follow yet).
 - For now it opens from the Calendar (where the profile pages were); clicking a talent's name anywhere, a Posts tab and more follow in the next updates.

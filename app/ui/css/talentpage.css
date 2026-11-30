@@ -33,3 +33,8 @@
 .tp-accounts .tp-off { margin-left: auto; color: var(--text-hint); font-size: .85em; }
 .tp-accounts .tp-off.live { color: var(--live); }
 .tp-accounts small { color: var(--text-hint); }
+.tp-chips { margin: 0 0 .6rem; }
+.tp-list li.tp-day { list-style: none; margin: .7rem 0 .2rem; color: var(--text-hint); font-size: .82rem; text-transform: uppercase; letter-spacing: .04em; }
+.tp-list li.tp-day:first-child { margin-top: 0; }
+.tp-sum { color: var(--text-hint); font-size: .88rem; margin: -.2rem 0 .5rem; }
+.tp-more { margin: .6rem 0 0; }
