@@ -1,6 +1,6 @@
 /* Settings, organised by topic. The rows themselves are still drawn where each feature lives (prefs.js and
  * the feature files, on the old tabs); this file only decides WHERE each row shows: SETTINGS_LAYOUT maps
- * tab -> sections -> row titles. A row that isn't listed lands in General > Other, so a new setting never
+ * tab -> sections -> row titles. A row that isn't listed is added at the end of its own tab (no 'Other' box), so a new setting never
  * disappears. Also: a search box over all tabs, and status badges on Accounts & keys. Loaded last. */
 "use strict";
 
@@ -94,30 +94,38 @@ const _renderSettingsBeforeLayout = ROUTES["settings"];
 
 // every row of the old tabs, by title (each feature still draws its own)
 function collectSettingsRows() {
-	const rows = {}, order = [];
+	const rows = {}, order = [], home = {};          // home: the new tab a row was drawn on (for rows not in the layout)
 	const tpl = document.createElement("template");
 	for (const tab of OLD_SETTINGS_TABS) {
 		tpl.innerHTML = _renderSettingsBeforeLayout({ tab });
 		tpl.content.querySelectorAll("section.settings-row").forEach(sec => {
 			const p = sec.querySelector("p");
 			const title = p ? p.textContent.trim() : "";
-			if (title && !(title in rows)) { rows[title] = sec.outerHTML; order.push(title); }
+			if (title && !(title in rows)) { rows[title] = sec.outerHTML; order.push(title); home[title] = OLD_TO_NEW_TAB[tab] || tab; }
 		});
 	}
 	const extra = extraSettingsRows();
-	for (const t of Object.keys(extra)) if (!(t in rows)) { rows[t] = extra[t]; order.push(t); }
-	return { rows, order };
+	for (const t of Object.keys(extra)) if (!(t in rows)) { rows[t] = extra[t]; order.push(t); home[t] = "general"; }
+	return { rows, order, home };
 }
 
-function settingsTabBody(tabId, rows, query) {
+function settingsTabBody(tabId, rows, query, extra = []) {
 	const tab = SETTINGS_LAYOUT.find(t => t[0] === tabId);
 	if (!tab) return "";
 	const q = (query || "").trim().toLowerCase();
 	const match = html => !q || html.replace(/<[^>]+>/g, " ").toLowerCase().includes(q);
-	return tab[2].map(([legend, titles]) => {
-		const inner = titles.filter(t => rows[t] && match(rows[t])).map(t => rows[t]).join("");
+	const last = tab[2].length - 1;
+	return tab[2].map(([legend, titles], i) => {
+		// rows not in the layout (e.g. one a feature only shows in some states) join this tab's last section
+		const all = i === last ? titles.concat(extra.filter(t => !titles.includes(t))) : titles;
+		const inner = all.filter(t => rows[t] && match(rows[t])).map(t => rows[t]).join("");
 		return inner ? `<fieldset><legend>${esc(legend)}</legend>${inner}</fieldset>` : "";
 	}).join("");
+}
+// the rows not placed in the layout whose own tab is tabId (other tabs' strays go to General)
+function strayRows(tabId, rows, order, home) {
+	const tabs = new Set(SETTINGS_LAYOUT.map(t => t[0]));
+	return unplacedSettingsRows(rows, order).filter(t => (tabs.has(home[t]) ? home[t] : "general") === tabId);
 }
 
 function unplacedSettingsRows(rows, order) {
@@ -138,14 +146,11 @@ function settingsBadges() {
 	</div>`;
 }
 
-function settingsSearchResults(rows, order, query) {
-	let html = SETTINGS_LAYOUT.map(([id, name]) => {
-		const body = settingsTabBody(id, rows, query);
+function settingsSearchResults(rows, order, query, home = {}) {
+	const html = SETTINGS_LAYOUT.map(([id, name]) => {
+		const body = settingsTabBody(id, rows, query, strayRows(id, rows, order, home));
 		return body ? `<h3 class="set-tab-head">${esc(name)}</h3>${body}` : "";
 	}).join("");
-	const q = query.trim().toLowerCase();
-	const other = unplacedSettingsRows(rows, order).filter(t => rows[t].replace(/<[^>]+>/g, " ").toLowerCase().includes(q));
-	if (other.length) html += `<h3 class="set-tab-head">Other</h3><fieldset>${other.map(t => rows[t]).join("")}</fieldset>`;
 	return html || `<p class="set-none">No setting matches "${esc(query)}".</p>`;
 }
 
@@ -154,17 +159,11 @@ ROUTES["settings"] = function (p) {
 	tab = OLD_TO_NEW_TAB[tab] || tab;                   // old links (e.g. "main") still land somewhere sensible
 	if (SETTINGS_PASS[tab]) return settingsSearchBox(_renderSettingsBeforeLayout({ tab }));
 	S.draft = S.draft || deepCopy(S.settings);
-	const { rows, order } = collectSettingsRows();
+	const { rows, order, home } = collectSettingsRows();
 	const query = S.settingsQuery || "";
 	let body;
-	if (query.trim()) body = settingsSearchResults(rows, order, query);
-	else {
-		body = (tab === "accounts" ? settingsBadges() : "") + settingsTabBody(tab, rows, "");
-		if (tab === "general") {
-			const other = unplacedSettingsRows(rows, order);
-			if (other.length) body += `<fieldset><legend>Other</legend>${other.map(t => rows[t]).join("")}</fieldset>`;
-		}
-	}
+	if (query.trim()) body = settingsSearchResults(rows, order, query, home);
+	else body = (tab === "accounts" ? settingsBadges() : "") + settingsTabBody(tab, rows, "", strayRows(tab, rows, order, home));
 	const dirty = JSON.stringify(S.draft) !== JSON.stringify(S.settings);
 	return settingsSearchBox(`<div class="content-settings"><h2>Settings</h2>
 		<header>${settingsTabBar(tab, query)}</header>

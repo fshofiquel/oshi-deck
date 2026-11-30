@@ -202,28 +202,71 @@ function restoreAnchor(a) {
 	return !!el;
 }
 // where you were is also kept across restarts ("postsLeftAt")
-function saveLeftAt(a) {
+function saveLeftAt(a) {                              // null = at the top: nothing to come back to
 	S.feed.leftAt = a;
-	try { localStorage.setItem("postsLeftAt", JSON.stringify(a)); } catch (e) { /* storage blocked */ }
+	try { if (a) localStorage.setItem("postsLeftAt", JSON.stringify(a)); else localStorage.removeItem("postsLeftAt"); } catch (e) { /* storage blocked */ }
+}
+// where you are right now: undefined = can't tell (no posts drawn yet, or a restore still settling - save nothing),
+// null = at the top, else the post at the top of the view
+function currentSpot(leaving = false) {          // leaving: the route has already switched, the page is still Posts
+	const c = $("#content");
+	if ((!leaving && S.route.name !== "tweets") || S.feed.goBack || _pin || !c || !c.querySelector(".fd-list > li.fd-item")) return undefined;
+	return c.scrollTop < 10 ? null : (feedAnchor() || undefined);
+}
+function saveSpot(spot) { if (spot !== undefined) saveLeftAt(spot); }
+// saved while you scroll (a moment after you stop) - closing the app on the Posts page keeps your place too
+let _leftAtTimer = 0;
+function noteScroll() {
+	if (S.route.name !== "tweets") return;
+	clearTimeout(_leftAtTimer);
+	_leftAtTimer = setTimeout(() => saveSpot(currentSpot()), 500);
+}
+{ const c = $("#content"); if (c && c.addEventListener) c.addEventListener("scroll", noteScroll, { passive: true }); }
+// Pictures above the post you were reading get their height only once they've loaded - after the list is drawn -
+// so everything shifts. For a few seconds after a restore, the post is put back whenever the list changes size;
+// the moment you scroll yourself (wheel, keys, dragging) it stops.
+let _pin = null;
+function unpinAnchor() {
+	if (!_pin) return;
+	_pin.ro.disconnect(); clearTimeout(_pin.timer);
+	_pin.c.removeEventListener("wheel", unpinAnchor); _pin.c.removeEventListener("pointerdown", unpinAnchor);
+	window.removeEventListener("keydown", unpinAnchor, true);
+	_pin = null;
+}
+function pinAnchor(a) {
+	unpinAnchor();
+	const c = $("#content"), list = c && c.querySelector(".fd-list");
+	if (!a || !list || typeof ResizeObserver !== "function") return;
+	const ro = new ResizeObserver(() => restoreAnchor(a));
+	ro.observe(list);
+	c.addEventListener("wheel", unpinAnchor, { passive: true });
+	c.addEventListener("pointerdown", unpinAnchor);
+	window.addEventListener("keydown", unpinAnchor, true);
+	_pin = { ro, c, timer: setTimeout(unpinAnchor, 4000) };
 }
 function loadLeftAt() {
 	try { const a = JSON.parse(localStorage.getItem("postsLeftAt") || "null"); return a && a.id ? a : null; } catch (e) { return null; }
 }
-window.addEventListener("beforeunload", () => { if (S.route.name === "tweets") { const a = feedAnchor(); if (a) saveLeftAt(a); } });
+window.addEventListener("beforeunload", () => saveSpot(currentSpot()));
 aroundRender(routeChanged => {
 	const anchor = feedAnchor();                                // taken from the page as it is now
+	const spot = S.feed.active ? currentSpot(true) : undefined;  // for leaving: undefined = nothing reliable to save
 	return () => {
 		if (S.route.name !== "tweets") {
-			if (anchor) saveLeftAt(anchor);                         // where you were, for when you come back (also after a restart)
+			if (S.feed.active) saveSpot(spot);                      // where you were (null = the top), for when you come back
+			unpinAnchor();
 			if (S.feed.view) closeViewer();
 			leaveFeed();
 			return;
 		}
-		if (!routeChanged) restoreAnchor(anchor);                   // an update: stay on the same post
-		else S.feed.goBack = S.feed.leftAt || loadLeftAt();          // coming back: return to where you were...
-		if (S.feed.goBack && (restoreAnchor(Object.assign({}, S.feed.goBack)) || S.tweets.posts !== null && S.tweets.list !== null)) {
+		if (!routeChanged) {                                         // an update: stay on the same post
+			if (restoreAnchor(anchor)) pinAnchor(anchor);
+		} else S.feed.goBack = S.feed.leftAt || loadLeftAt();        // coming back: return to where you were...
+		const back = S.feed.goBack && Object.assign({}, S.feed.goBack);
+		if (back && restoreAnchor(back)) {
 			S.feed.goBack = null;                                   // ...as soon as that post is on the page (after a restart they load a moment later)
-		}
+			pinAnchor(back);
+		} else if (back && S.tweets.posts !== null && S.tweets.list !== null) S.feed.goBack = null;   // loaded, but it's gone
 		if (gifObserver) { gifObserver.disconnect(); $$("#content video.fd-gif").forEach(v => gifObserver.observe(v)); }
 	};
 });

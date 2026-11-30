@@ -12,6 +12,25 @@ function oshiTier(key) {
 	const main = canonicalKey(key);
 	return S.oshi[main] || S.oshi[key] || 0;
 }
+// Today: a long oshi list would push everything else down - live ones first, then who streams in the next 24 h,
+// then the rest (most stars first); only the first OSHI_SHOWN unless "Show all"
+const OSHI_SHOWN = 6;
+function oshiShown(keys, streams) {
+	const soon = Date.now() / 1000 + 86400;
+	const rank = k => {
+		const ks = (S.talentGroups && S.talentGroups[k]) || [k];
+		const mine = streams.filter(s => ks.includes(s.channel_key));
+		if (mine.some(s => s.status === "live")) return 0;
+		return mine.some(s => s.status === "upcoming" && (s.scheduled_at || 0) < soon) ? 1 : 2;
+	};
+	const sorted = keys.map((k, i) => [k, rank(k), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
+	return S.myday.allOshi ? sorted : sorted.slice(0, OSHI_SHOWN);
+}
+function oshiMore(keys) {
+	if (keys.length <= OSHI_SHOWN) return "";
+	return `<button type="button" class="btn btn-default small md-more" data-action="md-all-oshi">${S.myday.allOshi ? "Show fewer" : `Show all (${keys.length})`}</button>`;
+}
+ACTIONS["md-all-oshi"] = () => { S.myday.allOshi = !S.myday.allOshi; render(false); };
 async function loadOshi() {
 	try { S.oshi = (await api().oshi()) || {}; } catch (e) { S.oshi = S.oshi || {}; }
 	render(false);
@@ -126,7 +145,7 @@ function renderMyDay() {
 	};
 	const today = d0.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
 	return `${liveHead("myday", quickBar(settingsCog("notifications", "Settings: notifications (your oshi's too)")), esc(today))}<div class="myday">
-		${oshiKeys.length ? `<section><h3>Your oshi</h3><ul class="md-oshis">${oshiKeys.map(oshiRow).join("")}</ul></section>`
+		${oshiKeys.length ? `<section><h3>Your oshi</h3><ul class="md-oshis">${oshiShown(oshiKeys, all).map(oshiRow).join("")}</ul>${oshiMore(oshiKeys)}</section>`
 			: `<p class="md-hint"><i class="fa fa-star-o"></i> Star your oshi on their talent page (or right-click a stream > Oshi ★) - they'll be first here.</p>`}
 		<section><h3>Later today <small>${later.length}</small></h3>${later.length ? `<ul class="cal-streams">${later.map(calStreamRow).join("")}</ul>` : `<p class="md-quiet">Nothing else scheduled today.</p>`}</section>
 		<section><h3>Birthdays &amp; anniversaries <small>this week</small></h3>${dates === null ? `<div class="loading-big"><span class="spinner"></span></div>`

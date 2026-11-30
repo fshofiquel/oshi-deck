@@ -291,7 +291,7 @@ code += `
 		const dk = new Date(); const todayKey = dk.getFullYear() + "-" + String(dk.getMonth() + 1).padStart(2, "0") + "-" + String(dk.getDate()).padStart(2, "0");
 		S.myday = { dates: [{ key: yt1, name: "Pekora <x>", kind: "birthday", date: todayKey, years: 0 }], at: Date.now() };
 		md = drawPage("myday", {});
-		expectO("My day: your oshi (most stars first), live now, birthdays today (escaped)", md.indexOf("Kronii Ch.") < md.indexOf("Pekora Ch.") && md.includes("Your oshi")
+		expectO("My day: your oshi (live first), live now, birthdays today (escaped)", md.indexOf("Pekora Ch.") < md.indexOf("Kronii Ch.") && md.includes("Your oshi")
 			&& md.includes("Pekora &lt;x&gt;") && md.includes("today"));
 		draw("My day", () => drawPage("myday", {}));
 		// the Live tabs: one header with a tab bar on all four routes, counts after the provider filter

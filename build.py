@@ -52,13 +52,17 @@ def running_copies():
     return [n + ".exe" for n in (NAME, OLD_NAME) if (n + ".exe").lower() in names]
 
 
-def run_at_startup():
-    """The app's own autostart setting (read only)."""
+def _setting(name, default=None):
+    """One of the app's own settings (read only)."""
     try:
         with open(os.path.join(ROOT, "data", "settings.json"), encoding="utf-8") as f:
-            return bool(json.load(f).get("run_at_startup"))
+            return json.load(f).get(name, default)
     except (OSError, ValueError, AttributeError):
-        return False
+        return default
+
+
+def run_at_startup():
+    return bool(_setting("run_at_startup"))
 
 
 def main():
@@ -68,7 +72,8 @@ def main():
         sys.exit(f"Close the app first - running: {', '.join(busy)}. Nothing was built.")
     sys.path.insert(0, os.path.join(ROOT, "app"))
     from core.desktop import system  # noqa: E402  (creates data/icon.ico)
-    system.make_icon()
+    # the exe's own icon (taskbar pins, Explorer) in the accent colour you use - the same tile the app draws at start
+    system.make_icon((204, 0, 0) if _setting("accent") == "red" else (100, 65, 165))
 
     shutil.rmtree(WORK, ignore_errors=True)
     vfile, version = version_file()

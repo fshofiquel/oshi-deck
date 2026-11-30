@@ -4,6 +4,13 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.0.1 - 2026-11-30
+- The title bar shows the **Oshi Deck** logo (it still said YouTube).
+- Fixed: **Posts** didn't keep your place - after a restart, after visiting another page, or when new posts came in. Your place is now saved as you scroll, and the post you were reading stays put while the pictures above it load (until you scroll yourself).
+- **Today**: your oshi list shows who's live and who streams in the next 24 hours first, at most 6 - "Show all" for the rest.
+- **Settings**: no more "Other" box - every setting sits in its own tab.
+- The app's icon (also for taskbar pins) is drawn in your accent colour. Pinned icons that still show the old one: unpin and pin Oshi Deck again (Windows keeps old icons).
+
 ## 2.0.0 - 2026-11-30
 - **The app is now called Oshi Deck**, with a new icon (fanned cards with a play mark, in your accent color). Start **Oshi Deck.exe** from now on; your shortcuts and autostart are moved over by themselves, and the old exe is removed.
 - What stays the same: your follows, settings, oshi, history, sign-ins and the data folder. Old backups (StreamlinkYouTubeGUI-backup-...) still show up in Restore and are cleaned up as before; new ones are called OshiDeck-backup-.... Your Google Drive backup folder stays where it is. Old notifications still open the app.
