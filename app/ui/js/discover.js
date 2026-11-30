@@ -29,12 +29,10 @@ function newChannelsPanel() {
 		<ul>${rows}</ul>${more}</section>`;
 }
 
-const _renderChannelsNoNew = ROUTES["user.followedChannels"];
-ROUTES["user.followedChannels"] = function (p) {
-	const html = _renderChannelsNoNew(p);
+addHook("page:user.followedChannels", (html, p) => {
 	const panel = newChannelsPanel();
 	return panel ? html.replace(/<\/header>/, () => "</header>" + panel) : html;
-};
+});
 
 Object.assign(ACTIONS, {
 	"nc-follow": async el => {

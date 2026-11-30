@@ -96,11 +96,7 @@ Object.assign(ACTIONS, {
 
 onEvt("updates", data => applyUpdates(data));
 // results from earlier today come with the app's start data: show them once the app has started
-const _bootNoUpdates = boot;
-boot = async function () {
-	await _bootNoUpdates.apply(this, arguments);
-	applyUpdates(S.updates);
-};
+addHook("boot", () => applyUpdates(S.updates));
 
 // yt-dlp updates: from the stream error dialog ("yt-dlp needs an update") and Settings > Streaming
 ACTIONS["ytdlp-update-restart"] = async el => {

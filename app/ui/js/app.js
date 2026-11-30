@@ -46,7 +46,19 @@ function go(name, params = {}, push = true) {
 function goBack() { if (S.back.length) { S.fwd.push(S.route); S.route = S.back.pop(); render(true); } }
 function goForward() { if (S.fwd.length) { S.back.push(S.route); S.route = S.fwd.pop(); render(true); } }
 
+// a page's HTML: its route + the features' "page:<name>" hooks
+function drawPage(name, params) { return runHooks("page:" + name, ROUTES[name](params), params); }
+
+// features that act around every redraw: aroundRender(routeChanged => { before; return () => { after }; })
+// - "before" parts run last-loaded first, "after" parts first-loaded first (like nested wrappers)
+const RENDER_AROUND = [];
+function aroundRender(fn) { RENDER_AROUND.push(fn); }
 function render(routeChanged = false) {
+	const afters = RENDER_AROUND.slice().reverse().map(fn => fn(routeChanged));
+	renderRoute(routeChanged);
+	afters.reverse().forEach(f => f && f());
+}
+function renderRoute(routeChanged) {
 	const main = $("#content");
 	const scroll = main.scrollTop;
 	// keep focus/caret in inputs alive when re-rendering live data
@@ -54,7 +66,7 @@ function render(routeChanged = false) {
 		updateChrome();
 		return;
 	}
-	main.innerHTML = ROUTES[S.route.name](S.route.params) || "";
+	main.innerHTML = drawPage(S.route.name, S.route.params) || "";
 	if (routeChanged) {
 		main.style.animation = "none"; void main.offsetWidth; main.style.animation = "";
 		main.scrollTop = 0;
@@ -332,5 +344,6 @@ async function boot() {
 	S.draft = deepCopy(S.settings);
 	go(S.settings.homepage || "user.followedStreams", {}, false);
 	if (!S.follows.length && S.lsmFile) go("settings", { tab: "channels" }, false);
+	runHooks("boot");
 }
 // started from frontend.js once its pages/actions are registered

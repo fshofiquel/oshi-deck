@@ -128,7 +128,8 @@ function renderWatching() {
 	return `<h2>You're watching</h2><ul class="watching-list">${list.map(sessionPresentation).join("")}</ul>`;
 }
 
-function sessionPresentation(sess) {
+function sessionPresentation(sess) { return runHooks("sessionPresentation", sessionPresentationBase(sess), sess); }
+function sessionPresentationBase(sess) {
 	const s = sess.stream;
 	const stateText = { preparing: "Preparing...", choosing: "Choose a quality", launching: "Launching...", watching: "Watching", ended: "Stream ended", error: "Error" }[sess.state];
 	return `<li class="stream-presentation" data-session="${sess.id}">

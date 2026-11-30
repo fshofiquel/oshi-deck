@@ -97,7 +97,7 @@ code += `
 	};
 	const route = (name, params = {}) => draw(name + (Object.keys(params).length ? " " + JSON.stringify(params) : ""), () => {
 		S.route = { name, params };
-		return ROUTES[name](params);
+		return typeof drawPage === "function" ? drawPage(name, params) : ROUTES[name](params);   // with the features' page hooks
 	});
 	for (const name of Object.keys(ROUTES)) {
 		if (name === "settings" || name === "channel" || name === "browse.game" || name === "profile" || name === "talent") continue;
@@ -105,7 +105,7 @@ code += `
 	}
 	for (const [id] of SETTINGS_TABS) {
 		route("settings", { tab: id });
-		const out = (() => { try { S.route = { name: "settings", params: { tab: id } }; return ROUTES.settings({ tab: id }); } catch (e) { return ""; } })();
+		const out = (() => { try { S.route = { name: "settings", params: { tab: id } }; return drawPage("settings", { tab: id }); } catch (e) { return ""; } })();
 		if (!/settings-row/.test(out) && !["channels", "about"].includes(id)) results.push({ name: "settings tab " + id + " has settings", ok: false, err: "the tab is empty (rows not found)" });
 	}
 	route("settings", { tab: "main" });                         // an old link still works
@@ -117,12 +117,12 @@ code += `
 	route("profile", { key: "youtube:UCaaaaaaaaaaaaaaaaaaaaaa" });
 	// the Posts page in every filter, and with an old-format feed only
 	S.route = { name: "tweets", params: {} };
-	for (const src of ["", "x", "yt", "media", "replies", "quotes", "members"]) { S.tweets.src = src; draw("Posts, filter: " + (src || "all"), () => ROUTES.tweets({})); }
+	for (const src of ["", "x", "yt", "media", "replies", "quotes", "members"]) { S.tweets.src = src; draw("Posts, filter: " + (src || "all"), () => drawPage("tweets", {})); }
 	S.tweets.src = "";
 	S.feed.open = Object.fromEntries(Object.keys(S.feedById || {}).map(k => [k, true]));   // every thread opened
-	draw("Posts, threads opened", () => ROUTES.tweets({}));
+	draw("Posts, threads opened", () => drawPage("tweets", {}));
 	localStorage.setItem("postsSeenIds", JSON.stringify(["x1001"]));                        // a later visit: some posts are new
-	S.feed.active = false; draw("Posts, with new posts since last visit", () => ROUTES.tweets({}));
+	S.feed.active = false; draw("Posts, with new posts since last visit", () => drawPage("tweets", {}));
 	// the restore dialog (both steps) - drawn into S.modalOther
 	if (typeof rsRender === "function") {
 		S.rs = { step: "pick", sources: { folder: "C:/b", local: [{ path: "C:/b/x.zip", name: "x.zip", time: now - 60, size: 2048 }], drive: true },
@@ -153,10 +153,10 @@ code += `
 			for (const tab of ["streams", "posts", "clips", "about"]) {
 				S.tp = { key, data, loading: !data, postsAsked: true };
 				S.route = { name: "talent", params: { key, tab } };
-				draw("talent page (" + label + "), " + tab, () => ROUTES.talent({ key, tab }));
+				draw("talent page (" + label + "), " + tab, () => drawPage("talent", { key, tab }));
 			}
 		}
-		const view = (data, tab) => { S.tp = { key: data.main, data, loading: false, postsAsked: true }; S.route = { name: "talent", params: { key: data.main, tab } }; return ROUTES.talent({ key: data.main, tab }); };
+		const view = (data, tab) => { S.tp = { key: data.main, data, loading: false, postsAsked: true }; S.route = { name: "talent", params: { key: data.main, tab } }; return drawPage("talent", { key: data.main, tab }); };
 		const expect = (name, ok) => results.push(ok ? { name, ok: true } : { name, ok: false, err: "not as expected" });
 		full.partners = [{ id: "UCmarine", name: "Marine <3", photo: "m.png", count: 3, key: "youtube:UCbbbbbbbbbbbbbbbbbbbbbb" }, { id: "UCguest", name: "Guest", photo: "", count: 1, key: null }];
 		const about = view(full, "about"), streams = view(full, "streams"), grad = view(Object.assign({}, full, { graduated: "Graduated (2025-01-01)" }), "streams");
@@ -173,11 +173,11 @@ code += `
 		const seenNow = localStorage.getItem("postsSeenIds");
 		S.tp = { key: yt1, data: full, loading: false, postsAsked: true, posts: null };
 		S.route = { name: "talent", params: { key: yt1, tab: "posts" } };
-		let po = ROUTES.talent({ key: yt1, tab: "posts" });
+		let po = drawPage("talent", { key: yt1, tab: "posts" });
 		expect("posts tab: only this talent's posts", po.includes('data-id="x1002"') && po.includes('data-id="yp2"') && !po.includes('data-id="x900"') && !po.includes('data-id="yp1"'));
 		expect("posts tab: no unseen marks / 'Where you left off'", !po.includes("fd-unseen") && !po.includes("Where you left off"));
 		S.tp.posts = { src: "x", shown: 40 };
-		po = ROUTES.talent({ key: yt1, tab: "posts" });
+		po = drawPage("talent", { key: yt1, tab: "posts" });
 		expect("posts tab: Tweets filter", po.includes('data-id="x1002"') && !po.includes('data-id="yp2"'));
 		expect("posts tab: the Posts page's seen ids untouched", localStorage.getItem("postsSeenIds") === seenNow);
 		if (seenBefore === null) localStorage.removeItem("postsSeenIds"); else localStorage.setItem("postsSeenIds", seenBefore);   // the test's own change undone
@@ -193,7 +193,7 @@ code += `
 		expect("a dot on the About tab while there's an unseen new outfit", st2.includes("tp-dot"));
 		S.tweets.outfits = [{ page: "Usada Pekora", key: yt1, talent: "Pekora", file: "b.png", name: "Fifth full body", artist: "Yuuki", thumb: "https://thumb/b.png", url: "https://img/b.png", time: now - 60 }];
 		S.route = { name: "tweets", params: {} };
-		const feedOut = ROUTES.tweets({});
+		const feedOut = drawPage("tweets", {});
 		expect("Posts: a new-outfit card that opens the talent page", feedOut.includes("New outfit") && feedOut.includes('data-action="open-talent"') && feedOut.includes("https://thumb/b.png"));
 		S.tweets.outfits = [];
 		// getting there (step 5): a followed talent's name -> the talent page; a guest -> as before; right-click
@@ -213,7 +213,7 @@ code += `
 		expect("right-click: 'Open talent page' for a followed talent", menu.some(m => m && m.label === "Open talent page"));
 		const keepSeen = localStorage.getItem("postsSeenIds");                 // drawing the Posts page itself may record "seen"
 		S.route = { name: "tweets", params: {} };
-		const fo = ROUTES.tweets({});
+		const fo = drawPage("tweets", {});
 		expect("Posts: author name + avatar open the talent page", /class="fd-name" data-action="open-talent"/.test(fo));
 		if (seenAtStart5 === null) localStorage.removeItem("postsSeenIds"); else localStorage.setItem("postsSeenIds", seenAtStart5);
 		S.feed.active = activeAtStart5;
@@ -224,11 +224,11 @@ code += `
 			own: [{ channel_id: "UCv", channel: "Peko VODs", videos: [{ video_id: "v1", title: "VOD 1", date: now - 7200, thumb: "v.jpg" }] }],
 			collabs: [{ video_id: "x1", title: "collab", channel: "Marine", date: now - 9000, thumb: "x.jpg" }] } } };
 		S.route = { name: "talent", params: { key: yt1, tab: "clips" } };
-		const cl = ROUTES.talent({ key: yt1, tab: "clips" });
+		const cl = drawPage("talent", { key: yt1, tab: "clips" });
 		expect("clips tab: setlist songs jump to their time, escaped", cl.includes('data-start="754"') && cl.includes("12:34") && cl.includes("Song &lt;i&gt;") && cl.includes("Karaoke &lt;b&gt;"));
 		expect("clips tab: fan clips, own clip channel, collabs", cl.includes("Fan clips") && cl.includes("Peko VODs") && cl.includes("Collabs") && cl.includes("2:05"));
 		S.tp.media = { key: yt1, loading: false, data: { holodex: false, error: "", setlists: [], clips: [], own: [], collabs: [] } };
-		const nk = ROUTES.talent({ key: yt1, tab: "clips" });
+		const nk = drawPage("talent", { key: yt1, tab: "clips" });
 		expect("clips tab without a Holodex key: says where to add it", nk.includes("add your Holodex key"));
 		// Streams tab: account chips, filter, 30 at a time, summary, day headers
 		const many = Object.assign({}, full, { history: Array.from({ length: 45 }, (_, i) => ({ key: "youtube:h" + i, provider: i % 3 ? "youtube" : "twitch",
@@ -236,23 +236,23 @@ code += `
 			started_at: now - 86400 - i * 40000, ended_at: now - 86400 - i * 40000 + 7200 })) });
 		S.tp = { key: yt1, data: many, loading: false, postsAsked: true, streams: null };
 		S.route = { name: "talent", params: { key: yt1, tab: "streams" } };
-		let out = ROUTES.talent({ key: yt1, tab: "streams" });
+		let out = drawPage("talent", { key: yt1, tab: "streams" });
 		expect("streams tab: account chips for a multi-account talent", out.includes("All accounts") && out.includes('data-key="twitch:110059426"'));
 		expect("streams tab: 30 at first + 'Show 15 more'", (out.match(/data-key="youtube:h[0-9]+"/g) || []).length === 30 && out.includes("Show 15 more"));
 		expect("streams tab: summary (count + hours)", out.includes("45 streams in the last 60 days") && out.includes("90 h live"));
 		expect("streams tab: day headers", out.includes('class="tp-day"'));
 		S.tp.streams = { only: "twitch:110059426", shown: 30 };
-		out = ROUTES.talent({ key: yt1, tab: "streams" });
+		out = drawPage("talent", { key: yt1, tab: "streams" });
 		expect("streams tab: filtered to one account", out.includes("15 streams in the last 60 days") && !out.includes('data-key="youtube:h1"'));
 		S.tp.streams = { only: "", shown: 60 };
-		out = ROUTES.talent({ key: yt1, tab: "streams" });
+		out = drawPage("talent", { key: yt1, tab: "streams" });
 		expect("streams tab: 'Show more' adds the rest", (out.match(/data-key="youtube:h[0-9]+"/g) || []).length === 45 && !out.includes("more</button>"));
 		S.tp = { key: "twitch:110059426", data: full, loading: false, postsAsked: true };
 		S.route = { name: "talent", params: { key: "twitch:110059426" } };
-		const viaAlias = ROUTES.talent({ key: "twitch:110059426" });
+		const viaAlias = drawPage("talent", { key: "twitch:110059426" });
 		expect("opened from another channel of the talent: same talent", viaAlias.includes("Usada Pekora"));
 		S.tp = { key: yt1, data: full, loading: false, postsAsked: true };
-		draw("old profile link -> talent page", () => { const out = ROUTES.profile({ key: yt1 }); if (S.route.name !== "talent") throw new Error("not the talent page"); return out; });
+		draw("old profile link -> talent page", () => { const out = drawPage("profile", { key: yt1 }); if (S.route.name !== "talent") throw new Error("not the talent page"); return out; });
 		const same = localStorage.getItem("postsSeenIds") === seenBefore && JSON.stringify([S.tweets.src, S.tweets.org, S.tweets.talent]) === filtersBefore;
 		results.push(same ? { name: "the Posts page's seen markers / filters untouched by the talent page", ok: true }
 			: { name: "the Posts page's seen markers / filters untouched by the talent page", ok: false, err: "changed" });
@@ -263,18 +263,18 @@ code += `
 		const expectO = (name, ok) => results.push(ok ? { name, ok: true } : { name, ok: false, err: "not as expected" });
 		S.oshi = {}; S.myday = { dates: [], at: Date.now() };
 		S.route = { name: "myday", params: {} };
-		let md = ROUTES.myday({});
+		let md = drawPage("myday", {});
 		expectO("My day without oshi: a hint to star them", md.includes("Star your oshi") && md.includes("Live now"));
 		S.oshi = { [yt2]: 3, [yt1]: 1 };
 		const dk = new Date(); const todayKey = dk.getFullYear() + "-" + String(dk.getMonth() + 1).padStart(2, "0") + "-" + String(dk.getDate()).padStart(2, "0");
 		S.myday = { dates: [{ key: yt1, name: "Pekora <x>", kind: "birthday", date: todayKey, years: 0 }], at: Date.now() };
-		md = ROUTES.myday({});
+		md = drawPage("myday", {});
 		expectO("My day: your oshi (most stars first), live now, birthdays today (escaped)", md.indexOf("Kronii Ch.") < md.indexOf("Pekora Ch.") && md.includes("Your oshi")
 			&& md.includes("Pekora &lt;x&gt;") && md.includes("today"));
-		draw("My day", () => ROUTES.myday({}));
+		draw("My day", () => drawPage("myday", {}));
 		S.tp = { key: yt1, data: null, loading: true, postsAsked: true };
 		S.route = { name: "talent", params: { key: yt1 } };
-		const head = ROUTES.talent({ key: yt1 });
+		const head = drawPage("talent", { key: yt1 });
 		expectO("talent page header: the star control", head.includes('data-action="oshi-set"') && (head.match(/fa-star"/g) || []).length >= 1);
 		const card = streamItem(S.monitor.streams[0]);
 		expectO("stream card: oshi star badge", card.includes("oshi-badge"));
@@ -285,7 +285,7 @@ code += `
 		expectO("right-click: oshi star choices", menu.some(m => m && m.label === "Oshi ★") && menu.some(m => m && m.label === "Not an oshi"));
 		const keepSeen = localStorage.getItem("postsSeenIds"), act = S.feed.active;
 		S.route = { name: "tweets", params: {} };
-		const fo = ROUTES.tweets({});
+		const fo = drawPage("tweets", {});
 		expectO("Posts: an Oshi chip", fo.includes('data-src="oshi"'));
 		if (keepSeen === null) localStorage.removeItem("postsSeenIds"); else localStorage.setItem("postsSeenIds", keepSeen);
 		S.feed.active = act;
@@ -319,7 +319,7 @@ code += `
 			S.monitor.streams.pop();
 			S.tp = { key: yt1, data: null, loading: true, postsAsked: true };
 			S.route = { name: "talent", params: { key: yt1 } };
-			const tpg = ROUTES.talent({ key: yt1 });
+			const tpg = drawPage("talent", { key: yt1 });
 			expectO("live talent page: 'Watch with...'", tpg.includes('data-action="mv-with"'));
 			resetCollabSel(); S.modalOther = null;
 		}
@@ -329,7 +329,7 @@ code += `
 	if (typeof icsDialog === "function") {
 		S.route = { name: "calendar", params: {} };
 		let cal = "";
-		try { cal = ROUTES.calendar({}); } catch (e) { cal = ""; }
+		try { cal = drawPage("calendar", {}); } catch (e) { cal = ""; }
 		results.push(cal.includes('data-action="ics-open"') ? { name: "calendar: Export button", ok: true } : { name: "calendar: Export button", ok: false, err: "missing" });
 		S.modalOther = null; S.icsOpts = null;
 		draw("calendar export dialog", () => { icsDialog(); return S.modalOther; });

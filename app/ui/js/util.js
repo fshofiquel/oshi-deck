@@ -7,6 +7,18 @@ const $ = (sel, root = document) => root.querySelector(sel);
 const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
 const api = () => window.pywebview.api;
 
+/* -------------------------------------------------------------------- hooks */
+// Features change what a shared function returns with addHook(name, (result, ...args) => result) instead of
+// wrapping the function. Hooks run in load order (index.html); each gets the previous one's result.
+// Names: streamItem, channelItem, filtered, pinStreams, tagFilterControl, providerFilterButtons, holodexRow,
+// sessionPresentation, collabButton, feedFilters, talentMenuItems, showHoverCard, boot, "page:<route>".
+const HOOKS = {};
+function addHook(name, fn) { (HOOKS[name] = HOOKS[name] || []).push(fn); }
+function runHooks(name, result, ...args) {
+	for (const fn of HOOKS[name] || []) result = fn(result, ...args);
+	return result;
+}
+
 /* ------------------------------------------------------------------ helpers */
 function esc(s) {
 	return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));

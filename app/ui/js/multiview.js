@@ -60,12 +60,10 @@ function mvPovsOf(channelKey) {
 	if (!num) return [];
 	return S.monitor.streams.filter(x => g.byKey[x.key] === num && collabPickable(x));
 }
-const _talentMenuBeforeMv = talentMenuItems;
-talentMenuItems = function (key, name) {
-	const items = _talentMenuBeforeMv(key, name);
+addHook("talentMenuItems", (items, key, name) => {
 	const povs = mvPovsOf(key);
 	return povs.length >= 2 ? [{ icon: "fa-object-group", label: `Watch all POVs together (${povs.length})`, run: () => openMultiview(povs, (povs.find(x => x.channel_key === key) || povs[0]).key) }, ...items] : items;
-};
+});
 
 // live oshi together
 function mvLiveOshi() {
@@ -83,14 +81,11 @@ function mvOshiButton() {
 	return live.length >= 2 ? `<button type="button" class="btn btn-default icon-and-text small" data-action="mv-oshi" title="Open every oshi who's live now in one multi-stream (sound on the most-starred)"><i class="fa fa-star"></i>Watch my live oshi (${live.length})</button>` : "";
 }
 ACTIONS["mv-oshi"] = () => { const live = mvLiveOshi(); openMultiview(live, live[0] && live[0].key); };
-const _collabButtonBeforeMv = collabButton;
-collabButton = function () { return mvOshiButton() + _collabButtonBeforeMv(); };
-const _renderMyDayBeforeMv = ROUTES["myday"];
-ROUTES["myday"] = function (p) {
-	const html = _renderMyDayBeforeMv(p);
+addHook("collabButton", html => mvOshiButton() + html);
+addHook("page:myday", (html, p) => {
 	const btn = mvOshiButton();
 	return btn ? html.replace(/(<h3>Live now <small>\d+<\/small>)/, (m) => `${m} ${btn}`) : html;
-};
+});
 
 // a live talent's page: Watch with... / Add to the multi-stream
 function mvTalentButtons(keys) {
@@ -115,11 +110,9 @@ ACTIONS["mv-add"] = el => {
 	S.collabDlg = null;
 	openCollabDialog();
 };
-const _renderTalentBeforeMv = ROUTES["talent"];
-ROUTES["talent"] = function (p) {
-	const html = _renderTalentBeforeMv(p);
+addHook("page:talent", (html, p) => {
 	const d = S.tp && S.tp.data;
 	const keys = typeof tpKeys === "function" ? tpKeys(p.key || "", d) : [p.key];
 	const btns = mvTalentButtons(keys);
 	return btns ? html.replace(/(<h3 class="tp-h live">[\s\S]*?<\/h3>)/, (m) => m + btns) : html;
-};
+});

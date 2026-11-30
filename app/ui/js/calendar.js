@@ -326,9 +326,7 @@ Object.assign(ACTIONS, {
 		if (r.message) toast(r.message);
 	},
 });
-const _renderCalendarBeforeIcs = ROUTES["calendar"];
-ROUTES["calendar"] = function (p) {
-	const html = _renderCalendarBeforeIcs(p);
+addHook("page:calendar", (html, p) => {
 	const btn = `<button type="button" class="btn btn-default icon-and-text" data-action="ics-open" title="Save the coming streams / dates as a calendar file"><i class="fa fa-calendar-plus-o"></i>Export</button>`;
 	return html.replace(/<\/h2>/, () => `</h2>${btn}`);
-};
+});

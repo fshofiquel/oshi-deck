@@ -88,10 +88,8 @@ function extraRows(keys) {
 	return out;
 }
 
-const _channelItemNoLink = channelItem;
-channelItem = function (c, opts) {
+addHook("channelItem", (html, c, opts) => {
 	const key = c ? followKey(c) : "";
-	let html = _channelItemNoLink(c, opts);
 	const local = c && S.avatars[key];
 	if (local && c.avatar) html = html.replace(`<img src="${esc(c.avatar)}"`, () => `<img src="${esc(local)}"`);
 	const grad = c && (S.graduated[key] || (c._linked || []).map(x => S.graduated[followKey(x)]).find(Boolean));
@@ -106,7 +104,7 @@ channelItem = function (c, opts) {
 		}
 	}
 	return html;
-};
+});
 
 // -------------------------------------------------------- right-click menu
 function talentLinkMenuItems(key, name) {
@@ -219,10 +217,7 @@ ACTIONS["tp-open"] = el => {
 };
 
 // app.js adds talentMenuItems (talents.js) to its menus: add the link items there too
-const _talentMenuItemsNoLink = talentMenuItems;
-talentMenuItems = function (key, name) {
-	return [..._talentMenuItemsNoLink(key, name), ...talentLinkMenuItems(key, name)];
-};
+addHook("talentMenuItems", (items, key, name) => [...items, ...talentLinkMenuItems(key, name)]);
 
 // ---------------------------------------------------------------- loading
 async function loadTalentsAndAvatars() {

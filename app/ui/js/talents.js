@@ -51,27 +51,21 @@ function talentLogoImg(key, name, cls = "") {
 }
 
 // stream cards: the name link shows the logo (the name stays in the tooltip)
-const _streamItemNoTalent = streamItem;
-streamItem = function (s) {
-	const html = _streamItemNoTalent(s);
+addHook("streamItem", (html, s) => {
 	const img = s && talentLogoImg(channelKeyOf(s), s.channel || s.handle);
 	if (!img) return html;
 	return html.replace(/(<a data-action="open-channel" title="[^"]*">)[\s\S]*?(<\/a>)/, (m, a, b) => a + img + b);
-};
+});
 
 // channel list
-const _channelItemNoTalent = channelItem;
-channelItem = function (c, opts) {
-	const html = _channelItemNoTalent(c, opts);
+addHook("channelItem", (html, c, opts) => {
 	const img = c && talentLogoImg(`${c.provider}:${c.id}`, c.name || c.handle);
 	if (!img) return html;
 	return html.replace(/(<a data-action="open-channel">)[\s\S]*?(<\/a>)/, (m, a, b) => a + img + b);
-};
+});
 
 // hover card: the logo above the name
-const _showHoverCardNoTalent = showHoverCard;
-showHoverCard = function (li) {
-	_showHoverCardNoTalent(li);
+addHook("showHoverCard", (_, li) => {
 	const card = document.getElementById("hover-card");
 	const s = streamFromEl(li);
 	const img = s && talentLogoImg(channelKeyOf(s), s.channel, "hover");
@@ -81,19 +75,12 @@ showHoverCard = function (li) {
 		const top = parseFloat(card.style.top) || 8;
 		card.style.top = Math.max(8, Math.min(window.innerHeight - card.offsetHeight - 8, top)) + "px";
 	}
-};
+});
 
-// profile page: the logo as the heading (the name stays as text next to it, smaller)
-const _renderProfileNoTalent = ROUTES["profile"];
-ROUTES["profile"] = function (p) {
-	const html = _renderProfileNoTalent(p);
-	const d = S.profile.key === p.key ? S.profile.data : null, f = followOf(p.key) || {};
-	const img = talentLogoImg(p.key, (d && d.name) || f.name, "profile");
-	return img ? html.replace(/<h2>/, () => `<h2 class="with-logo">${img}`) : html;
-};
 
 // right-click > Set logo... / Reset logo (followed channels; app.js adds these to its menus)
-function talentMenuItems(key, name) {
+function talentMenuItems(key, name) { return runHooks("talentMenuItems", talentMenuItemsBase(key, name), key, name); }
+function talentMenuItemsBase(key, name) {
 	if (!key || !followOf(key)) return [];
 	const own = S.talentLogos[key] && S.talentLogos[key].own === "set";      // a drop-in file isn't Reset here
 	return ["-", { icon: "fa-picture-o", label: "Set logo...", run: () => openLogoDialog(key, name) },

@@ -252,12 +252,7 @@ function fitBands(root) {
 		band.querySelectorAll("img").forEach(img => { if (!img.complete) img.addEventListener("load", () => fitBand(band), { once: true }); });
 	}
 }
-const _renderNoFit = render;
-render = function (...a) {
-	const r = _renderNoFit.apply(this, a);
-	fitBands(document.getElementById("content"));
-	return r;
-};
+aroundRender(() => () => fitBands(document.getElementById("content")));
 // also when the content area changes size without a re-render (window, sidebar, card size, fonts)
 let _fitTimer = null, _fitWidth = 0;
 const _fitLater = () => { clearTimeout(_fitTimer); _fitTimer = setTimeout(() => fitBands(document.getElementById("content")), 120); };
@@ -310,9 +305,7 @@ function flagPills(fl) {
 		+ (fl.unarchived ? `<span class="flag-pill unarchived" title="Unarchived: no VOD afterwards"><i class="fa fa-ban"></i><span class="long">UNARCHIVED</span></span>` : "");
 }
 
-const _streamItemNoOrg = streamItem;
-streamItem = function (s) {
-	let html = _streamItemNoOrg(s);
+addHook("streamItem", (html, s) => {
 	if (!s || !["youtube", "twitch"].includes(s.provider)) return html;
 	const fl = streamFlags(s);
 	const f = S.settings.org_frames !== false ? orgFrame(s) : null;
@@ -339,11 +332,11 @@ streamItem = function (s) {
 	}
 	// members-only is on the band now: no star in the header
 	return html.replace(/<i class="fa fa-star members"[^>]*><\/i>/, "");
-};
+});
 
 // karaoke first: unarchived karaoke, then karaoke, then the rest (each group keeps its order) - except on
 // Upcoming, which stays in start-time order: its big ones get the strip on top instead (bigStrip)
-pinStreams = function (list) {
+addHook("pinStreams", list => {
 	const noPin = S.route.name === "user.followedUpcoming";
 	const rank = s => { if (noPin) return 0; const f = streamFlags(s); return isBig(f) ? (f.unarchived ? 0 : 1) : 2; };
 	const ranked = list.map((s, i) => [s, i]).sort((a, b) => rank(a[0]) - rank(b[0]) || a[1] - b[1]).map(x => x[0]);
@@ -356,46 +349,35 @@ pinStreams = function (list) {
 		group.forEach(x => { done.add(x.key); out.push(x); });
 	});
 	return out;
-};
+});
 
 // tag filter: "Karaoke" / "Unarchived" entries
-const _filteredNoFlags = filtered;
-filtered = function (list) {
-	const f = S.tagFilter;
-	if (!f || !f.startsWith("flag:")) return _filteredNoFlags(list);
-	S.tagFilter = "";
-	try {
-		const base = _filteredNoFlags(list);
-		const want = f.slice(5);
-		return base.filter(x => {
-			if (!x.status) return false;
-			const fl = streamFlags(x);
-			if (want === "big") return isBig(fl);
-			if (want.startsWith("event:")) return fl.events.includes(want.slice(6));
-			return fl[want];
-		});
-	} finally {
-		S.tagFilter = f;
-	}
-};
-const _tagFilterControlNoFlags = tagFilterControl;
-tagFilterControl = function (source) {
+addHook("filtered", list => {
+	const f = S.tagFilter;                     // "flag:..." entries are left alone by tags.js
+	if (!f || !f.startsWith("flag:")) return list;
+	const want = f.slice(5);
+	if (want !== "big" && !want.startsWith("event:") && !(want in NO_FLAGS)) return list;      // another feature's (oshi.js)
+	return list.filter(x => {
+		if (!x.status) return false;
+		const fl = streamFlags(x);
+		if (want === "big") return isBig(fl);
+		if (want.startsWith("event:")) return fl.events.includes(want.slice(6));
+		return fl[want];
+	});
+});
+addHook("tagFilterControl", (html, source) => {
 	const fls = source.filter(x => x.status).map(streamFlags);
 	const has = { big: fls.some(isBig), karaoke: fls.some(f => f.karaoke), unarchived: fls.some(f => f.unarchived) };
 	BIG_EVENTS.forEach(e => { has["event:" + e.id] = fls.some(f => f.events.includes(e.id)); });
 	const extra = [["big", "All big events"], ...BIG_EVENTS.map(e => ["event:" + e.id, e.name]), ["karaoke", "Karaoke streams"], ["unarchived", "Unarchived streams"]]
 		.filter(([k]) => has[k] || S.tagFilter === "flag:" + k)
 		.map(([k, label]) => `<option value="flag:${k}" ${S.tagFilter === "flag:" + k ? "selected" : ""}>${label}</option>`).join("");
-	const saved = S.tagFilter;
-	if (saved.startsWith("flag:")) S.tagFilter = "";
-	let html = _tagFilterControlNoFlags(source);
-	S.tagFilter = saved;
 	if (!extra) return html;
 	if (!html) {
 		html = `<select class="tag-select" data-tag-select title="Filter by Holodex tag"><option value="">All tags</option></select><span class="toolbar-gap"></span>`;
 	}
 	return html.replace(/<option value="">All tags<\/option>/, m => m + extra);
-};
+});
 
 // updates from the backend + the wiki lookups in the activity panel
 onEvt("wiki", data => {
@@ -406,8 +388,7 @@ onEvt("wiki-activity", data => {
 	S.wikiActivity = data;
 	if (typeof refreshActivity === "function") refreshActivity();
 });
-const _holodexRowNoWiki = holodexRow;
-holodexRow = function (h) {
+addHook("holodexRow", html => {
 	const a = S.wikiActivity;
 	let extra = "";
 	if (a && S.settings.org_frames !== false) {
@@ -415,8 +396,8 @@ holodexRow = function (h) {
 			<p>Looks each followed channel up on the Virtual YouTuber wiki once (one every ${a.spacing} s), only accepting a page that links to that exact channel. Gives oshi marks, the company of Twitch accounts, and indies' own logos where the wiki has one.</p>
 			${a.action ? `<p>Now: ${esc(a.action)}</p>` : ""}${a.error ? `<p class="act-err">${esc(a.error)}</p>` : ""}</div></li>`;
 	}
-	return _holodexRowNoWiki(h) + extra;
-};
+	return html + extra;
+});
 
 // Settings > Gui: switch
 settingsPart((html, p) => {
@@ -452,14 +433,12 @@ function bigStrip(list) {
 	}).join("");
 	return `<section class="big-strip"><h3><i class="fa fa-star"></i> Big events <small>${big.length}</small></h3><ul>${tiles}</ul></section>`;
 }
-const _renderUpcomingNoStrip = ROUTES["user.followedUpcoming"];
-ROUTES["user.followedUpcoming"] = function (p) {
-	const html = _renderUpcomingNoStrip(p);
+addHook("page:user.followedUpcoming", (html, p) => {
 	const list = filtered(S.monitor.streams.filter(s => s.status === "upcoming")).sort((a, b) => (a.scheduled_at || 0) - (b.scheduled_at || 0));
 	const strip = bigStrip(list);
 	const at = html.indexOf('<ul class="content-list streams">');
 	return strip && at >= 0 ? html.slice(0, at) + strip + html.slice(at) : html;
-};
+});
 ACTIONS["big-jump"] = el => {
 	const card = $$("#content .content-list.streams [data-key]").find(x => x.dataset.key === el.dataset.key);
 	if (!card) return;

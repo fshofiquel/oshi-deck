@@ -99,7 +99,8 @@ function leaveFeed() {
 window.addEventListener("beforeunload", () => { if (S.feed.active) markSeen(); });
 
 /* ------------------------------------------------------------ the page */
-function feedFilters(items) {
+function feedFilters(items) { return runHooks("feedFilters", feedFiltersBase(items), items); }
+function feedFiltersBase(items) {
 	const chip = ([id, label, icon]) => {
 		const n = id ? items.filter(it => itemPosts(it).some(SRC_TEST[id])).length : items.length;
 		if (id === "members" && !n) return "";
@@ -208,23 +209,23 @@ function loadLeftAt() {
 	try { const a = JSON.parse(localStorage.getItem("postsLeftAt") || "null"); return a && a.id ? a : null; } catch (e) { return null; }
 }
 window.addEventListener("beforeunload", () => { if (S.route.name === "tweets") { const a = feedAnchor(); if (a) saveLeftAt(a); } });
-const _renderBeforeFeed = render;
-render = function (routeChanged) {
+aroundRender(routeChanged => {
 	const anchor = feedAnchor();                                // taken from the page as it is now
-	_renderBeforeFeed(routeChanged);
-	if (S.route.name !== "tweets") {
-		if (anchor) saveLeftAt(anchor);                         // where you were, for when you come back (also after a restart)
-		if (S.feed.view) closeViewer();
-		leaveFeed();
-		return;
-	}
-	if (!routeChanged) restoreAnchor(anchor);                   // an update: stay on the same post
-	else S.feed.goBack = S.feed.leftAt || loadLeftAt();          // coming back: return to where you were...
-	if (S.feed.goBack && (restoreAnchor(Object.assign({}, S.feed.goBack)) || S.tweets.posts !== null && S.tweets.list !== null)) {
-		S.feed.goBack = null;                                   // ...as soon as that post is on the page (after a restart they load a moment later)
-	}
-	if (gifObserver) { gifObserver.disconnect(); $$("#content video.fd-gif").forEach(v => gifObserver.observe(v)); }
-};
+	return () => {
+		if (S.route.name !== "tweets") {
+			if (anchor) saveLeftAt(anchor);                         // where you were, for when you come back (also after a restart)
+			if (S.feed.view) closeViewer();
+			leaveFeed();
+			return;
+		}
+		if (!routeChanged) restoreAnchor(anchor);                   // an update: stay on the same post
+		else S.feed.goBack = S.feed.leftAt || loadLeftAt();          // coming back: return to where you were...
+		if (S.feed.goBack && (restoreAnchor(Object.assign({}, S.feed.goBack)) || S.tweets.posts !== null && S.tweets.list !== null)) {
+			S.feed.goBack = null;                                   // ...as soon as that post is on the page (after a restart they load a moment later)
+		}
+		if (gifObserver) { gifObserver.disconnect(); $$("#content video.fd-gif").forEach(v => gifObserver.observe(v)); }
+	};
+});
 /* ------------------------------------------------------------ right-click menu */
 function postMenu(p, target) {
 	const items = [];

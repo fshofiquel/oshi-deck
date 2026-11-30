@@ -54,9 +54,7 @@ function hoverCollabHtml(s) {
 	return parts.length ? `<div class="hover-collab">${parts.join("")}</div>` : "";
 }
 
-const _showHoverCardNoMore = showHoverCard;
-showHoverCard = function (li) {
-	_showHoverCardNoMore(li);
+addHook("showHoverCard", (_, li) => {
 	const card = document.getElementById("hover-card");
 	const s = streamFromEl(li);
 	if (!card || !s) return;
@@ -106,7 +104,7 @@ showHoverCard = function (li) {
 		}
 	}
 	fitHoverCard(card);
-};
+});
 
 // a profile that changed (refreshed in the background) is fetched again on the next hover
 onEvt("profiles", () => { S.hoverProfiles = {}; });

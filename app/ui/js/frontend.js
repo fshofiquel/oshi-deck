@@ -287,7 +287,8 @@ function hideHoverCard() {
 	const el = document.getElementById("hover-card");
 	if (el) el.remove();
 }
-function showHoverCard(li) {
+function showHoverCard(li) { showHoverCardBase(li); runHooks("showHoverCard", undefined, li); }
+function showHoverCardBase(li) {
 	const s = streamFromEl(li);
 	if (!s) return;
 	hideHoverCard();

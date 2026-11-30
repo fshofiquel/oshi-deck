@@ -10,7 +10,8 @@ const COLLAB_LAYOUTS = [["side", "Side by side", "fa-columns"], ["grid", "Grid",
 	["main_stack", "Main + stack", "fa-th-list"], ["main_row", "Main + row", "fa-window-maximize"], ["free", "Free", "fa-arrows"]];
 const COLLAB_QUALITIES = ["best", "1080p60", "1080p", "720p60", "720p", "480p"];
 
-function collabButton() {
+function collabButton() { return runHooks("collabButton", collabButtonBase()); }
+function collabButtonBase() {
 	return `<button type="button" class="btn icon-and-text small ${S.collabSel.active ? "btn-primary active" : "btn-default"}" data-action="collab-toggle" title="Multi-stream: pick several live streams and watch them at once"><i class="fa fa-object-group"></i>${S.collabSel.active ? "Picking..." : "Multi-stream"}</button><span class="toolbar-gap"></span>`;
 }
 function collabPickable(s) {
@@ -18,16 +19,14 @@ function collabPickable(s) {
 	return s.provider !== "twitch" || S.settings.twitch_click === "streamlink";
 }
 
-const _streamItemPlain = streamItem;
-streamItem = function (s) {
-	let html = _streamItemPlain(s);
+addHook("streamItem", (html, s) => {
 	if (S.collabSel.active && collabPickable(s)) {
 		const picked = S.collabSel.keys.includes(s.key);
 		html = html.replace('<li class="stream-item', `<li class="stream-item collab-pick ${picked ? "picked" : ""}`)
 			.replace('<section class="preview', '<span class="pick-mark"><i class="fa fa-check"></i></span><section class="preview');
 	}
 	return html;
-};
+});
 
 function renderCollabBar() {
 	let bar = document.getElementById("collab-bar");
@@ -164,9 +163,7 @@ ACTIONS.launch = el => {
 };
 
 // Watching page: a sound button on collab streams, a "Collab" button on normal ones, and a header per collab
-const _sessionPresentation = sessionPresentation;
-sessionPresentation = function (sess) {
-	const html = _sessionPresentation(sess);
+addHook("sessionPresentation", (html, sess) => {
 	const g = sess.collab && S.collabs[sess.collab];
 	let extra = "";
 	if (g) {
@@ -177,9 +174,8 @@ sessionPresentation = function (sess) {
 	}
 	return html.replace('<button type="button" class="btn btn-hint" data-action="session-chat"',
 		extra + '<button type="button" class="btn btn-hint" data-action="session-chat"');
-};
-const _renderWatching = ROUTES["watching"];
-ROUTES["watching"] = function (p) {
+});
+addHook("page:watching", html => {
 	const groups = Object.values(S.collabs).filter(g => g.sessions.some(sid => S.sessions[sid]));
 	const head = groups.map(g => `<section class="collab-head">
 		<span><i class="fa fa-object-group"></i> Multi-stream · ${g.sessions.filter(sid => S.sessions[sid]).length} streams</span>
@@ -189,8 +185,8 @@ ROUTES["watching"] = function (p) {
 		<button type="button" class="btn btn-primary icon-and-text small" data-action="collab-add" data-target="${g.id}"><i class="fa fa-plus"></i>Add stream</button>
 		<button type="button" class="btn btn-danger icon-and-text small" data-action="collab-close" data-group="${g.id}"><i class="fa fa-times"></i>Close all</button>
 	</section>`).join("");
-	return head + _renderWatching(p);
-};
+	return head + html;
+});
 
 onEvt("collab", data => {
 	S.collabs[data.id] = data;

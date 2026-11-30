@@ -8,12 +8,14 @@ function quickBar(inner) {
 	// always-visible page toolbar (Twitch GUI hides these behind a "..." button - too many clicks)
 	return `<div class="page-toolbar">${inner}</div>`;
 }
-function providerFilterButtons() {
+function providerFilterButtons() { return runHooks("providerFilterButtons", providerFilterButtonsBase()); }
+function providerFilterButtonsBase() {
 	const b = (id, icon, title) => `<button type="button" class="btn btn-default ${S.filter === id ? "active" : ""}"
 		data-action="set-filter" data-value="${id}" title="${title}"><i class="fa ${icon}"></i></button>`;
 	return `<div class="multibtn">${b("all", "fa-th", "All providers")}${b("youtube", "fa-youtube-play", "YouTube only")}${b("twitch", "fa-twitch", "Twitch only")}</div><span class="toolbar-gap"></span>`;
 }
-function filtered(list) { return S.filter === "all" ? list : list.filter(x => x.provider === S.filter); }
+function filtered(list) { return runHooks("filtered", filteredBase(list), list); }
+function filteredBase(list) { return S.filter === "all" ? list : list.filter(x => x.provider === S.filter); }
 // Activity panel (Followed pages): what the app is doing right now - the channel check, step by
 // step, and the Holodex tag lookups - with an overall bar. Updated in place from live events.
 const STEP_INFO = {
@@ -36,7 +38,8 @@ function stepIcon(state) {
 	if (state === "active") return `<span class="spinner"></span>`;
 	return `<i class="fa fa-circle-o act-wait"></i>`;
 }
-function holodexRow(h) {
+function holodexRow(h) { return runHooks("holodexRow", holodexRowBase(h), h); }
+function holodexRowBase(h) {
 	if (!h || !h.enabled) return `<li><i class="fa fa-minus act-wait"></i><div><b>Holodex tags</b><span class="act-count">off</span>
 		<p>No Holodex API key (Settings &rsaquo; Accounts &amp; keys), so no tags are looked up.</p></div></li>`;
 	const fmtT = t => t ? new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
@@ -91,7 +94,8 @@ function refreshActivity() {
 }
 function headlineTotals(n) { return `<div class="total">(${n})</div>`; }
 
-function streamItem(s) {
+function streamItem(s) { return runHooks("streamItem", streamItemBase(s), s); }
+function streamItemBase(s) {
 	S.itemIndex[s.key] = s;
 	const opened = isWatchingKey(s.key);
 	const live = s.status === "live";
@@ -138,7 +142,8 @@ function streamItem(s) {
 	</li>`;
 }
 
-function channelItem(c, opts = {}) {
+function channelItem(c, opts = {}) { return runHooks("channelItem", channelItemBase(c, opts), c, opts); }
+function channelItemBase(c, opts = {}) {
 	const key = followKey(c);
 	const st = opts.status || S.monitor.channel_status[key] || "unknown";
 	const live = S.monitor.streams.find(s => s.channel_key === key && s.status === "live");
@@ -182,8 +187,8 @@ function channelItem(c, opts = {}) {
 	</li>`;
 }
 
-// orgs.js pins karaoke streams to the top
-function pinStreams(list) { return list; }
+// the order of a stream list: orgs.js pins karaoke / big events and keeps collab POVs together, oshi.js puts oshi first
+function pinStreams(list) { return runHooks("pinStreams", list); }
 function sortStreams(list) {
 	const by = S.settings.sort || "viewers";
 	return pinStreams(list.slice().sort((a, b) => {

@@ -120,50 +120,45 @@ function matchesTagFilter(tags) {
 }
 
 // chips on stream cards and channel items
-const _streamItemNoTags = streamItem;
-streamItem = function (s) {
-	const html = _streamItemNoTags(s);
+addHook("streamItem", (html, s) => {
 	// the group is on the card's company band (orgs.js) when that's shown
 	const chips = tagChips(streamTags(s).filter(t => t.kind !== "lang" && (t.kind !== "group" || S.settings.org_frames === false || !orgFrame(s))));
 	return chips ? html.replace(/<\/li>\s*$/, () => chips + "</li>") : html;       // a function: tag names with $ stay as they are
-};
-const _channelItemNoTags = channelItem;
-channelItem = function (c, opts) {
-	const html = _channelItemNoTags(c, opts);
+});
+addHook("channelItem", (html, c, opts) => {
 	// grouped Followed Channels page: org + group are the section headings
 	const grouped = S.route.name === "user.followedChannels" && S.channelGroups && !(opts && opts.search);
 	const chips = tagChips(channelTags(c).filter(t => !grouped || t.kind === "topic" || t.kind === "lang"));
 	return chips ? html.replace("</header>", () => "</header>" + chips) : html;
-};
+});
 
 // tag filter on the Followed pages: applied through the existing provider filter
-const _filteredNoTags = filtered;
-filtered = function (list) {
-	const base = _filteredNoTags(list);
-	if (!S.tagFilter) return base;
+// ("flag:..." values - Karaoke, Oshi... - are filtered by orgs.js / oshi.js)
+addHook("filtered", (base, list) => {
+	if (!S.tagFilter || S.tagFilter.startsWith("flag:")) return base;
 	return base.filter(x => matchesTagFilter(x.status ? streamTags(x) : channelTags(x)));
-};
-function tagFilterControl(source) {
+});
+function tagFilterControl(source) { return runHooks("tagFilterControl", tagFilterControlBase(source), source); }
+function tagFilterControlBase(source) {
 	// only the tags that are present right now
 	const seen = new Map();
 	for (const x of source) {
 		for (const t of (x.status ? streamTags(x) : channelTags(x))) seen.set(t.kind + ":" + t.value, t);
 	}
-	if (!seen.size && !S.tagFilter) return "";
+	if (!seen.size && !(S.tagFilter && !S.tagFilter.startsWith("flag:"))) return "";     // flag: entries come from orgs.js / oshi.js
 	const opts = [...seen.entries()].sort((a, b) => a[1].kind.localeCompare(b[1].kind) || a[1].label.localeCompare(b[1].label));
 	return `<select class="tag-select" data-tag-select title="Filter by Holodex tag">
 		<option value="">All tags</option>
 		${opts.map(([k, t]) => `<option value="${esc(k)}" ${S.tagFilter === k ? "selected" : ""}>${({ topic: "Topic", org: "Org", group: "Group", lang: "Language" })[t.kind]}: ${esc(t.kind === "group" && t.org ? t.org + " › " + t.label : t.kind === "lang" ? t.full : t.label)}</option>`).join("")}
 	</select><span class="toolbar-gap"></span>`;
 }
-const _providerFilterButtonsNoTags = providerFilterButtons;
-providerFilterButtons = function () {
+addHook("providerFilterButtons", html => {
 	let source = [];
 	if (S.route.name === "user.followedStreams") source = S.monitor.streams.filter(s => s.status === "live");
 	else if (S.route.name === "user.followedUpcoming") source = S.monitor.streams.filter(s => s.status === "upcoming");
 	else if (S.route.name === "user.followedChannels") source = S.follows;
-	return tagFilterControl(source) + _providerFilterButtonsNoTags();
-};
+	return tagFilterControl(source) + html;
+});
 document.addEventListener("change", e => {
 	if (e.target.matches("[data-tag-select]")) {
 		S.tagFilter = e.target.value;
@@ -177,9 +172,7 @@ ACTIONS["tag-filter"] = el => {
 };
 
 // hover card: tags under the title
-const _showHoverCardNoTags = showHoverCard;
-showHoverCard = function (li) {
-	_showHoverCardNoTags(li);
+addHook("showHoverCard", (_, li) => {
 	const card = document.getElementById("hover-card");
 	const s = streamFromEl(li);
 	if (card && s) {
@@ -193,7 +186,7 @@ showHoverCard = function (li) {
 		const chips = tagChips(streamTags(s).filter(t => t.kind === "topic"));
 		if (chips) card.querySelector(".title").insertAdjacentHTML("afterend", chips);
 	}
-};
+});
 
 // settings: Holodex key (Settings > Main) and the attribution (Settings > About)
 settingsPart((html, p) => {

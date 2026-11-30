@@ -31,61 +31,44 @@ ACTIONS["oshi-set"] = async el => {
 };
 
 // right-click: set the stars
-const _talentMenuBeforeOshi = talentMenuItems;
-talentMenuItems = function (key, name) {
-	const items = _talentMenuBeforeOshi(key, name);
+addHook("talentMenuItems", (items, key, name) => {
 	const main = typeof talentKeyFor === "function" ? talentKeyFor(key) : null;
 	if (!main) return items;
 	const t = oshiTier(main);
 	const set = n => () => ACTIONS["oshi-set"]({ dataset: { key: main, tier: String(n) } });
 	return [...items, "-", ...[1, 2, 3].filter(n => n !== t).map(n => ({ icon: "fa-star", label: `Oshi ${"★".repeat(n)}`, run: set(n) })),
 		...(t ? [{ icon: "fa-star-o", label: "Not an oshi", run: set(0) }] : [])];
-};
+});
 
 // stream cards: a star before the name; Followed streams: oshi first (more stars first)
-const _streamItemBeforeOshi = streamItem;
-streamItem = function (s) {
-	const html = _streamItemBeforeOshi(s);
+addHook("streamItem", (html, s) => {
 	const t = s && oshiTier(s.channel_key);
 	return t ? html.replace(`<a data-action="open-channel"`, () => `<i class="fa fa-star oshi-badge t${t}" title="Oshi ${"★".repeat(t)}"></i><a data-action="open-channel"`) : html;
-};
-const _pinStreamsBeforeOshi = pinStreams;
-pinStreams = function (list) {
-	const out = _pinStreamsBeforeOshi(list);
+});
+addHook("pinStreams", (out, list) => {
 	if (S.route.name !== "user.followedStreams" || !S.oshi) return out;
 	return out.map((s, i) => [s, i]).sort((a, b) => oshiTier(b[0].channel_key) - oshiTier(a[0].channel_key) || a[1] - b[1]).map(x => x[0]);
-};
+});
 
 // the stream filter (tags dropdown): "★ Oshi"
-const _filteredBeforeOshi = filtered;
-filtered = function (list) {
-	if (S.tagFilter !== "flag:oshi") return _filteredBeforeOshi(list);
-	S.tagFilter = "";
-	try { return _filteredBeforeOshi(list).filter(x => oshiTier(x.channel_key || (x.provider && x.id ? `${x.provider}:${x.id}` : ""))); }
-	finally { S.tagFilter = "flag:oshi"; }
-};
-const _tagFilterBeforeOshi = tagFilterControl;
-tagFilterControl = function (source) {
+addHook("filtered", list => S.tagFilter !== "flag:oshi" ? list
+	: list.filter(x => oshiTier(x.channel_key || (x.provider && x.id ? `${x.provider}:${x.id}` : ""))));
+addHook("tagFilterControl", (html, source) => {
 	const saved = S.tagFilter;
-	if (saved === "flag:oshi") S.tagFilter = "";
-	let html = _tagFilterBeforeOshi(source);
-	S.tagFilter = saved;
 	const any = (source || []).some(x => oshiTier(x.channel_key || (x.provider && x.id ? `${x.provider}:${x.id}` : "")));
 	if (!any && saved !== "flag:oshi") return html;
 	const opt = `<option value="flag:oshi" ${saved === "flag:oshi" ? "selected" : ""}>★ Oshi</option>`;
 	if (!html) return `<select class="tag-select" data-tag-select title="Filter"><option value="">All tags</option>${opt}</select><span class="toolbar-gap"></span>`;
 	return html.replace(/(<select[^>]*>\s*<option value="">[^<]*<\/option>)/, (m) => m + opt);
-};
+});
 
 // Posts: an "Oshi" chip (js/feed.js SRC_TEST / SRC_CHIPS)
 SRC_TEST.oshi = p => oshiTier(p.key) > 0;
 SRC_CHIPS.splice(1, 0, ["oshi", "Oshi", "fa-star"]);
-const _feedFiltersBeforeOshi = feedFilters;
-feedFilters = function (items) {
-	const html = _feedFiltersBeforeOshi(items);
+addHook("feedFilters", (html, items) => {
 	const n = items.filter(it => itemPosts(it).some(SRC_TEST.oshi)).length;
 	return n || S.tweets.src === "oshi" ? html : html.replace(/<button[^>]*data-src="oshi"[\s\S]*?<\/button>/, "");
-};
+});
 
 /* ---------------------------------------------------------------- My day */
 function mydayLoadDates() {
