@@ -73,6 +73,7 @@ function tpHeader(main, keys, d, name, f) {
 				${grad ? `<span class="grad-badge" title="${esc(grad)}"><i class="fa fa-graduation-cap"></i> Graduated</span>` : ""}
 			</div>
 		</div>
+		${prof && prof.image ? `<img class="tp-art" src="${esc(prof.image)}" alt="" referrerpolicy="no-referrer" data-action="tp-tab" data-tab="about" title="Their art - About">` : ""}
 		<div class="tp-actions">${open}
 			${yt ? `<button type="button" class="btn btn-default icon-and-text small" data-action="profile-channel" data-id="${esc(yt.id)}"><i class="fa fa-youtube-play"></i>Videos</button>` : ""}
 			${follows.length ? `<button type="button" class="btn btn-default icon-and-text small" data-action="tp-unfollow"><i class="fa fa-heart"></i>Unfollow</button>` : ""}
@@ -200,7 +201,19 @@ function tpAbout(main, keys, d) {
 	} else {
 		html += `<p class="cal-empty">No profile found yet - it's looked up from their official site or the Virtual YouTuber wiki in the background.</p>`;
 	}
-	return html + tpOutfits(main, d) + tpAccounts(main, keys, d);
+	return html + tpOutfits(main, d) + tpPartners(d) + tpAccounts(main, keys, d);
+}
+
+// About > Streams often with: collab partners from the stream history (recorded since 1.36.3)
+function tpPartners(d) {
+	const ps = (d && d.partners) || [];
+	if (!ps.length) return "";
+	return `<h3 class="tp-h">Streams often with</h3><div class="tp-partners">${ps.map(p => {
+		const act = p.key ? `data-action="open-talent" data-key="${esc(p.key)}" title="${esc(p.name)} - their talent page"`
+			: `data-action="open-url" data-url="${esc("https://www.youtube.com/channel/" + p.id)}" title="${esc(p.name)} on YouTube"`;
+		return `<span class="tp-partner" ${act}>${p.photo ? `<img src="${esc(p.photo)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : `<span class="tp-pav"></span>`}
+			<b>${esc(p.name || p.id)}</b><small>${p.count} collab${p.count > 1 ? "s" : ""}</small></span>`;
+	}).join("")}</div>`;
 }
 
 // About > Outfits (core/sources/outfits.py): outfits first, 3D-model shots folded; "New" until you've seen it

@@ -55,3 +55,21 @@ def history_for(entries, keys, now, days=60, cap=150):
     recent = [dict(e, status="ended") for e in mine if (e.get("ended_at") or e.get("last_seen") or e.get("started_at") or 0) >= cut]
     recent.sort(key=lambda e: e.get("started_at") or 0, reverse=True)
     return recent[:cap], last
+
+
+def collab_partners(entries, keys, own_ids, followed, top=10):
+    """Who the talent streamed with most (history entries' "collab": [[channel id, name, photo]]) ->
+    [{id, name, photo, count, key (when you follow them)}], most first."""
+    keys = set(keys)
+    seen = {}
+    for e in entries or []:
+        if e.get("channel_key") not in keys:
+            continue
+        for m in e.get("collab") or []:
+            if not isinstance(m, (list, tuple)) or not m or m[0] in own_ids:
+                continue
+            p = seen.setdefault(m[0], {"id": m[0], "name": "", "photo": "", "count": 0, "key": followed.get(m[0])})
+            p["count"] += 1
+            p["name"] = p["name"] or (m[1] if len(m) > 1 else "")
+            p["photo"] = p["photo"] or (m[2] if len(m) > 2 else "")
+    return sorted(seen.values(), key=lambda p: (-p["count"], p["name"].lower()))[:top]

@@ -58,6 +58,32 @@ check(len(talentpage.history_for(many, ["kick:solo"], now, cap=150)[0]) == 150, 
 check(talentpage.history_for(entries, ["nobody"], now) == ([], None), "no streams: empty, no last streamed")
 
 
+# collab partners from the history's "collab" (who was in each stream)
+ents = [{"channel_key": "youtube:UCmain", "collab": [["UCmarine", "Marine", "m.png"], ["UCmain", "self", ""]]},
+        {"channel_key": "twitch:111", "collab": [["UCmarine", "Marine", ""], ["UCmiko", "Miko", "k.png"]]},
+        {"channel_key": "youtube:OTHER", "collab": [["UCx", "not hers", ""]]},
+        {"channel_key": "youtube:UCvods", "collab": "broken"}]
+ps = talentpage.collab_partners(ents, groups["youtube:UCmain"], {"UCmain", "111", "UCvods"}, {"UCmarine": "youtube:UCmarine"})
+check([(p["name"], p["count"], p["key"]) for p in ps] == [("Marine", 2, "youtube:UCmarine"), ("Miko", 1, None)] and ps[0]["photo"] == "m.png",
+      "collab partners: counted, most first, own channels / others' streams left out, followed ones linked")
+
+# the history records who was in a stream (asked before its lock; a failing lookup doesn't lose the stream)
+import shutil, tempfile  # noqa: E401,E402
+from core.monitoring.history import History  # noqa: E402
+tmp = tempfile.mkdtemp(prefix="tp-hist-")
+try:
+    h = History(path=os.path.join(tmp, "history.json"))
+    h.enrich = lambda s: {"collab": [["UCmarine", "Marine", ""]]}
+    h.seen_live({"key": "youtube:v1", "video_id": "v1", "provider": "youtube", "channel_key": "youtube:UCmain", "started_at": time.time() - 60})
+    e = list(h.entries.values())[0]
+    check(e.get("collab") == [["UCmarine", "Marine", ""]], "history keeps who was in the stream")
+    h.enrich = lambda s: 1 / 0
+    h.seen_live({"key": "youtube:v2", "video_id": "v2", "provider": "youtube", "channel_key": "youtube:UCmain", "started_at": time.time() - 60})
+    check(len(h.entries) == 2, "a failing collab lookup doesn't lose the stream")
+finally:
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
 # App.talent_page with stand-in parts
 class Stub:
     talent_page = main.App.talent_page
@@ -88,7 +114,7 @@ check(r["main"] == "youtube:UCmain" and r["followed"] and [f["id"] for f in r["f
 check(r["profile"]["birthday"] == {"month": 1, "day": 12} and r["profile_keys"] == ["youtube:UCmain", "youtube:UCvods"], "merged profile")
 check(r["graduated"] == "Graduated (2025-01-01)" and r["accounts"]["x"] == "usadapekora" and len(r["accounts"]["found"]) == 1,
       "graduated, X handle, accounts found for this talent only")
-check([h["title"] for h in r["history"]] == ["t2", "t1"] and r["last_streamed"], "history + last streamed")
+check([h["title"] for h in r["history"]] == ["t2", "t1"] and r["last_streamed"] and r["partners"] == [], "history + last streamed (no collabs recorded: no partners)")
 check(calls == {"groups": 1, "range": 1}, f"talents and history read once per page ({calls})")
 r2 = app.talent_page("youtube:GONE")
 check(r2["main"] == "youtube:GONE" and not r2["followed"] and r2["profile"] is None and r2["history"] == [],

@@ -50,3 +50,11 @@
 .tp-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); vertical-align: middle; margin-left: .3rem; }
 .fd-src.outfit { color: #d48cff; font-size: .8rem; }
 .tp-feed { max-width: 680px; margin: 0; }
+.tp-art { width: 64px; height: 72px; object-fit: cover; object-position: top; border-radius: 8px; cursor: pointer; border: 1px solid var(--border-1); flex: 0 0 auto; }
+.tp-art:hover { border-color: var(--accent); }
+.tp-partners { display: flex; flex-wrap: wrap; gap: .5rem; margin: .2rem 0 .6rem; }
+.tp-partner { display: inline-flex; align-items: center; gap: .45rem; padding: .25rem .7rem .25rem .3rem; border-radius: 18px; background: var(--surf-1); border: 1px solid var(--border-1); cursor: pointer; }
+.tp-partner:hover { border-color: var(--accent); }
+.tp-partner img, .tp-partner .tp-pav { width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: var(--surf-2); }
+.tp-partner b { font-weight: 500; color: var(--text-alt); font-size: .88rem; }
+.tp-partner small { color: var(--text-hint); font-size: .75rem; }

@@ -157,8 +157,13 @@ code += `
 		}
 		const view = (data, tab) => { S.tp = { key: data.main, data, loading: false, postsAsked: true }; S.route = { name: "talent", params: { key: data.main, tab } }; return ROUTES.talent({ key: data.main, tab }); };
 		const expect = (name, ok) => results.push(ok ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		full.partners = [{ id: "UCmarine", name: "Marine <3", photo: "m.png", count: 3, key: "youtube:UCbbbbbbbbbbbbbbbbbbbbbb" }, { id: "UCguest", name: "Guest", photo: "", count: 1, key: null }];
 		const about = view(full, "about"), streams = view(full, "streams"), grad = view(Object.assign({}, full, { graduated: "Graduated (2025-01-01)" }), "streams");
 		expect("talent page shows profile facts + accounts", about.includes("Nousagi") && about.includes("Accounts") && about.includes("@usadapekora") && about.includes("Birthday"));
+		expect("about: 'Streams often with' - followed partner opens their talent page, others YouTube, escaped",
+			about.includes("Streams often with") && about.includes("Marine &lt;3") && about.includes("3 collabs")
+			&& about.includes('data-key="youtube:UCbbbbbbbbbbbbbbbbbbbbbb"') && about.includes("youtube.com/channel/UCguest"));
+		expect("header: a small crop of the official art that opens About", streams.includes('class="tp-art"') && streams.includes('data-tab="about"'));
 		expect("talent page streams: past streams, escaped", streams.includes("old &lt;b&gt;stream") && !streams.includes("old <b>stream"));
 		expect("talent page Now: live card + last streamed hidden while live", streams.includes("Live now"));
 		expect("graduated: the graduation shown, no 'Next stream' countdown", grad.includes("Graduated (2025-01-01)") && !grad.includes("Next stream"));

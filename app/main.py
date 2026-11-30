@@ -151,6 +151,9 @@ class App:
         self.talentlogos.on_activity = lambda a: self.emit("talent-logos-activity", a)
         from core.monitoring.history import History
         self.history = History()      # past streams for the calendar (data/history.json)
+        # each recorded stream keeps who was in it (Holodex), for "collab partners" on the talent page
+        self.history.enrich = lambda s: ({"collab": self.holodex.mentions_of(s["video_id"])}
+                                         if s.get("video_id") and s.get("provider") == "youtube" else None)
         self.monitor = Monitor(self.settings, self.follows, self._on_monitor, self._on_went_live, self.log,
                                history=self.history)
         self.monitor.active_fn = self.graduation.active     # graduated talents aren't checked
@@ -845,7 +848,11 @@ class App:
         except Exception:
             xh, found = {}, []
         now = time.time()
-        history, last = talentpage.history_for(self.history.range(now - 365 * 86400, now), keys, now)
+        year = self.history.range(now - 365 * 86400, now)
+        history, last = talentpage.history_for(year, keys, now)
+        own_ids = {k.split(":", 1)[1] for k in keys}
+        followed = {f["id"]: f"{f['provider']}:{f['id']}" for f in self.follows.all() if f.get("provider") == "youtube"}
+        partners = talentpage.collab_partners(year, keys, own_ids, followed)
         try:
             outfits = self.outfits.page_for(keys)
         except Exception:
@@ -853,7 +860,7 @@ class App:
         return {"main": t["main"], "keys": keys, "followed": bool(follows), "follows": follows, "outfits": outfits,
                 "profile": profile, "profile_keys": profile_keys, "graduated": graduated,
                 "accounts": {"x": next((xh[k] for k in keys if xh.get(k)), None), "found": found},
-                "history": self.flagged(history), "last_streamed": last}
+                "history": self.flagged(history), "last_streamed": last, "partners": partners}
 
     def _on_new_outfits(self, news):
         """New outfits found (core/sources/outfits.py): a notification (Settings > Notifications), the UI updates."""

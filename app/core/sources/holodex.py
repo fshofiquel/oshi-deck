@@ -74,6 +74,12 @@ class Holodex(BackgroundJob):
         name = (name or "").strip()
         return name[2:].strip()           # just a prefix (e.g. "ZZ" = no group): nothing
 
+    def mentions_of(self, video_id):
+        """Who's in this stream (Holodex "mentions"): [[channel id, name, photo]] - [] if unknown."""
+        with self._lock:
+            v = self.cache["videos"].get(video_id) or {}
+            return [list(m) for m in v.get("mentions") or []]
+
     def tags(self):
         """{channels: {channel_id: {org, suborg, group}}, videos: {video_id: topic}} (tracked only)."""
         with self._lock:

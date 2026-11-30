@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.36.3 - 2026-11-30
+- Talent page, About: **Streams often with** - the talents they collab with most (click one you follow for their talent page, others open on YouTube). Collected from now on: each stream in the history now keeps who was in it (from Holodex), so this list grows over time.
+- Talent page header: a small crop of their official art (click it for About, where it's shown in full).
+
 ## 1.36.2 - 2026-11-30
 - Talent pages open from everywhere: **clicking a followed talent's name** on a stream card, in the Talents list, the Calendar or Posts (name or picture) now opens their talent page (before: their YouTube channel page / the browser - the talent page's header has buttons for their channels). Right-click a stream, channel or post > **Open talent page**. Talents you don't follow (collab guests, search results) open as before.
 

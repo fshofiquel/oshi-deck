@@ -27,7 +27,7 @@ STALE_END = 3600                # an end reported > 1 h after the stream was las
 
 FIELDS = ("key", "video_id", "provider", "channel_key", "channel_id", "channel", "handle", "avatar",
           "title", "url", "premiere", "members_only", "karaoke", "unarchived", "events", "topic",
-          "placeholder", "guests", "scheduled_at")
+          "placeholder", "guests", "scheduled_at", "collab")
 
 
 class History:
@@ -38,6 +38,7 @@ class History:
         self.entries = {}               # id -> entry
         self._current = {}              # stream key -> id of its latest entry
         self._dirty = False
+        self.enrich = None              # fn(stream) -> extra fields (main.py: the collab partners from Holodex)
         self._last_save = 0
         self._readonly = False          # the file couldn't be read nor backed up: don't overwrite it
         self.unreadable_copy = None     # where an unreadable file was copied to
@@ -104,6 +105,13 @@ class History:
         """A stream is live right now: record it, or update its title / last seen time."""
         if not stream or not stream.get("key"):
             return
+        if self.enrich is not None:        # asked before taking our lock (it reads another job's data)
+            try:
+                extra = self.enrich(stream)
+                if extra:
+                    stream = dict(stream, **extra)
+            except Exception:
+                pass
         now = self.clock()
         i = self._id(stream)
         with self._lock:
