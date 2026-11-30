@@ -650,7 +650,8 @@ function radios(key, items) {
 		data-action="radio-setting" data-key="${key}" data-value="${v}"><i></i><div><div>${label}</div>${descr ? `<div>${descr}</div>` : ""}</div></div>`).join("")}</div>`;
 }
 function dropdown(key, items) {
-	const cur = items.find(([v]) => String(v) === String(S.draft[key])) || items[0];
+	// the list can still be empty (e.g. qualities not loaded yet): show the current value, don't throw
+	const cur = items.find(([v]) => String(v) === String(S.draft[key])) || items[0] || [S.draft[key], S.draft[key] == null ? "" : String(S.draft[key])];
 	return `<div class="drop-down" data-key="${key}"><div class="selection" data-action="dropdown-toggle">${esc(cur[1])}</div>
 		<ul>${items.map(([v, l]) => `<li class="${String(v) === String(S.draft[key]) ? "selected" : ""}" data-action="dropdown-setting" data-key="${key}" data-value="${esc(v)}">${esc(l)}</li>`).join("")}</ul></div>`;
 }

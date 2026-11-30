@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.32.0 - 2026-11-30
+- Road to 2.0, step 1: page tests. Every page of the app (streams, upcoming, talents, calendar, Posts in every filter, every Settings tab, stream cards, the hover card...) is now drawn with test data - including old data formats - before each release, so a page that would break in the app fails a test instead.
+- Fixed (found by those tests): opening Settings before the stream qualities had loaded broke every Settings tab.
+
 ## 1.31.2 - 2026-11-30
 - Unfollowing a talent also offers their channels that aren't linked to them but carry the same name (e.g. an indie's "... Plays", "... VODs", "... Clips" and Twitch channels): all listed and ticked, untick any you want to keep, then Unfollow selected.
 
