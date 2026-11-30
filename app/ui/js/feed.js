@@ -8,7 +8,7 @@ S.tweets = { list: null, posts: null, activity: null, pactivity: null, org: "", 
 S.translations = {};         // post id -> "busy" | {text, source} | {error}
 S.feedById = {};
 S.spaceStates = S.spaceStates || {};          // space id -> live | upcoming | ended (core/sources/spaces.py)
-// open: thread ids shown expanded; seen: "postsLastSeen" as read when the page was entered;
+// open: thread ids shown expanded; seenIds: the post ids you had seen when the page was entered ("postsSeenIds");
 // pending: fetched data held back while scrolled down {list, posts, activity, pactivity, n}
 S.feed = { open: {}, seen: 0, active: false, timer: 0, pending: null, view: null };
 
@@ -173,11 +173,12 @@ function noteBox(p) {
 function countsRow(p) {
 	const c = p.counts || {};
 	const tid = p.kind === "x" && ((p.url || "").match(/\/status\/(\d+)/) || [])[1];
-	const like = tid ? `<button type="button" class="fd-like ${S.feed.liked && S.feed.liked[tid] ? "done" : ""}" data-action="feed-like" data-tid="${esc(tid)}" title="Like on X (opens X's Like window - click Like there)"><i class="fa ${S.feed.liked && S.feed.liked[tid] ? "fa-heart" : "fa-heart-o"}"></i> Like</button>` : "";
+	const like = tid ? `<button type="button" class="fd-like ${S.feed.liked && S.feed.liked[tid] === true ? "done" : ""}" data-action="feed-like" data-tid="${esc(tid)}" title="Like on X (opens X's Like window - click Like there)">${likeBtnHtml(tid)}</button>` : "";
 	const parts = [["replies", "fa-comment-o"], ["reposts", "fa-retweet"], ["likes", "fa-heart-o"], ["views", "fa-eye"]]
 		.filter(([k]) => c[k] > 0)
 		.map(([k, icon]) => `<span title="${esc(c[k].toLocaleString() + " " + k)}"><i class="fa ${icon}"></i> ${fmtCount(c[k])}</span>`);
-	return parts.length || like ? `<div class="fd-counts">${parts.join("")}${like}</div>` : "";
+	const replies = tid ? `<button type="button" class="fd-like fd-replies" data-action="feed-replies" data-url="${esc(p.url)}" title="The replies on X, in a window"><i class="fa fa-comments-o"></i> Replies</button>` : "";
+	return parts.length || like ? `<div class="fd-counts">${parts.join("")}${replies}${like}</div>` : "";
 }
 
 /* ------------------------------------------------------------ posts, threads */
@@ -304,10 +305,25 @@ function tweetStatus(a) {
 }
 
 /* ------------------------------------------------------------ last visit */
-function markSeen() { try { localStorage.setItem("postsLastSeen", String(Math.floor(Date.now() / 1000))); } catch (e) { /* storage blocked */ } }
+// what you've seen is kept by post id (a tweet fetched late is still new to you): "postsSeenIds"
+const SEEN_KEEP = 5000;
+function loadSeen() {
+	try { const v = JSON.parse(localStorage.getItem("postsSeenIds") || "null"); return Array.isArray(v) ? v : null; } catch (e) { return null; }
+}
+function markSeen() {
+	const ids = Object.keys(S.feedById || {});
+	if (!ids.length) return;
+	const all = [...new Set([...ids, ...(loadSeen() || [])])].slice(0, SEEN_KEEP);
+	try { localStorage.setItem("postsSeenIds", JSON.stringify(all)); } catch (e) { /* storage blocked */ }
+}
+function isNewItem(it) {
+	if (!S.feed.seenIds) return false;                      // the very first visit: nothing is "new"
+	return (it.thread ? it.thread.map(p => p.id) : [it.id]).some(id => !S.feed.seenIds.has(id));
+}
 function enterFeed() {
 	S.feed.active = true;
-	try { S.feed.seen = Number(localStorage.getItem("postsLastSeen")) || 0; } catch (e) { S.feed.seen = 0; }
+	const seen = loadSeen();
+	S.feed.seenIds = seen ? new Set(seen) : null;           // this visit's view of what you'd seen before
 	if (S.feed.pending) applyData(S.feed.pending);
 	clearTimeout(S.feed.timer);
 	S.feed.timer = setTimeout(markSeen, 10000);
@@ -342,12 +358,14 @@ function talentSelect(items) {
 		<option value="">All talents</option>${opts.map(([k, n]) => `<option value="${esc(k)}" ${S.tweets.talent === k ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
 }
 function feedList(items) {
-	let html = "", day = "", divided = !S.feed.seen || !items.length || items[0].date <= S.feed.seen;
+	let html = "", day = "", sawNew = false, divided = false;
 	for (const it of items.slice(0, 400)) {
+		const fresh = isNewItem(it);
 		const d = postDay(it.date || 0);
 		if (d !== day) { html += `<li class="fd-day">${esc(d)}</li>`; day = d; }
-		if (!divided && it.date <= S.feed.seen) { html += `<li class="fd-new"><span>New since you last looked</span></li>`; divided = true; }
-		html += itemHtml(it);
+		if (fresh) sawNew = true;
+		else if (sawNew && !divided) { html += `<li class="fd-new"><span>Where you left off</span></li>`; divided = true; }
+		html += fresh ? itemHtml(it).replace('<li class="fd-item', '<li class="fd-item fd-unseen') : itemHtml(it);
 	}
 	return html;
 }
@@ -397,10 +415,32 @@ const gifObserver = typeof IntersectionObserver === "function" ? new Intersectio
 		else en.target.pause();
 	}
 }, { threshold: 0.25 }) : null;
+// the post at the top of the view and how far down it is (for keeping your place)
+function feedAnchor() {
+	const c = $("#content");
+	if (!c || !c.querySelector(".fd-list") || c.scrollTop < 10) return null;
+	const top = c.getBoundingClientRect().top;
+	const el = [...c.querySelectorAll(".fd-list > li.fd-item")].find(li => li.getBoundingClientRect().bottom > top + 4);
+	return el ? { id: el.dataset.id, off: el.getBoundingClientRect().top - top } : null;
+}
+function restoreAnchor(a) {
+	const c = $("#content");
+	if (!a || !c) return;
+	const el = [...c.querySelectorAll(".fd-list > li.fd-item")].find(li => li.dataset.id === a.id);
+	if (el) c.scrollTop += (el.getBoundingClientRect().top - c.getBoundingClientRect().top) - a.off;
+}
 const _renderBeforeFeed = render;
 render = function (routeChanged) {
+	const anchor = feedAnchor();                                // taken from the page as it is now
 	_renderBeforeFeed(routeChanged);
-	if (S.route.name !== "tweets") { if (S.feed.view) closeViewer(); leaveFeed(); return; }
+	if (S.route.name !== "tweets") {
+		if (anchor) S.feed.leftAt = anchor;                     // where you were, for when you come back
+		if (S.feed.view) closeViewer();
+		leaveFeed();
+		return;
+	}
+	if (!routeChanged) restoreAnchor(anchor);                   // an update: stay on the same post
+	else if (S.feed.leftAt) { restoreAnchor(Object.assign({}, S.feed.leftAt)); }
 	if (gifObserver) { gifObserver.disconnect(); $$("#content video.fd-gif").forEach(v => gifObserver.observe(v)); }
 };
 
@@ -521,6 +561,7 @@ function postMenu(p, target) {
 	items.push({ icon: "fa-clipboard", label: "Copy link", run: () => copyText(p.url) });
 	if (p.text) items.push({ icon: "fa-files-o", label: "Copy text", run: () => copyText(p.text) });
 	items.push({ icon: "fa-external-link", label: "Open on " + where, run: () => api().open_url(p.url) });
+	if (p.kind === "x") items.push({ icon: "fa-comments-o", label: "Show replies", run: () => api().open_x_page(p.url) });
 	if (needsTranslate(p) && !S.translations[p.id]) items.push({ icon: "fa-language", label: "Translate", run: () => ACTIONS["post-translate"]({ dataset: { id: p.id } }) });
 	return items;
 }
@@ -608,15 +649,41 @@ window.__evt = (name, data) => {
 	if (name === "x-account" && S.route.name === "tweets") render(false);
 };
 
-// Like: X's own Like page in a small app window (main.py like_tweet); the heart is filled once you've opened it
+// Like: done in the background (main.py like_tweet clicks X's own Like page in a hidden window)
+function likeBtnHtml(tid) {
+	const st = (S.feed.liked || {})[tid];
+	return st === "busy" ? `<i class="fa fa-spinner fa-spin"></i> Liking` : `<i class="fa ${st ? "fa-heart" : "fa-heart-o"}"></i> ${st ? "Liked" : "Like"}`;
+}
+function setLike(tid, st) {
+	S.feed.liked = S.feed.liked || {};
+	if (st) S.feed.liked[tid] = st; else delete S.feed.liked[tid];
+	$$(`#content .fd-like[data-tid="${tid}"]`).forEach(el => { el.classList.toggle("done", st === true); el.innerHTML = likeBtnHtml(tid); });
+}
 ACTIONS["feed-like"] = async el => {
 	const tid = el.dataset.tid;
+	if ((S.feed.liked || {})[tid]) return;               // liked / being liked
+	if (!S.settings.x_auto_like) {
+		// X's Like window: you click Like there (the heart fills in once it's opened)
+		const ok = await api().like_tweet(tid).catch(() => false);
+		if (!ok) { toast("Couldn't open X's Like window"); return; }
+		if (!S.xSignedIn) toast("Sign in to X in that window first (only once)");
+		setLike(tid, true);
+		return;
+	}
+	setLike(tid, "busy");
 	const ok = await api().like_tweet(tid).catch(() => false);
-	if (!ok) { toast("Couldn't open X's Like window"); return; }
-	if (!S.xSignedIn) toast("Sign in to X in that window first (only once)");
-	S.feed.liked = Object.assign(S.feed.liked || {}, { [tid]: true });
-	el.classList.add("done");
-	el.innerHTML = `<i class="fa fa-heart"></i> Like`;
+	if (!ok) { setLike(tid, null); toast("Couldn't like it"); }
+};
+const _evtBeforeLike = window.__evt;
+window.__evt = (name, data) => {
+	if (name !== "tweet-like") return _evtBeforeLike(name, data);
+	const st = data && data.state;
+	if (st === "done" || st === "already") setLike(data.tid, true);
+	else {
+		setLike(data.tid, null);
+		toast(st === "login" ? "X wants you to sign in - finish it in the window, then like again"
+			: st === "manual" ? "Couldn't like it by itself - click Like in X's window" : "Liking failed - see Log");
+	}
 };
 
 // Settings > Main > Translation: the DeepL key (official API, free plan)

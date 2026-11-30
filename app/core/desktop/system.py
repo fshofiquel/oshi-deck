@@ -2,6 +2,7 @@
 single-instance + notification click handling."""
 import ctypes
 import os
+import time
 import socket
 import sys
 import threading
@@ -129,7 +130,86 @@ def autostart_command():
         return None
 
 
+# --- full screen: notifications are held (or dropped) while something covers the whole screen
+_held = []
+_held_lock = threading.Lock()
+_held_thread = None
+_fullscreen_mode = lambda: "hold"          # main.py: settings["notify_fullscreen"] (hold | skip | show)
+
+
+def fullscreen_busy():
+    """True while a full-screen app / game / video (also borderless, e.g. mpv) or presentation is in front."""
+    try:
+        state = ctypes.c_int(0)
+        if ctypes.windll.shell32.SHQueryUserNotificationState(ctypes.byref(state)) == 0 and state.value in (2, 3, 4):
+            return True                     # busy (full screen) / Direct3D full screen / presentation mode
+    except Exception:
+        pass
+    try:
+        from ctypes import wintypes
+        u = ctypes.windll.user32
+        hwnd = u.GetForegroundWindow()
+        if not hwnd or hwnd in (u.GetShellWindow(), u.GetDesktopWindow()):
+            return False
+        cls = ctypes.create_unicode_buffer(64)
+        u.GetClassNameW(hwnd, cls, 64)
+        if cls.value in ("Progman", "WorkerW", "Shell_TrayWnd"):
+            return False
+        if u.IsZoomed(hwnd) or not u.IsWindowVisible(hwnd):
+            return False                    # a maximized window overhangs the screen too, but isn't full screen
+        r = wintypes.RECT()
+        u.GetWindowRect(hwnd, ctypes.byref(r))
+
+        class MONITORINFO(ctypes.Structure):
+            _fields_ = [("cbSize", wintypes.DWORD), ("rcMonitor", wintypes.RECT), ("rcWork", wintypes.RECT), ("dwFlags", wintypes.DWORD)]
+        mi = MONITORINFO()
+        mi.cbSize = ctypes.sizeof(MONITORINFO)
+        if not u.GetMonitorInfoW(u.MonitorFromWindow(hwnd, 2), ctypes.byref(mi)):
+            return False
+        m = mi.rcMonitor
+        return r.left <= m.left and r.top <= m.top and r.right >= m.right and r.bottom >= m.bottom
+    except Exception:
+        return False
+
+
+def _release_held():
+    """Shows what was held back once full screen ends: one notification, or one summary for several."""
+    global _held_thread
+    while True:
+        time.sleep(5)
+        if fullscreen_busy():
+            continue
+        with _held_lock:
+            items, _held[:] = list(_held), []
+            _held_thread = None
+        if len(items) == 1:
+            _show(*items[0])
+        elif items:
+            titles = ", ".join(dict.fromkeys(t for t, _m, _i, _l in items))
+            _show(f"{len(items)} notifications while you were in full screen", titles[:200], None, f"{PROTOCOL}://show")
+        return
+
+
 def notify(title, message, icon_path=None, launch=None):
+    global _held_thread
+    try:
+        mode = _fullscreen_mode() or "hold"
+    except Exception:
+        mode = "hold"
+    if mode != "show" and fullscreen_busy():
+        if mode == "skip":
+            return
+        with _held_lock:
+            _held.append((title, message, icon_path, launch))
+            del _held[:-50]
+            if _held_thread is None:
+                _held_thread = threading.Thread(target=_release_held, name="notify-held", daemon=True)
+                _held_thread.start()
+        return
+    _show(title, message, icon_path, launch)
+
+
+def _show(title, message, icon_path=None, launch=None):
     try:
         from winotify import Notification, audio
         n = Notification(app_id=APP_ID, title=title, msg=message,

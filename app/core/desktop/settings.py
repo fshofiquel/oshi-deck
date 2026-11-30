@@ -124,6 +124,8 @@ def _defaults():
         "backup_keys": True,          # API keys in the backup's settings.json
         "gdrive_client_id": "",       # your own Google "Desktop app" OAuth client (Settings > Backups)
         "gdrive_client_secret": "",
+        "notify_fullscreen": "hold",   # while something is full screen: hold (show after) | skip | show
+        "x_auto_like": False,          # Like clicks X's Like button for you (automation on X: off by default)
         "deepl_key": "",               # DeepL API key (Posts > Translate); "" = open Google Translate in the browser
         "notify_click": "launch",     # launch | browser | window
         "upcoming_hours": 24,

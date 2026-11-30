@@ -4,6 +4,13 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.31.0 - 2026-11-30
+- Notifications no longer pop up over full screen (games, videos, borderless full screen like mpv): they're held and shown when you leave full screen - several as one summary. Settings > Notifications > While in full screen: Hold them / Don't show them / Show them anyway.
+- Posts: "Replies" under each tweet (and right-click > Show replies) opens the tweet on X in an app window, signed in with the app's X sign-in, so you can read (and answer) the replies.
+- Posts: posts you haven't seen yet have a coloured edge, and a "Where you left off" line marks where the ones you'd already seen start - by post, so tweets fetched late count as new too.
+- Posts keeps your place: new posts arriving no longer push what you're reading down, and coming back to Posts returns to where you were.
+- Like can optionally click X's Like button for you (Settings > Feeds > Like; off by default - it's automation on X, meant for a spare X account).
+
 ## 1.30.1 - 2026-11-30
 - Accounts & keys: every key is hidden as dots with a show / hide eye, and all key boxes look the same (the DeepL one was white).
 - DeepL key: a test button like the other keys - it also shows how many of your monthly characters are used (testing spends none).

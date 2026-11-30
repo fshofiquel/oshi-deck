@@ -67,6 +67,7 @@ class App:
         self.follows = Follows()
         self.window = None
         self.ready = False
+        system._fullscreen_mode = lambda: self.settings.get("notify_fullscreen") or "hold"
         # events for the window go through one delivery thread (see emit): a background job never waits
         # for the window itself
         self._evq = collections.deque()
@@ -257,12 +258,107 @@ class App:
 
         threading.Thread(target=poll, daemon=True).start()
 
-    def like_tweet(self, tweet_id):
-        """X's own Like page for a tweet (its official web intent) in a small app window - signed in through
-        the app's X sign-in, so it's one click on Like. Closes by itself once X moves on from the intent page."""
+    # clicks X's own Like page (the official like intent) in a hidden window: X's confirm button, else a
+    # button labelled Like, else the post's own like button; "already" when it's liked already
+    _LIKE_JS = r"""(() => {
+        const q = s => document.querySelector(s);
+        if (q('[data-testid="unlike"]')) return "already";
+        let b = q('[data-testid="confirmationSheetConfirm"]');
+        if (!b) b = [...document.querySelectorAll('[role="button"], button')].find(x =>
+            /^(like|liken|gef\u00e4llt mir|\u3044\u3044\u306d|\uc88b\uc544\uc694|me gusta|j[\u2019']aime|suka|curtir|mi piace)$/i.test((x.innerText || "").trim()));
+        if (!b) b = q('[data-testid="like"]');
+        if (b) { b.click(); return "clicked"; }
+        if (/\/login|\/flow\//.test(location.pathname)) return "login";
+        return "wait";
+    })()"""
+    _LIKE_DONE_JS = r"""(() => !!document.querySelector('[data-testid="unlike"]') || !/\/intent\//.test(location.pathname)
+        || !document.querySelector('[data-testid="confirmationSheetConfirm"]'))()"""
+
+    def _like_auto(self, tweet_id):
+        """Like a tweet in the background: X's own Like page in a hidden window (signed in through the app's
+        X sign-in), its Like button clicked for you. When that can't be done (X wants a sign-in, the page
+        looks different) the window is shown so you can finish it. Reports "tweet-like" {tid, state}."""
         tid = str(tweet_id or "")
         if not tid.isdigit():
             return False
+        threading.Thread(target=self._like_one, args=(tid,), daemon=True).start()
+        return True
+
+    @staticmethod
+    def _eval_js(win, js, timeout=5):
+        """evaluate_js with a time limit (pywebview's waits forever when WebView2 drops the script)."""
+        out, done = {}, threading.Event()
+
+        def run():
+            try:
+                out["v"] = win.evaluate_js(js)
+            except Exception:
+                pass
+            finally:
+                done.set()
+        threading.Thread(target=run, daemon=True).start()
+        return out.get("v") if done.wait(timeout) else None
+
+    def _like_one(self, tid):
+        if not hasattr(self, "_like_lock"):
+            self._like_lock = threading.Lock()
+        with self._like_lock:                       # one at a time
+            state = "failed"
+            win = None
+            try:
+                win = webview.create_window("Like on X", f"https://x.com/intent/like?tweet_id={tid}", width=480, height=560,
+                                            min_size=(380, 420), background_color="#000000", hidden=True)
+                deadline = time.time() + 15
+                seen = "wait"
+                while time.time() < deadline:
+                    time.sleep(1)
+                    try:
+                        seen = self._eval_js(win, self._LIKE_JS) or "wait"
+                    except Exception:
+                        continue
+                    if seen in ("already", "login"):
+                        break
+                    if seen == "clicked":
+                        for _ in range(6):
+                            time.sleep(0.5)
+                            try:
+                                if self._eval_js(win, self._LIKE_DONE_JS):
+                                    break
+                            except Exception:
+                                pass
+                        break
+                if seen in ("clicked", "already"):
+                    state = "done" if seen == "clicked" else "already"
+                    win.destroy()
+                    win = None
+                else:
+                    # couldn't do it by itself: show X's page so you can (sign in / click Like)
+                    state = "login" if seen == "login" else "manual"
+                    try:
+                        url = win.get_current_url()
+                    except Exception:
+                        url = ""
+                    self.log("tweets", "warning", f"Like: couldn't click X's Like button by itself ({seen}, {url}) - showing the window")
+                    win.show()
+                    win = None
+            except Exception as e:
+                self.log("tweets", "warning", f"Like failed: {e}")
+                if win is not None:
+                    try:
+                        win.destroy()
+                    except Exception:
+                        pass
+            self.emit("tweet-like", {"tid": tid, "state": state})
+
+    def like_tweet(self, tweet_id):
+        """X's own Like page for a tweet (its official web intent) in a small app window - signed in through
+        the app's X sign-in, so it's one click on Like. Closes by itself once X moves on from the intent page.
+        With settings["x_auto_like"] (opt-in) the Like button there is clicked for you, out of sight."""
+        tid = str(tweet_id or "")
+        if not tid.isdigit():
+            return False
+        if self.settings.get("x_auto_like") is True:
+            return self._like_auto(tid)
         url = f"https://x.com/intent/like?tweet_id={tid}"
         win = getattr(self, "_like_win", None)
         if win is not None:
@@ -302,6 +398,29 @@ class App:
                         pass
                     return
         threading.Thread(target=poll, daemon=True).start()
+        return True
+
+    def open_x_page(self, url):
+        """A tweet on x.com (its replies) in an app window, signed in through the app's X sign-in: normal
+        browsing, nothing read by the app. One window, reused."""
+        url = str(url or "")
+        if not re.match(r"https://(www\.)?(x|twitter)\.com/[A-Za-z0-9_]+/status/\d+", url):
+            return False
+        win = getattr(self, "_x_win", None)
+        if win is not None:
+            try:
+                win.load_url(url)
+                win.show()
+                return True
+            except Exception:
+                self._x_win = None
+        win = webview.create_window("X", url, width=600, height=860, min_size=(420, 500), background_color="#000000")
+        self._x_win = win
+
+        def closed():
+            if getattr(self, "_x_win", None) is win:
+                self._x_win = None
+        win.events.closed += closed
         return True
 
     def logout_x(self):
