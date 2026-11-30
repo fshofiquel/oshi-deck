@@ -123,6 +123,7 @@ def _defaults():
         "notify_new_channels": True,  # a followed talent has a channel you don't follow (e.g. a new Twitch)
         "tweets_enabled": False,      # tweet feed through your X sign-in (Tweets page; off until switched on)
         "tweets_replies": False,      # also their replies to other people
+        "official_x": ["hololivetv", "hololive_En", "hololive_Id", "holostars_EN"],   # official X accounts for Home's news (not in Posts)
         "notify_posts": True,         # new YouTube community posts (grouped per check)
         "notify_members_posts": True, # members-only posts of channels you're a member of
         "backup_dir": "",             # backups: "" = data/backups/full (core/desktop/backup.py)

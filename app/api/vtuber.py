@@ -146,6 +146,15 @@ class VTuberApi:
         """The followed talents' recent own tweets, newest first (core/sources/tweets.py)."""
         return self._app.tweets.feed(since=since)
 
+    def home_news(self):
+        """Home's news: the official hololive news + the official X accounts' posts, newest first, last 7 days."""
+        self._app.officialnews.refresh_async()           # older than 30 min: read again in the background
+        return self._app._home_news()
+
+    def home_uploads(self):
+        """New uploads (last 48 h) of the followed YouTube channels, newest first (from the feeds already read)."""
+        return self._app.monitor.recent_uploads()
+
     def posts(self):
         """YouTube community posts of the followed (active) channels, newest first."""
         return self._app.posts.feed()

@@ -122,9 +122,13 @@ class App(AccountsMixin, EventsMixin, NotifyMixin, TalentDataMixin, WindowMixin)
         self._other_live_keys = set()
         from core.sources.tweets import Tweets
         # followed talents' own tweets via your X sign-in + gallery-dl (off until switched on)
-        self.tweets = Tweets(self.settings, self.log, lambda n: self.emit("tweets", n),
+        # new tweets may include the official org accounts' (Home > Official news): refresh that list too
+        self.tweets = Tweets(self.settings, self.log, lambda n: (self.emit("tweets", n), self.emit("news", self._home_news())),
                              self._active_x_handles, X_COOKIES)
         self.tweets.on_activity = lambda a: self.emit("tweets-activity", a)
+        from core.sources.officialnews import OfficialNews
+        # hololive's official news feed (Home); the official X accounts come through self.tweets
+        self.officialnews = OfficialNews(self.log, lambda n: self.emit("news", self._home_news()))
         from core.sources.spaces import Spaces
         # X Spaces the talents tweeted a link to: live ones in Followed streams (needs the tweet feed)
         self.spaces = Spaces(self.settings, self.log, self._on_spaces, self.tweets, X_COOKIES, avatar_fn=self._avatar_of)
@@ -137,6 +141,7 @@ class App(AccountsMixin, EventsMixin, NotifyMixin, TalentDataMixin, WindowMixin)
                                          if s.get("video_id") and s.get("provider") == "youtube" else None)
         self.monitor = Monitor(self.settings, self.follows, self._on_monitor, self._on_went_live, self.log,
                                history=self.history)
+        self.monitor.on_uploads = lambda: self.emit("uploads", self.monitor.recent_uploads())
         self.monitor.active_fn = self.graduation.active     # graduated talents aren't checked
         # Holodex's sweep finds your Holodex channels' streams, so their RSS is only an hourly backup
         self.holodex.on_streams = self.monitor.add_candidates
@@ -398,6 +403,7 @@ def main():
         app.avatars.start(app.follows.all)
         app.newchannels.start(app.follows.all)
         app.tweets.start()
+        app.officialnews.start()
         app.posts.start()
         app.backup.start()
         app.otherlive.start()

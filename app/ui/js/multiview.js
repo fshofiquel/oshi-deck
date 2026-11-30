@@ -83,7 +83,7 @@ ACTIONS["mv-oshi"] = () => { const live = mvLiveOshi(); openMultiview(live, live
 addHook("collabButton", html => mvOshiButton() + html);
 addHook("page:myday", (html, p) => {
 	const btn = mvOshiButton();
-	return btn ? html.replace("<h3>Your oshi</h3>", () => `<h3>Your oshi ${btn}</h3>`) : html;
+	return btn ? html.replace("<!--mv-slot-->", () => btn) : html;
 });
 
 // a live talent's page: Watch with... / Add to the multi-stream

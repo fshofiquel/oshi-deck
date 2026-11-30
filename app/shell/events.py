@@ -14,7 +14,7 @@ class EventsMixin:
 
     # ------------------------------------------------------------ events
     # these only matter in their latest version: a newer one replaces a queued older one
-    _EV_LATEST = {"monitor", "monitor-progress", "tags", "talents", "spaces", "backup", "tweets-activity",
+    _EV_LATEST = {"monitor", "news", "uploads", "monitor-progress", "tags", "talents", "spaces", "backup", "tweets-activity",
                   "posts-activity"}
     EV_TIMEOUT = 15
 
@@ -295,6 +295,19 @@ class EventsMixin:
     def _active_x_handles(self):
         grad = self.graduation.all()
         return {k: h for k, h in (self.newchannels.x_handles() or {}).items() if k not in grad}
+
+    def _home_news(self):
+        """Home's news: the official site's feed + the official X accounts' posts, newest first, last 7 days."""
+        rows = list(self.officialnews.items())
+        for t in self.tweets.official_feed():
+            text = (t.get("text") or "").strip()
+            media = next((m for m in t.get("media") or [] if m.get("type") == "photo" or m.get("poster")), None)
+            rows.append({"id": "x:" + str(t["id"]), "source": "x", "title": text.split("\n", 1)[0][:140], "summary": text,
+                         "url": t.get("url") or "", "date": t.get("date", 0),
+                         "image": (media.get("poster") or media.get("url") or "") if media else "",
+                         "official": True, "account": t.get("handle") or ""})
+        rows.sort(key=lambda r: r["date"], reverse=True)
+        return rows
 
     def _emit_avatar(self, key):
         src = self.avatars.avatars().get(key)

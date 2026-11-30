@@ -30,6 +30,7 @@ TTL = 3 * 3600                  # an account is read again after this
 MISS_TTL = 86400                # ... after a miss (locked / suspended / unknown)
 RETRY = 1800                    # ... after another failure (network, odd error)
 KEEP_DAYS = 14
+OFFICIAL_PREFIX = "official:"       # the "followed key" of an official account (settings official_x)
 MAX_TWEETS = 5000
 POSTS = 20                      # newest posts asked for per account
 BACKFILL = 100                  # ... when those 20 don't reach the tweets we already have (a gap): read further back
@@ -253,8 +254,19 @@ class Tweets(LookupJob):
         # only X pushing back (rate limit / sign-in) gets the long pause; other errors move on
         return self.FAIL_WAIT if str(error) in (LIMIT_MSG, AUTH_MSG) else self.SPACING
 
-    def _handles(self):
-        """{handle (lower case): [followed keys]}"""
+    def official_handles(self):
+        """The official accounts of settings["official_x"] (lower case), for Home's news."""
+        try:
+            raw = self.settings.get("official_x")
+        except Exception:
+            return []
+        if not isinstance(raw, list):
+            return []
+        hs = (h.strip().lstrip("@").lower() for h in raw if isinstance(h, str))
+        return list(dict.fromkeys(h for h in hs if re.fullmatch(r"[a-z0-9_]{1,15}", h)))      # X's own handle rules
+
+    def _handles(self, official=True):
+        """{handle (lower case): [followed keys]}; the official accounts (official=True) have the key "official:<handle>"."""
         try:
             raw = self._handles_fn() or {}
         except Exception:
@@ -264,13 +276,27 @@ class Tweets(LookupJob):
             h = (h or "").lstrip("@").lower()
             if h:
                 out.setdefault(h, []).append(k)
+        if official:
+            for h in self.official_handles():
+                out.setdefault(h, []).append(OFFICIAL_PREFIX + h)
         for ks in out.values():
             ks.sort()
         return out
 
+    def official_feed(self, days=7, limit=100):
+        """Newest-first tweets of the official accounts (Home's news), marked official - never in feed()."""
+        cut = time.time() - days * 86400
+        handles = set(self.official_handles())
+        with self._lock:
+            tweets = list(self.cache["tweets"].values())
+        out = [dict(t, official=True) for t in tweets       # their own posts only - replies aren't news
+               if t.get("handle") in handles and t.get("date", 0) >= cut and not t.get("is_reply")]
+        out.sort(key=lambda t: (t["date"], t["id"]), reverse=True)
+        return out[:limit]
+
     def feed(self, since=None, limit=300):
         """Newest-first tweets of the currently followed talents (their followed keys re-mapped live)."""
-        handles = self._handles()
+        handles = self._handles(official=False)          # the official accounts aren't on the Posts page
         with self._lock:
             tweets = list(self.cache["tweets"].values())
         out = []
@@ -283,7 +309,7 @@ class Tweets(LookupJob):
         return out[:limit]
 
     def activity(self):
-        handles = self._handles()
+        handles = self._handles(official=False)
         now = time.time()
         with self._lock:
             acc = self.cache["accounts"]

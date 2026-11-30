@@ -99,6 +99,58 @@ code += `
 		S.route = { name, params };
 		return typeof drawPage === "function" ? drawPage(name, params) : ROUTES[name](params);   // with the features' page hooks
 	});
+	// Home (js/home.js): sections, feed item types, filters, since-your-last-visit, empty states
+	function homeChecks(expectO, now) {
+		const yt1 = "youtube:UCaaaaaaaaaaaaaaaaaaaaaa", yt2 = "youtube:UCbbbbbbbbbbbbbbbbbbbbbb";
+		const keep = { oshi: S.oshi, streams: S.monitor.streams, list: S.tweets.list, posts: S.tweets.posts, outfits: S.tweets.outfits, news: S.home.news, up: S.home.uploads, dates: S.myday.dates, filter: S.home.filter, route: S.route };
+		const seenAt = now - 150;
+		S.route = { name: "myday", params: {} };
+		S.oshi = { [yt1]: 1, [yt2]: 3 };
+		S.home.filter = ""; S.home.shown = 50;
+		S.monitor.streams = keep.streams.map(s => Object.assign({}, s));
+		S.monitor.streams.find(s => s.video_id === "vid2").scheduled_at = now + 60;
+		S.monitor.streams.push(Object.assign({}, S.monitor.streams[0], { key: "youtube:vidM", video_id: "vidM", viewers: 10, title: "Members only chat stream", flags: { members_only: true } }));
+		S.tweets.list = [{ id: "5001", key: yt2, name: "Kronii", handle: "ourokronii", date: now - 20, text: "fresh <b>post</b>", url: "https://x.com/ourokronii/status/5001", counts: { likes: 48200, reposts: 9100 }, media: [] }];
+		S.tweets.posts = [{ id: "m1", key: yt1, channel: "Pekora", date: now - 40, text: "Members note", url: "https://www.youtube.com/post/m1", images: null, members_only: true }];
+		S.tweets.outfits = [{ key: yt1, talent: "Pekora", time: now - 170, name: "Winter outfit", page: "P", file: "f", url: "https://example.com/o.png", thumb: "", page_url: "" }];
+		S.home.news = [{ id: "n1", source: "hololive", title: "Official <b>news</b> one", summary: "Summary one", url: "https://hololivepro.com/n/1", date: now - 30, image: "https://hololivepro.com/i.jpg", official: true },
+			{ id: "n2", source: "x", title: "Official X post", summary: "", url: "https://x.com/hololivetv/status/1", date: now - 90, image: "", official: true, account: "hololivetv" }];
+		S.home.uploads = [{ key: yt2, video_id: "upl1", title: "Cover <i>song</i>", date: now - 120, thumbnail: "https://i.ytimg.com/vi/upl1/mq.jpg", url: "https://www.youtube.com/watch?v=upl1", channel: "Kronii Ch." }];
+		S.myday.dates = [{ key: yt1, name: "Pekora <x>", kind: "birthday", date: dayKey(new Date()), years: 0 }];
+		localStorage.setItem("homeSeenAt", String(seenAt)); S.home.seenAt = undefined;
+		const pg = drawPage("myday", {});
+		draw("Home with every feed item type", () => pg);
+		const cards = (pg.match(/class="hm-card /g) || []).length;
+		expectO("Home since-chips: fixed last visit, counts of new posts / news / videos, no outfit chip", pg.includes("Since ") && pg.includes("<b>2</b> new posts") && pg.includes("<b>2</b> news") && pg.includes("<b>1</b> new video") && !pg.includes("new outfit"));
+		expectO("Home hero: the top live oshi big with Watch / Open chat, small oshi cards", pg.includes('class="hm-big" data-key="youtube:vid1"') && pg.includes("Open chat") && pg.includes('data-action="cal-launch" data-key="youtube:vid1"') && pg.includes('class="hm-oshi'));
+		expectO("Home feed: news (official + X) opens its url", pg.includes('hm-card news" data-action="open-url" data-url="https://hololivepro.com/n/1"') && pg.includes("Official post") && pg.includes("@hololivetv") && pg.includes("Official &lt;b&gt;news"));
+		expectO("Home feed: a post (counts, escaped), a members post, a members stream, a video (plays), an outfit", pg.includes("fresh &lt;b&gt;post") && pg.includes("48K") && pg.includes("hm-card post members") && pg.includes("members-s") && pg.includes('data-action="tp-play" data-vid="upl1"') && pg.includes("hm-card outfit"));
+		expectO("Home feed: the new dot only on items newer than the last visit", (pg.match(/class="hm-new" title/g) || []).length >= 5 && !pg.slice(pg.indexOf("hm-card outfit")).split("</li>")[0].includes('class="hm-new" title'));
+		expectO("Home sidebar: Live & later today, Collabs today, Birthdays & events (escaped)", pg.includes("Live &amp; later today") && pg.includes("Collabs today") && pg.includes("Birthdays &amp; events") && pg.includes("Pekora &lt;x&gt;") && pg.includes("BIRTHDAY TODAY"));
+		const only = f => { S.home.filter = f; return drawPage("myday", {}); };
+		const feedOf = h => h.slice(h.indexOf('class="hm-feed"'), h.indexOf("<aside") > 0 ? h.indexOf("<aside") : h.length);
+		const fn = feedOf(only("news")), fv = feedOf(only("video")), fm = feedOf(only("members")), fp = feedOf(only("post"));
+		expectO("Home filter chips: News = news + outfits, Videos = uploads only, Members, Posts", fn.includes("hm-card news") && fn.includes("hm-card outfit") && !fn.includes("hm-card post") && !fn.includes("hm-card video")
+			&& fv.includes("hm-card video") && !fv.includes("hm-card news") && !fv.includes("members-s") && fm.includes("hm-card post members") && fm.includes("members-s") && !fm.includes("hm-card news")
+			&& fp.includes("hm-card post") && !fp.includes("members") && !fp.includes("hm-card news"));
+		S.home.filter = "";
+		expectO("Home: the first visit (nothing stored) shows no since-chips and no new dots", (() => { localStorage.removeItem("homeSeenAt"); S.home.seenAt = undefined; const h = drawPage("myday", {}); return !h.includes("Since ") && !h.includes('class="hm-new"') && cards > 0; })());
+		localStorage.setItem("homeSeenAt", String(seenAt)); S.home.seenAt = undefined; drawPage("myday", {});
+		S.route = { name: "tweets", params: {} }; render(false); S.route = { name: "myday", params: {} };
+		const saved = +localStorage.getItem("homeSeenAt");
+		expectO("Home: going to another page and back keeps the last visit (saved only when the window hides / closes)", saved === seenAt && homeSeen() === seenAt);
+		// empty: nobody live, no news / uploads / posts
+		S.route = { name: "myday", params: {} };
+		S.monitor.streams = []; S.tweets.list = []; S.tweets.posts = []; S.tweets.outfits = []; S.home.news = []; S.home.uploads = []; S.myday.dates = [];
+		localStorage.setItem("homeSeenAt", String(seenAt)); S.home.seenAt = undefined;
+		const em = drawPage("myday", {});
+		expectO("Home empty: nobody live, no news / uploads / posts, quiet sidebar, 'Nothing new'", em.includes("None of your oshi is live") && em.includes("Nothing new today yet") && !em.includes("hm-card ") && em.includes("Nothing live or scheduled today") && em.includes("None this week") && em.includes("Nothing new<"));
+		S.oshi = {};
+		expectO("Home without oshi: the star hint", drawPage("myday", {}).includes("Star your oshi"));
+		localStorage.removeItem("homeSeenAt"); S.home.seenAt = undefined;
+		S.oshi = keep.oshi; S.monitor.streams = keep.streams; S.tweets.list = keep.list; S.tweets.posts = keep.posts; S.tweets.outfits = keep.outfits; S.home.news = keep.news; S.home.uploads = keep.up;
+		S.myday.dates = keep.dates; S.home.filter = keep.filter; S.route = keep.route;
+	}
 	for (const name of Object.keys(ROUTES)) {
 		if (name === "settings" || name === "channel" || name === "profile" || name === "talent") continue;
 		route(name);
@@ -340,15 +392,16 @@ code += `
 		const dk = new Date(); const todayKey = dk.getFullYear() + "-" + String(dk.getMonth() + 1).padStart(2, "0") + "-" + String(dk.getDate()).padStart(2, "0");
 		S.myday = { dates: [{ key: yt1, name: "Pekora <x>", kind: "birthday", date: todayKey, years: 0 }], at: Date.now() };
 		md = drawPage("myday", {});
-		expectO("My day: your oshi (live first), live now, birthdays today (escaped)", md.indexOf("Pekora Ch.") < md.indexOf("Kronii Ch.") && md.includes("Your oshi")
-			&& md.includes("Pekora &lt;x&gt;") && md.includes("today"));
-		expectO("My day: oshi tiles (avatar tile + status), Later today as a timeline row with its thumbnail slot, date cards", md.includes('class="md-oshi') && md.includes("md-avwrap") && md.includes("md-status")
-			&& md.includes('class="tl-list"') && md.includes("tl-thumb") && md.includes("tl-when") && md.includes('class="md-date'));
+			expectO("Home: your oshi (live first), birthdays today (escaped)", md.indexOf("Pekora Ch.") < md.indexOf("Kronii Ch.") && md.includes("Pekora &lt;x&gt;") && md.includes("TODAY"));
+
+			expectO("Home: hero, oshi cards, sidebar boxes, date rows", md.includes('class="hm-hero"') && md.includes("hm-oshis") && md.includes("hm-side") && md.includes("hm-date"));
+
 		draw("My day", () => drawPage("myday", {}));
 		// Home (Today) is its own page now - no Live tabs on it
 		S.route = { name: "myday", params: {} };
 		const homePg = drawPage("myday", {});
-		expectO("Home: its own title, no Live tab bar", homePg.includes("<h2>Today") && !homePg.includes('data-route="user.followedUpcoming"'));
+			expectO("Home: greeting as the title, no Live tab bar", homePg.includes("<h2>Good ") && !homePg.includes('data-route="user.followedUpcoming"'));
+			homeChecks(expectO, now);
 		// the Live tabs: one header with a tab bar on the three Live routes, counts after the provider filter
 		const cnt = liveCounts();
 		for (const [route, label] of [["user.followedStreams", "Live"], ["user.followedUpcoming", "Upcoming"], ["live.big", "Big events"]]) {
@@ -411,7 +464,7 @@ code += `
 			expectO("Followed streams: 'Watch my live oshi (2)'", collabButton().includes("Watch my live oshi (2)"));
 			S.route = { name: "myday", params: {} };
 			const mdBtn = drawPage("myday", {});
-			expectO("Today: 'Watch my live oshi' sits by the Your oshi heading", mdBtn.indexOf("<h3>Your oshi <button") >= 0 && mdBtn.indexOf("Watch my live oshi (2)") > mdBtn.indexOf("<h3>Your oshi"));
+				expectO("Home: 'Watch my live oshi' sits in the tools row above the hero", mdBtn.includes("Watch my live oshi (2)") && mdBtn.indexOf("Watch my live oshi (2)") < mdBtn.indexOf('class="hm-hero"'));
 			S.route = { name: "user.followedStreams", params: {} };
 			S.modalOther = null; S.collabDlg = null;
 			ACTIONS["mv-oshi"]();

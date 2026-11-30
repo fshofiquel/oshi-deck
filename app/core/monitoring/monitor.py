@@ -74,6 +74,10 @@ class Monitor:
         self._sched = {}                    # upcoming video id -> its start time (also ones not listed)
         self._feed_last = {}                # channel id -> last successful RSS fetch
         self.covered_fn = None              # fn(channel id) -> Holodex covers its live/upcoming streams
+        self._recent = {}                   # video id -> {key, title, date, channel} from the RSS feeds (Home's new uploads)
+        self._was_stream = set()           # video ids once seen live / upcoming: never listed as uploads
+        self.on_uploads = None              # fn() - after a check, when the feeds' recent uploads changed
+        self._uploads_sent = None
         self._titles = {}                   # video id -> title (from RSS / Live tab)
         self._members = set()               # video ids the Live tab marks "Members only"
         self.extra_fn = None                # fn() -> Holodex placeholder streams (merged into the list)
@@ -542,6 +546,10 @@ class Monitor:
             for e in entries:
                 vid = e["video_id"]
                 seen_now.add(vid)
+                if e["published"]:
+                    with self._lock:            # recent_uploads reads it from the API thread
+                        self._recent[vid] = {"key": ck, "title": e["title"], "date": e["published"],
+                                             "channel": f.get("name") or name or ""}
                 self._titles[vid] = e["title"]
                 if vid in self._cands:
                     continue
@@ -687,6 +695,7 @@ class Monitor:
         if self.history is not None:
             self._record_history(new_streams)
         self._emit()
+        self._notify_uploads()
         if self._first_done and went_live:
             try:
                 # everything that went live since the last check at once, so collabs can share one notification
@@ -694,6 +703,35 @@ class Monitor:
             except Exception:
                 self.log("monitor", "error", traceback.format_exc())
         self._first_done = True
+
+    def recent_uploads(self, hours=48):
+        """Uploads of the last `hours` from the RSS feeds already read (no requests): newest first, without
+        videos that are live / upcoming streams (or still being checked as candidates)."""
+        cut = time.time() - hours * 3600
+        with self._lock:
+            busy = set(self._cands)
+            # a stream stays out after it ends too (its feed entry looks like a fresh upload): remember every id
+            # seen live / upcoming - this runs after every check, so a stream is always seen while it exists
+            self._was_stream |= {k.split(":", 1)[1] for k in list(self.streams) + list(self.schedule) if k.startswith("youtube:")}
+            for v in [v for v, r in self._recent.items() if r["date"] < cut - 86400]:
+                del self._recent[v]
+            self._was_stream &= set(self._recent) | {k.split(":", 1)[1] for k in list(self.streams) + list(self.schedule) if k.startswith("youtube:")}
+            rows = [(v, dict(r)) for v, r in self._recent.items() if r["date"] >= cut and v not in self._was_stream and v not in busy]
+        rows.sort(key=lambda x: x[1]["date"], reverse=True)
+        return [{"key": r["key"], "video_id": v, "title": r["title"], "date": r["date"],
+                 "thumbnail": f"https://i.ytimg.com/vi/{v}/mqdefault.jpg", "url": f"https://www.youtube.com/watch?v={v}",
+                 "channel": r["channel"]} for v, r in rows]
+
+    def _notify_uploads(self):
+        if not self.on_uploads:
+            return
+        try:
+            ids = [u["video_id"] for u in self.recent_uploads()]
+            if ids != self._uploads_sent:
+                self._uploads_sent = ids
+                self.on_uploads()
+        except Exception:
+            self.log("monitor", "warning", "uploads: " + traceback.format_exc(limit=1))
 
     def _record_history(self, new_streams):
         """Past streams for the calendar: everything live now (incl. Holodex extras) is recorded,

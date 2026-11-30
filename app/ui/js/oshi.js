@@ -112,50 +112,7 @@ function mydayLoadDates() {
 	api().calendar(start, end).then(r => { S.myday.dates = (r && r.dates) || []; if (S.route.name === "myday") render(false); })
 		.catch(() => { S.myday.dates = S.myday.dates || []; });
 }
-function renderMyDay() {
-	if (S.oshi === null) loadOshi();
-	mydayLoadDates();
-	const now = Date.now() / 1000, d0 = new Date(); d0.setHours(0, 0, 0, 0);
-	const endOfDay = d0.getTime() / 1000 + 86400;
-	const blocked = typeof S.settings.blocked_channels === "object" ? new Set((S.settings.blocked_channels || []).map(b => b && b.key)) : new Set();
-	const all = S.monitor.streams.filter(s => !blocked.has(s.channel_key));
-	all.forEach(s => { S.itemIndex[s.key] = s; });
-	const later = all.filter(s => s.status === "upcoming" && s.scheduled_at && s.scheduled_at < endOfDay)
-		.sort((a, b) => (a.scheduled_at || 0) - (b.scheduled_at || 0));
-	const dates = S.myday.dates;
-	const todayKey = dayKey(d0);
-	const dateRow = x => {
-		const what = x.kind === "birthday" ? `<i class="fa fa-birthday-cake"></i> Birthday` : x.kind === "anniversary" ? `<i class="fa fa-star"></i> ${ordinal(x.years || 0)} anniversary` : `<i class="fa fa-star"></i> Debut`;
-		const when = x.date === todayKey ? "today" : inDays(daysUntil(fromDayKey(x.date)));
-		const f = followOf(x.key) || {}, av = avatarFor(x.key, f.avatar);
-		return `<li class="md-date ${x.kind || ""} ${x.date === todayKey ? "today" : ""}" data-action="open-talent" data-key="${esc(x.key)}">${av ? `<img class="md-dav" src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<span class="md-dav"></span>`}
-			<div class="md-dtext"><b>${oshiTier(x.key) ? `<i class="fa fa-star oshi-badge t${oshiTier(x.key)}"></i>` : ""}${esc(x.name || x.key)}</b><span>${what}</span></div><em class="md-when">${esc(when)}</em></li>`;
-	};
-	const sortedDates = (dates || []).slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || oshiTier(b.key) - oshiTier(a.key));
-	// your oshi at a glance
-	const oshiKeys = Object.keys(S.oshi || {}).sort((a, b) => (S.oshi[b] - S.oshi[a]) || ((followOf(a) || {}).name || a).localeCompare((followOf(b) || {}).name || b));
-	const oshiRow = k => {
-		const keys = (S.talentGroups && S.talentGroups[k]) || [k];
-		const mine = all.filter(s => keys.includes(s.channel_key));
-		const l = mine.find(s => s.status === "live");
-		const next = mine.filter(s => s.status === "upcoming").sort((a, b) => (a.scheduled_at || 0) - (b.scheduled_at || 0))[0];
-		const f = followOf(k) || {};
-		const av = avatarFor(k, f.avatar);
-		const status = l ? `<span class="md-live">LIVE</span> ${esc(l.title || "")}` : next ? `Next: ${esc(fmtDate(next.scheduled_at))}` : `<span class="md-quiet">Nothing scheduled</span>`;
-		return `<li class="md-oshi ${l ? "is-live" : ""}" data-action="open-talent" data-key="${esc(k)}" tabindex="0"><span class="md-avwrap">${av ? `<img src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<span class="md-av"></span>`}</span>
-			<b>${esc(f.name || k)}<i class="fa fa-star oshi-badge t${S.oshi[k]}"></i></b><span class="md-status">${status}</span></li>`;
-	};
-	const today = d0.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
-	// Home: its own page (no Live tabs - Live is one click away in the menu)
-	return `<header><h2>Today <small>${esc(today)}</small></h2>${quickBar(settingsCog("notifications", "Settings: notifications (your oshi's too)"))}</header><div class="myday">
-		${oshiKeys.length ? `<section><h3>Your oshi</h3><ul class="md-oshis">${oshiShown(oshiKeys, all).map(oshiRow).join("")}</ul>${oshiMore(oshiKeys)}</section>`
-			: `<p class="md-hint"><i class="fa fa-star-o"></i> Star your oshi on their talent page (or right-click a stream > Oshi ★) - they'll be first here.</p>`}
-		<section><h3>Later today <small>${later.length}</small></h3>${later.length ? `<ul class="tl-list">${later.map(tlStreamRow).join("")}</ul>` : `<p class="md-quiet">Nothing else scheduled today.</p>`}</section>
-		<section><h3>Birthdays &amp; anniversaries <small>this week</small></h3>${dates === null ? `<div class="loading-big"><span class="spinner"></span></div>`
-			: sortedDates.length ? `<ul class="md-dates">${sortedDates.map(dateRow).join("")}</ul>` : `<p class="md-quiet">None this week.</p>`}</section>
-	</div>`;
-}
-ROUTES["myday"] = renderMyDay;
+// the Home page itself: js/home.js
 
 onEvt("oshi", data => { S.oshi = data || {}; render(false); });
 onEvt("monitor", () => {
