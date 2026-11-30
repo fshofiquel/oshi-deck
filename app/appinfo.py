@@ -4,7 +4,7 @@ import os
 from core.desktop.components import extension_dir
 from core.desktop.settings import APP_DIR, DATA_DIR
 
-VERSION = "1.36.0"            # what changed: ui/CHANGELOG.md (Settings > About)
+VERSION = "1.36.1"            # what changed: ui/CHANGELOG.md (Settings > About)
 UI_INDEX = os.path.join(APP_DIR, "ui", "index.html")
 LIVESTREAM_MONITOR_FILE = r"livestreams.json"
 ACCOUNT_COOKIES = os.path.join(DATA_DIR, "youtube-cookies.txt")

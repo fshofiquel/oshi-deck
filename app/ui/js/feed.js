@@ -366,10 +366,17 @@ function talentSelect(items) {
 	return `<select class="fd-talent" data-fd-talent title="Only one talent">
 		<option value="">All talents</option>${opts.map(([k, n]) => `<option value="${esc(k)}" ${S.tweets.talent === k ? "selected" : ""}>${esc(n)}</option>`).join("")}</select>`;
 }
-function feedList(items) {
+// one talent's posts (threads grouped like on the Posts page), for the talent page - read-only
+function talentFeedItems(keys) {
+	const ks = new Set(keys);
+	return groupThreads(feedPosts()).filter(it => (it.thread || [it]).some(x => ks.has(x.key)));
+}
+// opts.plain (the talent page's Posts tab): no "Where you left off" line, no unseen marks - the Posts page's
+// own seen state belongs to the Posts page
+function feedList(items, opts = {}) {
 	let html = "", day = "", sawNew = false, divided = false;
 	for (const it of items.slice(0, 400)) {
-		const fresh = isNewItem(it);
+		const fresh = !opts.plain && isNewItem(it);
 		const d = postDay(it.date || 0);
 		if (d !== day) { html += `<li class="fd-day">${esc(d)}</li>`; day = d; }
 		if (fresh) sawNew = true;

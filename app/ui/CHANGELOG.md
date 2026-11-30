@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.36.1 - 2026-11-30
+- Talent page, Posts tab: their tweets, YouTube community posts and new outfits, looking just like Posts (threads, media viewer, Translate, Replies, Like) with its own filter (All / Tweets / YouTube / Media), 40 at a time. Reading them here doesn't change anything on the Posts page (what's new there, your place, its filters).
+
 ## 1.36.0 - 2026-11-30
 - **Outfits** on the talent page (About): every outfit's full-body art with its name and artist - from the Hololive Fan Wiki's costume gallery, or the model versions on the Virtual YouTuber wiki for other talents. 3D-model shots are folded away; click any outfit to see it large in the viewer.
 - **New outfits are checked daily**: a new one gets a notification (Settings > Notifications > New outfits; clicking it opens their talent page), a "New" badge on the outfit (and a dot on the About tab) until you've seen it, and a "New outfit" card in Posts.

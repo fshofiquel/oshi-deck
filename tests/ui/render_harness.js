@@ -149,7 +149,7 @@ code += `
 			["still loading", null]];
 		for (const [label, data] of cases) {
 			const key = data ? data.main : yt1;
-			for (const tab of ["streams", "about"]) {
+			for (const tab of ["streams", "posts", "about"]) {
 				S.tp = { key, data, loading: !data, postsAsked: true };
 				S.route = { name: "talent", params: { key, tab } };
 				draw("talent page (" + label + "), " + tab, () => ROUTES.talent({ key, tab }));
@@ -162,6 +162,19 @@ code += `
 		expect("talent page streams: past streams, escaped", streams.includes("old &lt;b&gt;stream") && !streams.includes("old <b>stream"));
 		expect("talent page Now: live card + last streamed hidden while live", streams.includes("Live now"));
 		expect("graduated: the graduation shown, no 'Next stream' countdown", grad.includes("Graduated (2025-01-01)") && !grad.includes("Next stream"));
+		// Posts tab: only their posts, plain (no unseen marks / divider even when the Posts page has new ones), own filter
+		localStorage.setItem("postsSeenIds", JSON.stringify(["x900"]));          // the Posts page has unseen posts now
+		const seenNow = localStorage.getItem("postsSeenIds");
+		S.tp = { key: yt1, data: full, loading: false, postsAsked: true, posts: null };
+		S.route = { name: "talent", params: { key: yt1, tab: "posts" } };
+		let po = ROUTES.talent({ key: yt1, tab: "posts" });
+		expect("posts tab: only this talent's posts", po.includes('data-id="x1002"') && po.includes('data-id="yp2"') && !po.includes('data-id="x900"') && !po.includes('data-id="yp1"'));
+		expect("posts tab: no unseen marks / 'Where you left off'", !po.includes("fd-unseen") && !po.includes("Where you left off"));
+		S.tp.posts = { src: "x", shown: 40 };
+		po = ROUTES.talent({ key: yt1, tab: "posts" });
+		expect("posts tab: Tweets filter", po.includes('data-id="x1002"') && !po.includes('data-id="yp2"'));
+		expect("posts tab: the Posts page's seen ids untouched", localStorage.getItem("postsSeenIds") === seenNow);
+		if (seenBefore === null) localStorage.removeItem("postsSeenIds"); else localStorage.setItem("postsSeenIds", seenBefore);   // the test's own change undone
 		// About > Outfits: tiles, New badge, 3D folded, the About-tab dot; a new-outfit card in Posts
 		const withOutfits = Object.assign({}, full, { outfits: { page: "Usada Pekora", source: "Hololive Fan Wiki", page_url: "https://hololive.wiki/wiki/Usada_Pekora",
 			outfits: [{ file: "a.png", name: "Main full body", artist: "Yuuki Hagure", model3d: false, url: "https://img/a.png", thumb: "https://thumb/a.png", first_seen: now - 86400 * 400 },

@@ -49,3 +49,4 @@
 .tp-3d summary { cursor: pointer; color: var(--text-hint); margin: .2rem 0; }
 .tp-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); vertical-align: middle; margin-left: .3rem; }
 .fd-src.outfit { color: #d48cff; font-size: .8rem; }
+.tp-feed { max-width: 680px; margin: 0; }

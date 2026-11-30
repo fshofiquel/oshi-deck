@@ -14,7 +14,7 @@ function tpKeys(key, d) {
 
 async function loadTalentPage(key) {
 	const same = S.tp.key === key;
-	S.tp = { key, data: same ? S.tp.data : null, loading: true, postsAsked: S.tp.postsAsked, streams: same ? S.tp.streams : null };
+	S.tp = { key, data: same ? S.tp.data : null, loading: true, postsAsked: S.tp.postsAsked, streams: same ? S.tp.streams : null, posts: same ? S.tp.posts : null };
 	let d = null;
 	try { d = await api().talent_page(key); } catch (e) { d = null; }
 	if (S.tp.key !== key) return;                                   // you moved on meanwhile
@@ -105,6 +105,29 @@ function tpNow(keys, d) {
 			<span class="tp-pwhen">${esc(typeof tweetAgo === "function" ? tweetAgo(x.date) : "")}</span></li>`).join("")}</ul>`;
 	}
 	return `<section class="tp-now">${html}</section>`;
+}
+
+// Posts tab: their tweets + community posts + new outfits, drawn like the Posts page (js/feed.js) but read-only
+// for its state: own filter, no seen marks / "Where you left off", the Posts page's filters untouched
+const TP_POSTS_PAGE = 40;
+function tpPosts(keys) {
+	if (!S.tweets || S.tweets.posts === null || S.tweets.list === null || typeof talentFeedItems !== "function")
+		return `<div class="loading-big"><span class="spinner"></span></div>`;
+	const st = S.tp.posts || (S.tp.posts = { src: "", shown: TP_POSTS_PAGE });
+	const all = talentFeedItems(keys);
+	const posts = it => it.thread || [it];
+	const kinds = { x: it => posts(it).some(p => p.kind === "x"), yt: it => posts(it).some(p => p.kind === "yt"),
+		media: it => posts(it).some(p => (p.media || []).length || (p.quote && (p.quote.media || []).length)) };
+	const list = st.src && kinds[st.src] ? all.filter(kinds[st.src]) : all;
+	if (!all.length) {
+		const xOff = !S.settings.tweets_enabled;
+		return `<p class="cal-empty">No posts from them in the last two weeks.${xOff ? " (Tweets are off - Settings > Feeds.)" : ""}</p>`;
+	}
+	const chip = (id, label, n, icon) => `<button type="button" class="tw-chip ${st.src === id ? "on" : ""}" data-action="tp-psrc" data-src="${id}">${icon ? `<i class="fa ${icon}"></i> ` : ""}${esc(label)} <small>${n}</small></button>`;
+	const chips = `<div class="tw-chips tp-chips">${chip("", "All", all.length)}${chip("x", "Tweets", all.filter(kinds.x).length, "fa-twitter")}${chip("yt", "YouTube", all.filter(kinds.yt).length, "fa-youtube-play")}${chip("media", "Media", all.filter(kinds.media).length, "fa-picture-o")}</div>`;
+	const shown = list.slice(0, st.shown);
+	return chips + `<div class="fd-wrap tp-feed"><ul class="fd-list" data-context="post">${feedList(shown, { plain: true })}</ul></div>`
+		+ (list.length > shown.length ? `<button type="button" class="btn btn-default icon-and-text small tp-more" data-action="tp-pmore"><i class="fa fa-chevron-down"></i>Show ${Math.min(TP_POSTS_PAGE, list.length - shown.length)} more</button>` : "");
 }
 
 // Streams tab: upcoming + the last 60 days, per account if they have several, by day, 30 past streams at a time
@@ -213,7 +236,7 @@ function tpMarkOutfitsSeen(d) {
 	try { localStorage.setItem("outfitsSeen", JSON.stringify([...seen].slice(-3000))); } catch (e) { /* storage blocked */ }
 }
 
-const TP_TABS = [["streams", "Streams"], ["about", "About"]];
+const TP_TABS = [["streams", "Streams"], ["posts", "Posts"], ["about", "About"]];
 
 function renderTalent(p) {
 	const key = p.key || "";
@@ -231,7 +254,7 @@ function renderTalent(p) {
 	const notFollowed = d && !d.followed;
 	const dot = id => id === "about" && tab !== "about" && tpOutfitsNew(d) ? ` <span class="tp-dot" title="New outfit"></span>` : "";
 	const tabs = `<ul class="sub-menu tp-tabs">${TP_TABS.map(([id, label]) => `<li class="${id === tab ? "active" : ""}" data-action="tp-tab" data-tab="${id}">${esc(label)}${dot(id)}</li>`).join("")}</ul>`;
-	const body = tab === "about" ? tpAbout(main, keys, d) : tpStreams(keys, d);
+	const body = tab === "about" ? tpAbout(main, keys, d) : tab === "posts" ? tpPosts(keys) : tpStreams(keys, d);
 	if (tab === "about" && d) setTimeout(() => tpMarkOutfitsSeen(d), 3000);      // seen once About was open a moment
 	return `<div class="talent-page">${tpHeader(main, keys, d, name, f)}
 		${notFollowed ? `<p class="tp-notfollowed"><i class="fa fa-info-circle"></i> You don't follow ${esc(name)} (any more).</p>` : ""}
@@ -247,6 +270,8 @@ ROUTES["profile"] = function (p) {
 
 Object.assign(ACTIONS, {
 	"open-talent": el => { const k = el.dataset.key; if (k) go("talent", { key: typeof canonicalKey === "function" ? canonicalKey(k) : k }); },
+	"tp-psrc": el => { S.tp.posts = { src: el.dataset.src || "", shown: TP_POSTS_PAGE }; render(false); },
+	"tp-pmore": () => { const st = S.tp.posts || { src: "", shown: TP_POSTS_PAGE }; st.shown += TP_POSTS_PAGE; S.tp.posts = st; render(false); },
 	"tp-sf": el => { S.tp.streams = { only: el.dataset.key || "", shown: TP_PAGE }; render(false); },
 	"tp-more": () => { const st = S.tp.streams || { only: "", shown: TP_PAGE }; st.shown += TP_PAGE; S.tp.streams = st; render(false); },
 	"tp-tab": el => { S.route.params = Object.assign({}, S.route.params, { tab: el.dataset.tab }); render(false); },
