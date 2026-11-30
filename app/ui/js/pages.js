@@ -38,8 +38,8 @@ function renderFollowedStreams() {
 			<li><a data-action="focus-search"><i class="fa fa-caret-right"></i>Search YouTube for live streams</a></li>
 		</ul>`;
 	}
-	return `${liveHead("user.followedStreams", quickBar(collabButton() + providerFilterButtons() + sortBtn + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>` + settingsCog("appearance", "Settings: stream cards and lists")))}
-		${checkingLine()}${body}`;
+	return `${liveHead("user.followedStreams", quickBar(collabButton() + sortBtn + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>` + settingsCog("appearance", "Settings: stream cards and lists")))}
+		${filterChips()}${checkingLine()}${body}`;
 }
 
 function renderFollowedUpcoming() {
@@ -49,8 +49,8 @@ function renderFollowedUpcoming() {
 	const body = up.length ? `<ul class="content-list streams">${up.map(streamItem).join("")}</ul>`
 		: (!S.monitor.last_check ? `<div class="loading-big"><span class="spinner"></span></div>`
 			: `<p>None of your followed channels has a stream scheduled within the next ${hours} hours.</p>`);
-	return `${liveHead("user.followedUpcoming", quickBar(providerFilterButtons() + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>` + settingsCog("appearance", "Settings: stream cards and lists")))}
-		${checkingLine()}${body}`;
+	return `${liveHead("user.followedUpcoming", quickBar(cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>` + settingsCog("appearance", "Settings: stream cards and lists")))}
+		${filterChips()}${checkingLine()}${body}`;
 }
 
 function renderFollowedChannels() {
@@ -71,8 +71,8 @@ function renderFollowedChannels() {
 	const groupBtn = `<button type="button" class="btn ${S.channelGroups ? "btn-primary active" : "btn-default"}" data-action="toggle-channel-groups" title="${S.channelGroups ? "Grouped by company and generation - click for one list" : "Group by company and generation"}"><i class="fa fa-sitemap"></i></button>`;
 	const addBtn = `<button type="button" class="btn btn-default" data-action="goto" data-route="settings" data-tab="channels" title="Add / import channels"><i class="fa fa-plus"></i></button>`;
 	return `<header><h2>Talents</h2>${headlineTotals(list.length)}
-		${quickBar(providerFilterButtons() + sortBtn + groupBtn + addBtn + settingsCog("channels", "Settings: channels (add, import, blocked)"))}</header>
-		${checkingLine()}
+		${quickBar(sortBtn + groupBtn + addBtn + settingsCog("channels", "Settings: channels (add, import, blocked)"))}</header>
+		${filterChips()}${checkingLine()}
 		${list.length && S.channelGroups ? groupedChannels(list)
 		: list.length ? `<ul class="content-list channels">${list.map(c => channelItem(c)).join("")}</ul>`
 		: `<p>The returned list of followed channels is empty.</p>

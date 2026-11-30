@@ -51,7 +51,7 @@ addHook("channelItem", (html, c, opts) => {
 addHook("providerFilterButtons", html => {
 	if (S.route.name !== "user.followedChannels" || !S.oshi) return html;
 	const on = !!S.oshiOnly;
-	return `<button type="button" class="btn ${on ? "btn-primary active" : "btn-default"} icon-and-text" data-action="oshi-only" title="${on ? "Showing only your oshi - click to show everyone" : "Show only your oshi"}"><i class="fa fa-star"></i>Oshi only</button><span class="toolbar-gap"></span>` + html;
+	return fchip("oshi", 'data-action="oshi-only"', `<i class="fa fa-star"></i>Oshi only`, on, on ? "Showing only your oshi - click to show everyone" : "Show only your oshi") + html;
 });
 // its own switch (not the shared tag filter): only the Talents list, and your tag filter stays as it was
 ACTIONS["oshi-only"] = () => { S.oshiOnly = !S.oshiOnly; render(false); };
@@ -73,10 +73,10 @@ addHook("talentMenuItems", (items, key, name) => {
 		...(t ? [{ icon: "fa-star-o", label: "Not an oshi", run: set(0) }] : [])];
 });
 
-// stream cards: a star before the name; Followed streams: oshi first (more stars first)
+// stream cards: stars in the meta line (one per tier); Followed streams: oshi first (more stars first)
 addHook("streamItem", (html, s) => {
 	const t = s && oshiTier(s.channel_key);
-	return t ? html.replace(`<a data-action="open-channel"`, () => `<i class="fa fa-star oshi-badge t${t}" title="Oshi ${"★".repeat(t)}"></i><a data-action="open-channel"`) : html;
+	return t ? fillSlot(html, "stars", Array.from({ length: t }, () => `<i class="fa fa-star oshi-badge t${t}" title="Oshi ${"★".repeat(t)}"></i>`).join("")) : html;
 });
 addHook("pinStreams", (out, list) => {
 	if (S.route.name !== "user.followedStreams" || !S.oshi) return out;

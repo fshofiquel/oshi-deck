@@ -4,7 +4,7 @@
 /* picking streams */
 .stream-item.collab-pick { position: relative; }
 .stream-item.collab-pick > .pick-mark {
-	position: absolute; z-index: 4; top: 2.2em; right: .45em; width: 1.7em; height: 1.7em; border-radius: 50%;
+	position: absolute; z-index: 4; top: 8px; right: 8px; width: 1.9em; height: 1.9em; border-radius: 50%;
 	display: flex; align-items: center; justify-content: center;
 	background: rgba(0, 0, 0, .55); border: 2px solid #fff; pointer-events: none;
 }

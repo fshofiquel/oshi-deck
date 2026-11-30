@@ -4,6 +4,11 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.1.1 - 2026-11-30
+- **New look, part 2 - stream cards**: every stream is a modern card - a big rounded thumbnail (LIVE, viewers or start time, karaoke / big event / language / members pills on it), and under it the talent's picture, the title, the channel, the company (with its logo) and generation, your oshi stars and when it started. Collab partners and topics sit below.
+- **Filter chips** above Live, Upcoming, Big events and Talents replace the tag list and the provider buttons: All, Oshi, Karaoke, companies, generations, languages, topics, YouTube / Twitch - one click each.
+- Talents: the list rows are rounded cards in the same style (more to come with the talent page).
+
 ## 2.1.0 - 2026-11-30
 - **New look, part 1 - the frame** (the start of the real redesign, after the mock-ups you picked): a slim rail on the far left with Home, Live, Calendar and **your oshi as round avatars** (a red ring when they're live - click one for their talent page) and Settings at the bottom; next to it a navigation column with the logo, search, the pages with their counts, and **everyone you follow** with what they're doing right now (playing..., starts at..., offline), live first. The old title bar and text menu are gone; the window buttons sit in a slim strip on top.
 - Next: the new stream cards, Settings, the talent page and a player bar with real controls.

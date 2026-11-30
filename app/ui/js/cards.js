@@ -14,9 +14,8 @@ function settingsCog(tab, title) {
 }
 function providerFilterButtons() { return runHooks("providerFilterButtons", providerFilterButtonsBase()); }
 function providerFilterButtonsBase() {
-	const b = (id, icon, title) => `<button type="button" class="btn btn-default ${S.filter === id ? "active" : ""}"
-		data-action="set-filter" data-value="${id}" title="${title}"><i class="fa ${icon}"></i></button>`;
-	return `<div class="multibtn">${b("all", "fa-th", "All providers")}${b("youtube", "fa-youtube-play", "YouTube only")}${b("twitch", "fa-twitch", "Twitch only")}</div><span class="toolbar-gap"></span>`;
+	const c = (id, icon, label) => fchip("prov", `data-action="set-filter" data-value="${S.filter === id ? "all" : id}"`, `<i class="fa ${icon}"></i>${label}`, S.filter === id, label + " only");
+	return `<span class="chip-sep"></span>${c("youtube", "fa-youtube-play", "YouTube")}${c("twitch", "fa-twitch", "Twitch")}`;
 }
 function filtered(list) { return runHooks("filtered", filteredBase(list), list); }
 function filteredBase(list) { return S.filter === "all" ? list : list.filter(x => x.provider === S.filter); }
@@ -106,44 +105,70 @@ function streamItemBase(s) {
 	const video = s.status === "video";
 	const thumb = s.thumbnail ? s.thumbnail + (live ? (s.thumbnail.includes("?") ? "&" : "?") + "t=" + (S.monitor.last_check || 0) : "") : "";
 	const external = s.provider === "twitch" && S.settings.twitch_click !== "streamlink";
-	let left, right;
+	let badge, br, when;
 	if (live) {
-		left = s.started_at
-			? `<span title="Online since ${esc(fmtDate(s.started_at))}"><i class="fa fa-clock-o"></i> ${hoursFromNow(s.started_at)}</span>`
-			: `<span><i class="fa fa-circle live-dot"></i> Live</span>`;
-		right = `<span title="Current viewers: ${s.viewers == null ? "?" : s.viewers}">${fmtViewers(s.viewers)} <i class="fa fa-users"></i></span>`;
+		badge = `<span class="sc-badge live"><i class="fa fa-circle live-dot"></i>LIVE</span>`;
+		br = `<span class="sc-br" title="Current viewers: ${s.viewers == null ? "?" : s.viewers}"><i class="fa fa-eye"></i>${fmtViewers(s.viewers)}</span>`;
+		when = s.started_at ? `<span class="sc-when" title="Online since ${esc(fmtDate(s.started_at))}">Started ${hoursFromNow(s.started_at)} ago</span>` : "";
 	} else if (video) {
-		left = `<span title="${esc(s.published_text || "")}"><i class="fa fa-calendar-o"></i> ${esc(s.published_text || s.duration_text || "")}</span>`;
-		right = `<span title="${esc(s.views_text || "")}">${esc((s.views_text || "").replace(/ views?$/, ""))} ${s.views_text ? `<i class="fa fa-eye"></i>` : ""}</span>`;
+		badge = "";
+		br = s.duration_text ? `<span class="sc-br"><i class="fa fa-clock-o"></i>${esc(s.duration_text)}</span>` : "";
+		when = `<span class="sc-when" title="${esc(s.published_text || "")}">${esc([s.published_text, s.views_text].filter(Boolean).join(" - "))}</span>`;
 	} else {
-		left = s.scheduled_at
-			? `<span title="${esc(fmtFullDate(s.scheduled_at))}"><i class="fa fa-calendar"></i> ${esc(fmtDate(s.scheduled_at))}</span>`
-			: `<span title="${esc(s.published_text || "")}"><i class="fa fa-calendar"></i> ${esc((s.published_text || "Upcoming").replace("Scheduled for ", ""))}</span>`;
-		right = `<span title="Scheduled">${esc(timeUntil(s.scheduled_at))} <i class="fa fa-hourglass-half"></i></span>`;
+		badge = `<span class="sc-badge up"><i class="fa fa-clock-o"></i>UPCOMING</span>`;
+		br = s.scheduled_at ? `<span class="sc-br" title="Scheduled"><i class="fa fa-hourglass-half"></i>${esc(timeUntil(s.scheduled_at))}</span>` : "";
+		when = s.scheduled_at
+			? `<span class="sc-when" title="${esc(fmtFullDate(s.scheduled_at))}">${esc(fmtDate(s.scheduled_at))}</span>`
+			: `<span class="sc-when" title="${esc(s.published_text || "")}">${esc((s.published_text || "Upcoming").replace("Scheduled for ", ""))}</span>`;
 	}
 	const pct = s.video_id != null ? (S.progress[s.video_id] != null ? S.progress[s.video_id] : s.progress) : null;
-	return `<li class="stream-item ${video ? "video-item" : ""}" data-key="${esc(s.key)}" data-context="stream">
-		<header>
-			<i class="fa ${providerIcon(s.provider)} provider" title="${providerName(s.provider)}"></i>
-			<span><a data-action="open-channel" title="${esc(s.channel)}">${esc(s.channel || s.handle || "")}</a></span>
-			<span class="spacer">${s.members_only ? `<i class="fa fa-star members" title="Members only"></i>` : ""}</span>
-		</header>
+	const name = s.channel || s.handle || "";
+	const av = typeof avatarOf === "function" ? avatarOf(s) : s.avatar;
+	const avatar = av ? `<img src="${esc(av)}" alt="" referrerpolicy="no-referrer" data-fallback="logo" data-icon="${providerIcon(s.provider)}" loading="lazy">` : `<b>${esc(name.slice(0, 1).toUpperCase() || "?")}</b>`;
+	// slots (<!--/name--> marks the end of each): the hooks (tags / orgs / oshi...) put their part of the card there
+	return `<li class="stream-item sc ${video ? "video-item" : ""}" data-key="${esc(s.key)}" data-context="stream">
 		<section class="preview ${s.provider} ${opened ? "opened" : ""} ${external ? "external" : ""}" data-action="launch">
 			${thumb ? `<img class="previewImage" src="${esc(thumb)}" data-fallback="preview" loading="lazy">` : `<div class="previewError"></div>`}
-			${video && s.duration_text ? `<span class="duration-badge">${esc(s.duration_text)}</span>` : ""}
-			${s.premiere ? `<span class="premiere-badge"><i class="fa fa-film"></i> Premiere</span>` : ""}
+			<div class="sc-tl">${badge}${s.premiere ? `<span class="sc-badge premiere-badge"><i class="fa fa-film"></i>Premiere</span>` : ""}</div>
+			<div class="sc-pills"><!--/pills--></div>
+			${br}
 			${pct ? `<div class="watch-progress"><div style="width:${Math.min(100, pct)}%"></div></div>` : ""}
-			<footer>
-				<div class="bottom">${esc(s.game ? s.game + " - " + s.title : s.title)}</div>
-				<div class="details"><div>
-					<div class="stats">${left}${right}</div>
-					<div class="status">${esc(s.title)}</div>
-				</div></div>
-			</footer>
-			<div class="btn-expand" data-action="expand" title="Show stream details"><i class="fa fa-chevron-up"></i></div>
 		</section>
-		<footer>${left}${right}</footer>
+		<div class="sc-info">
+			<span class="sc-av" data-action="open-channel" title="${esc(name)}">${avatar}</span>
+			<div class="sc-text">
+				<div class="sc-title" title="${esc(s.game ? s.game + " - " + s.title : s.title)}">${esc(s.title)}</div>
+				<div class="sc-chan"><i class="fa ${providerIcon(s.provider)} provider" title="${providerName(s.provider)}"></i><a data-action="open-channel" title="${esc(s.channel)}">${esc(name)}</a>${s.members_only ? `<i class="fa fa-star members" title="Members only"></i>` : ""}</div>
+				<div class="sc-meta"><span class="sc-org"><!--/org--></span><span class="sc-stars"><!--/stars--></span>${when}</div>
+				<div class="sc-extra"><!--/extra--></div>
+			</div>
+		</div>
 	</li>`;
+}
+// a hook's part of the card: goes at the end of the named slot (pills, org, stars, extra)
+function fillSlot(html, slot, inner) {
+	return inner ? html.replace(`<!--/${slot}-->`, m => inner + m) : html;
+}
+
+// the chip row above the lists (All / Oshi / Karaoke / orgs / languages ... / YouTube / Twitch): the same state as
+// before - S.tagFilter (incl. "flag:..."), S.filter (provider) - read from the option list the tagFilterControl hooks build
+function fchip(cls, attrs, inner, on, title) {
+	return `<button type="button" class="fchip ${cls} ${on ? "on" : ""}" ${attrs} aria-pressed="${on ? "true" : "false"}"${title ? ` title="${esc(title)}"` : ""}>${inner}</button>`;
+}
+function filterChips() { return runHooks("filterChips", filterChipsBase(), filterSource()); }
+function filterChipsBase() {
+	const sel = tagFilterControl(filterSource());
+	let chips = "";
+	const re = /<option value="([^"]+)"([^>]*)>([^<]*)<\/option>/g;
+	let m;
+	while ((m = re.exec(sel))) {
+		const label = m[3].replace(/^(Topic|Org|Group|Language): /, "").replace(/^\u2605 /, "");
+		const star = m[3].startsWith("\u2605") ? `<i class="fa fa-star"></i>` : "";
+		const plain = label.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
+		chips += fchip("tag", `data-action="tag-filter" data-value="${m[1]}"`, star + label, / selected/.test(m[2]), "Show only: " + plain);
+	}
+	// "All" = no tag filter AND every provider (the YouTube / Twitch chips are the provider filter)
+	return `<div class="chip-row" role="group" aria-label="Filter">${fchip("all", 'data-action="chip-all"', "All", !S.tagFilter && S.filter === "all")}${chips}${providerFilterButtons()}</div>`;
 }
 
 function channelItem(c, opts = {}) { return runHooks("channelItem", channelItemBase(c, opts), c, opts); }

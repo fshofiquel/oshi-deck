@@ -121,9 +121,9 @@ function matchesTagFilter(tags) {
 
 // chips on stream cards and channel items
 addHook("streamItem", (html, s) => {
-	// the group is on the card's company band (orgs.js) when that's shown
-	const chips = tagChips(streamTags(s).filter(t => t.kind !== "lang" && (t.kind !== "group" || S.settings.org_frames === false || !orgFrame(s))));
-	return chips ? html.replace(/<\/li>\s*$/, () => chips + "</li>") : html;       // a function: tag names with $ stay as they are
+	// the group is in the card's org chip (orgs.js) when that's shown
+	const chips = tagChips(streamTags(s).filter(t => t.kind !== "lang" && (t.kind !== "org" || S.settings.org_frames === false || !orgChip(s)) && (t.kind !== "group" || S.settings.org_frames === false || !orgChip(s))));
+	return fillSlot(html, "extra", chips);
 });
 addHook("channelItem", (html, c, opts) => {
 	// grouped Followed Channels page: org + group are the section headings
@@ -152,20 +152,21 @@ function tagFilterControlBase(source) {
 		${opts.map(([k, t]) => `<option value="${esc(k)}" ${S.tagFilter === k ? "selected" : ""}>${({ topic: "Topic", org: "Org", group: "Group", lang: "Language" })[t.kind]}: ${esc(t.kind === "group" && t.org ? t.org + " › " + t.label : t.kind === "lang" ? t.full : t.label)}</option>`).join("")}
 	</select><span class="toolbar-gap"></span>`;
 }
-addHook("providerFilterButtons", html => {
+function filterSource() {
 	let source = [];
 	if (S.route.name === "user.followedStreams") source = S.monitor.streams.filter(s => s.status === "live");
 	else if (S.route.name === "user.followedUpcoming") source = S.monitor.streams.filter(s => s.status === "upcoming");
 	else if (S.route.name === "live.big") source = S.monitor.streams.filter(s => s.status === "live" || s.status === "upcoming");
 	else if (S.route.name === "user.followedChannels") source = S.follows;
-	return tagFilterControl(source) + html;
-});
+	return source;
+}
 document.addEventListener("change", e => {
 	if (e.target.matches("[data-tag-select]")) {
 		S.tagFilter = e.target.value;
 		render(false);
 	}
 });
+ACTIONS["chip-all"] = () => { S.tagFilter = ""; S.filter = "all"; render(false); };       // the chip row's "All" (cards.js filterChips)
 ACTIONS["tag-filter"] = el => {
 	S.tagFilter = S.tagFilter === el.dataset.value ? "" : el.dataset.value;
 	if (!["user.followedStreams", "user.followedUpcoming", "live.big", "user.followedChannels"].includes(S.route.name)) go("user.followedStreams");

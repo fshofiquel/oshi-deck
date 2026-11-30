@@ -234,38 +234,6 @@ function collabStrip(s) {
 		<i class="fa fa-users"></i>${num ? `<span class="cs-num">${num}</span>` : ""}${avs}${more}${pov}</div>`;
 }
 
-// the band's pills: icon-only when they don't fit next to the label, a 2nd line if even that doesn't
-// measured in batches (all writes, then all reads) so a long list costs 2-3 layouts, not one per card
-function fitBandList(bands) {
-	bands = bands.filter(b => b && b.querySelector(".band-pills"));
-	bands.forEach(b => b.classList.remove("compact", "wrap"));
-	const over = b => b.clientWidth > 0 && b.scrollWidth > b.clientWidth + 1;     // hidden bands: left as they are
-	const tight = bands.filter(over);
-	tight.forEach(b => b.classList.add("compact"));
-	tight.filter(over).forEach(b => b.classList.add("wrap"));
-}
-function fitBand(band) { fitBandList([band]); }
-function fitBands(root) {
-	const bands = [...(root || document).querySelectorAll(".stream-item .org-band")];
-	fitBandList(bands);
-	for (const band of bands) {
-		band.querySelectorAll("img").forEach(img => { if (!img.complete) img.addEventListener("load", () => fitBand(band), { once: true }); });
-	}
-}
-aroundRender(() => () => fitBands(document.getElementById("content")));
-// also when the content area changes size without a re-render (window, sidebar, card size, fonts)
-let _fitTimer = null, _fitWidth = 0;
-const _fitLater = () => { clearTimeout(_fitTimer); _fitTimer = setTimeout(() => fitBands(document.getElementById("content")), 120); };
-window.addEventListener("resize", _fitLater);
-if (typeof ResizeObserver === "function") {
-	const ro = new ResizeObserver(entries => {
-		const w = Math.round(entries[0].contentRect.width);
-		if (w !== _fitWidth) { _fitWidth = w; _fitLater(); }
-	});
-	const watch = () => { const c = document.getElementById("content"); if (c) ro.observe(c); };
-	if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch); else watch();
-}
-
 ACTIONS["collab-povs"] = el => {
 	const g = collabGroups(), keys = (g.members[el.dataset.group] || []).filter(k => { const x = S.monitor.streams.find(y => y.key === k); return x && x.status === "live"; });
 	if (keys.length < 2) return;
@@ -282,32 +250,35 @@ function flagPills(fl) {
 		+ (fl.unarchived ? `<span class="flag-pill unarchived" title="Unarchived: no VOD afterwards"><i class="fa fa-ban"></i><span class="long">UNARCHIVED</span></span>` : "");
 }
 
+// the org chip in the meta line: the company (or "Indie"), the talent's group / generation, the oshi mark
+function orgChip(s) {
+	if (S.settings.org_frames === false) return "";
+	const w = S.wiki[channelKeyOf(s)] || null, org = orgOf(s, w);
+	const indie = !org || /independent/i.test(org);
+	const name = !indie ? org : (w || org ? "Indie" : "");
+	if (!name) return "";
+	const st = !indie && ORG_STYLES[org];
+	const color = st ? st.grad.split(",")[0].trim() : "var(--accent)";
+	// the company's logo (img/orgs), or an indie's own logo from the wiki, in front of the name
+	const logo = st ? `<img class="org-logo ${st.dark ? "dark" : ""}" src="img/orgs/${st.logo}" alt="">`
+		: indie && w && w.logo ? `<img class="org-logo own" src="${esc(w.logo)}" alt="" referrerpolicy="no-referrer">` : "";
+	return `<span class="org-chip" style="--org-c:${color}" title="${esc(indie ? "Independent" : org)}${w && w.page ? " - " + esc(w.page) : ""}">${logo}${esc(name)}</span>${groupSegment(s)}${w && w.emoji ? oshiMarkHtml(w.emoji) : ""}`;
+}
 addHook("streamItem", (html, s) => {
 	if (!s || !["youtube", "twitch"].includes(s.provider)) return html;
 	const fl = streamFlags(s);
-	const f = S.settings.org_frames !== false ? orgFrame(s) : null;
-	const pills = langPill(s) + flagPills(fl) + statusPills(s);      // small pills: on the band
-	const strip = collabStrip(s);                                       // who's in it: a row below
 	if (isBig(fl)) {
 		// glow in the colour of the most important event (karaoke last)
 		const top = fl.events.length ? BIG_EVENTS.find(e => e.id === fl.events[0]).color : KARAOKE_COLOR;
 		html = html.replace('<li class="stream-item', `<li style="--event-color:${top}" class="stream-item big-event ${fl.karaoke ? "karaoke" : ""} ${fl.unarchived ? "unarchived" : ""}`);
 	}
-	if (!f && !pills && !strip) {
-		return PLATFORM_ICONS.includes(s.provider)
-			? html.replace(/<i class="fa [^"]* provider"[^>]*><\/i>/, `<img class="provider platform-icon" src="img/platforms/${s.provider}.png" title="${esc(providerName(s.provider))}" alt="">`)
-			: html;
-	}
-	// the band sits between the channel name and the thumbnail, so nothing covers the picture
-	// label left, small pills right; fitBands() turns them icon-only when they don't fit next to the
-	// label, and lets the band grow a 2nd line only if even that isn't enough - never cut off
-	const band = (f || pills ? `<div class="org-band ${f ? "" : "neutral"}" style="--org-grad: ${f ? f.grad : "linear-gradient(90deg, #2c2c2c, #2c2c2c)"}">${f ? f.badge : ""}${pills ? `<div class="band-pills">${pills}</div>` : ""}</div>` : "")
-		+ strip;
-	html = html.replace(/<\/header>/, m => m + band);          // a function: names with $ stay as they are
+	html = fillSlot(html, "pills", langPill(s) + flagPills(fl) + statusPills(s));     // small pills on the thumbnail
+	html = fillSlot(html, "org", orgChip(s));                                          // company / group / oshi mark: the meta line
+	html = fillSlot(html, "extra", collabStrip(s));                                    // who's in it: a row below
 	if (PLATFORM_ICONS.includes(s.provider)) {
 		html = html.replace(/<i class="fa [^"]* provider"[^>]*><\/i>/, `<img class="provider platform-icon" src="img/platforms/${s.provider}.png" title="${esc(providerName(s.provider))}" alt="">`);
 	}
-	// members-only is on the band now: no star in the header
+	// members-only is a pill on the thumbnail now: no star by the name
 	return html.replace(/<i class="fa fa-star members"[^>]*><\/i>/, "");
 });
 
@@ -380,7 +351,7 @@ addHook("holodexRow", html => {
 settingsPart((html, p) => {
 	if (p.tab === "gui") {
 		html += `<fieldset><legend>Stream cards</legend>
-			${row("fa-building-o", "Company frames", "A strip along the top of each stream with a label: the company's logo and the talent's oshi mark, an indie's own logo (or picture) and oshi mark, or just the channel's picture for non-VTubers. Companies come from Holodex (needs its key in Settings &rsaquo; Main) and the Virtual YouTuber wiki, oshi marks from the wiki. Takes effect after a restart.",
+			${row("fa-building-o", "Company frames", "A small label in each stream card's info line: the company (or Indie), the talent's group / generation and their oshi mark. Companies come from Holodex (needs its key in Settings &rsaquo; Main) and the Virtual YouTuber wiki, oshi marks from the wiki. Takes effect after a restart.",
 			chk("org_frames", "Show company frames and logos"))}
 		</fieldset>`;
 	}
@@ -393,7 +364,7 @@ function renderLiveBig() {
 	const list = sortStreams(st.filter(s => s.status === "live")).concat(st.filter(s => s.status === "upcoming").sort((a, b) => (a.scheduled_at || 0) - (b.scheduled_at || 0)));
 	const body = list.length ? `<ul class="content-list streams">${list.map(streamItem).join("")}</ul>`
 		: (!S.monitor.last_check ? `<div class="loading-big"><span class="spinner"></span></div>` : `<p>No big events or karaoke streams live or coming up right now.</p>`);
-	return `${liveHead("live.big", quickBar(providerFilterButtons() + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>` + settingsCog("appearance", "Settings: stream cards and lists")))}
-		${checkingLine()}${body}`;
+	return `${liveHead("live.big", quickBar(cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>` + settingsCog("appearance", "Settings: stream cards and lists")))}
+		${filterChips()}${checkingLine()}${body}`;
 }
 ROUTES["live.big"] = renderLiveBig;
