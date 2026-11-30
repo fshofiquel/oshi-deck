@@ -83,6 +83,10 @@ class PagesApi:
         return True
 
 
+    def like_tweet(self, tweet_id):
+        return self._app.like_tweet(tweet_id)
+
+
     def x_logout(self):
         self._app.logout_x()
         return True

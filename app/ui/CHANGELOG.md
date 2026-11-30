@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.28.0 - 2026-11-29
+- Posts: a Like button on tweets. It opens X's own Like window (X's official web intent) in a small window, signed in through the app's X sign-in - click Like there and it closes by itself. The heart under the tweet fills in once you've opened it (the app can't see whether you liked it before).
+
 ## 1.27.1 - 2026-11-29
 - Tweets: no more holes in the feed. Each account is read for its 20 newest posts; when those don't reach the tweets the app already has (more were posted since the last read - e.g. overnight with the app closed), it reads that account further back once (up to 100 posts) and fills the gap. Noted in the Log.
 

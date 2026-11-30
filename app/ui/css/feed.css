@@ -139,3 +139,8 @@ ul.fd-list { list-style: none; margin: 0; padding: 0; }
 .fd-nav { position: absolute; top: 50%; width: 2.6rem; height: 2.6rem; margin-top: -1.3rem; padding: 0; border-radius: 50%; font-size: 1.1rem; }
 .fd-nav.prev { left: 1rem; }
 .fd-nav.next { right: 1rem; }
+
+/* Like button (opens X's Like window) */
+.fd-like { margin-left: auto; background: none; border: 1px solid var(--border-1); color: var(--text-hint); border-radius: 14px; padding: 1px 10px; font-size: .8rem; cursor: pointer; }
+.fd-like:hover { color: #f91880; border-color: #f91880; }
+.fd-like.done { color: #f91880; border-color: transparent; }

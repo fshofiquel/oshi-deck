@@ -254,6 +254,53 @@ class App:
 
         threading.Thread(target=poll, daemon=True).start()
 
+    def like_tweet(self, tweet_id):
+        """X's own Like page for a tweet (its official web intent) in a small app window - signed in through
+        the app's X sign-in, so it's one click on Like. Closes by itself once X moves on from the intent page."""
+        tid = str(tweet_id or "")
+        if not tid.isdigit():
+            return False
+        url = f"https://x.com/intent/like?tweet_id={tid}"
+        win = getattr(self, "_like_win", None)
+        if win is not None:
+            try:
+                win.load_url(url)               # one like window: reuse it
+                win.show()
+                return True
+            except Exception:
+                self._like_win = None
+        win = webview.create_window("Like on X", url, width=480, height=560, min_size=(380, 420),
+                                    background_color="#000000", on_top=True)
+        self._like_win = win
+        state = {"closed": False}
+
+        def closed():
+            state["closed"] = True
+            if getattr(self, "_like_win", None) is win:
+                self._like_win = None
+        win.events.closed += closed
+
+        def poll():
+            # after the like X leaves /intent/ (to the post or home): that's our cue to close
+            seen_intent = False
+            deadline = time.time() + 15 * 60
+            while not state["closed"] and time.time() < deadline:
+                time.sleep(1)
+                try:
+                    cur = win.get_current_url() or ""
+                except Exception:
+                    continue
+                if "/intent/" in cur:
+                    seen_intent = True
+                elif seen_intent and re.match(r"https://(www\.)?(x|twitter)\.com/", cur) and "/login" not in cur and "/flow/" not in cur:
+                    try:
+                        win.destroy()
+                    except Exception:
+                        pass
+                    return
+        threading.Thread(target=poll, daemon=True).start()
+        return True
+
     def logout_x(self):
         # only the exported file: the X session in the app's browser profile is left alone
         try:

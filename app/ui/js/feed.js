@@ -166,12 +166,13 @@ function noteBox(p) {
 	return p.note ? `<div class="fd-note"><b><i class="fa fa-info-circle"></i> Readers added context</b><div>${tweetText(p.note)}</div></div>` : "";
 }
 function countsRow(p) {
-	const c = p.counts;
-	if (!c) return "";
+	const c = p.counts || {};
+	const tid = p.kind === "x" && ((p.url || "").match(/\/status\/(\d+)/) || [])[1];
+	const like = tid ? `<button type="button" class="fd-like ${S.feed.liked && S.feed.liked[tid] ? "done" : ""}" data-action="feed-like" data-tid="${esc(tid)}" title="Like on X (opens X's Like window)"><i class="fa ${S.feed.liked && S.feed.liked[tid] ? "fa-heart" : "fa-heart-o"}"></i> Like</button>` : "";
 	const parts = [["replies", "fa-comment-o"], ["reposts", "fa-retweet"], ["likes", "fa-heart-o"], ["views", "fa-eye"]]
 		.filter(([k]) => c[k] > 0)
 		.map(([k, icon]) => `<span title="${esc(c[k].toLocaleString() + " " + k)}"><i class="fa ${icon}"></i> ${fmtCount(c[k])}</span>`);
-	return parts.length ? `<div class="fd-counts">${parts.join("")}</div>` : "";
+	return parts.length || like ? `<div class="fd-counts">${parts.join("")}${like}</div>` : "";
 }
 
 /* ------------------------------------------------------------ posts, threads */
@@ -600,4 +601,15 @@ window.__evt = (name, data) => {
 	}
 	_evtBeforeTweets(name, data);
 	if (name === "x-account" && S.route.name === "tweets") render(false);
+};
+
+// Like: X's own Like page in a small app window (main.py like_tweet); the heart is filled once you've opened it
+ACTIONS["feed-like"] = async el => {
+	const tid = el.dataset.tid;
+	const ok = await api().like_tweet(tid).catch(() => false);
+	if (!ok) { toast("Couldn't open X's Like window"); return; }
+	if (!S.xSignedIn) toast("Sign in to X in that window first (only once)");
+	S.feed.liked = Object.assign(S.feed.liked || {}, { [tid]: true });
+	el.classList.add("done");
+	el.innerHTML = `<i class="fa fa-heart"></i> Like`;
 };
