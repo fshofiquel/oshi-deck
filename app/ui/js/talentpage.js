@@ -300,3 +300,38 @@ window.__evt = (name, data) => {
 	if (name === "outfits" && S.tweets) { S.tweets.outfits = (data && data.news) || S.tweets.outfits; }
 	_evtBeforeGotoTalent(name, data);
 };
+
+/* Getting to the talent page (plan step 5): a followed talent's name / avatar anywhere opens it - stream cards,
+ * the Talents list, the Calendar, Posts (js/feed.js) - and right-click > Open talent page. Not followed (a
+ * collab guest, a search result): what it did before (their channel page / the browser). */
+function talentKeyFor(raw) {
+	if (!raw) return null;
+	const key = typeof canonicalKey === "function" ? canonicalKey(raw) : raw;
+	return followOf(key) || followOf(raw) ? key : null;
+}
+function rawKeyFromEl(el) {
+	const s = streamFromEl(el);
+	if (s) return typeof channelKeyOf === "function" ? channelKeyOf(s) : s.channel_key;
+	const c = channelFromEl(el);
+	return c ? `${c.provider}:${c.id}` : (el.dataset && el.dataset.key) || null;
+}
+const _openChannelBeforeTalent = ACTIONS["open-channel"];
+ACTIONS["open-channel"] = (el, e) => {
+	const key = talentKeyFor(rawKeyFromEl(el));
+	return key ? go("talent", { key }) : _openChannelBeforeTalent(el, e);
+};
+const _openProfileBeforeTalent = ACTIONS["open-profile"];
+ACTIONS["open-profile"] = (el, e) => {
+	const key = talentKeyFor(el.dataset.key);
+	return key ? go("talent", { key }) : _openProfileBeforeTalent(el, e);
+};
+// right-click menus of streams / channels (app.js) and posts (feed.js)
+if (typeof talentMenuItems === "function") {
+	const _talentMenuBeforePage = talentMenuItems;
+	talentMenuItems = function (key, name) {
+		const k = talentKeyFor(key);
+		const own = _talentMenuBeforePage(key, name);
+		return k ? ["-", { icon: "fa-id-card-o", label: "Open talent page", run: () => go("talent", { key: k }) }, ...own] : own;
+	};
+}
+// (Posts' own right-click menu adds "Open talent page" itself - js/feed.js loads after this file)

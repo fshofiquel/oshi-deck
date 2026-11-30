@@ -190,6 +190,27 @@ code += `
 		const feedOut = ROUTES.tweets({});
 		expect("Posts: a new-outfit card that opens the talent page", feedOut.includes("New outfit") && feedOut.includes('data-action="open-talent"') && feedOut.includes("https://thumb/b.png"));
 		S.tweets.outfits = [];
+		// getting there (step 5): a followed talent's name -> the talent page; a guest -> as before; right-click
+		const seenAtStart5 = localStorage.getItem("postsSeenIds"), activeAtStart5 = S.feed.active;
+		S.feed.active = false;                                                  // navigating away from Posts records "seen" (that's the Posts page's job)
+		const fakeEl = key => ({ dataset: {}, closest: sel => sel === "[data-key]" ? { dataset: { key } } : null });
+		S.monitor.streams.push({ key: "youtube:guest1", provider: "youtube", status: "live", video_id: "guest1", channel_key: "youtube:UCguestguestguestguestgu",
+			channel_id: "UCguestguestguestguestgu", channel: "Guest", title: "collab", url: "https://www.youtube.com/watch?v=guest1" });
+		S.route = { name: "user.followedStreams", params: {} };
+		ACTIONS["open-channel"](fakeEl("youtube:vid1"));
+		expect("stream card name (followed talent) -> talent page", S.route.name === "talent" && S.route.params.key === yt1);
+		S.route = { name: "user.followedStreams", params: {} };
+		ACTIONS["open-channel"](fakeEl("youtube:guest1"));
+		expect("stream card name (not followed, a guest) -> their channel page as before", S.route.name === "channel");
+		S.monitor.streams.pop();
+		const menu = talentMenuItems(yt1, "Pekora");
+		expect("right-click: 'Open talent page' for a followed talent", menu.some(m => m && m.label === "Open talent page"));
+		const keepSeen = localStorage.getItem("postsSeenIds");                 // drawing the Posts page itself may record "seen"
+		S.route = { name: "tweets", params: {} };
+		const fo = ROUTES.tweets({});
+		expect("Posts: author name + avatar open the talent page", /class="fd-name" data-action="open-talent"/.test(fo));
+		if (seenAtStart5 === null) localStorage.removeItem("postsSeenIds"); else localStorage.setItem("postsSeenIds", seenAtStart5);
+		S.feed.active = activeAtStart5;
 		// Streams tab: account chips, filter, 30 at a time, summary, day headers
 		const many = Object.assign({}, full, { history: Array.from({ length: 45 }, (_, i) => ({ key: "youtube:h" + i, provider: i % 3 ? "youtube" : "twitch",
 			video_id: "h" + i, channel_key: i % 3 ? yt1 : "twitch:110059426", channel: "Pekora", title: "stream " + i, status: "ended",

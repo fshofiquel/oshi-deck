@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.36.2 - 2026-11-30
+- Talent pages open from everywhere: **clicking a followed talent's name** on a stream card, in the Talents list, the Calendar or Posts (name or picture) now opens their talent page (before: their YouTube channel page / the browser - the talent page's header has buttons for their channels). Right-click a stream, channel or post > **Open talent page**. Talents you don't follow (collab guests, search results) open as before.
+
 ## 1.36.1 - 2026-11-30
 - Talent page, Posts tab: their tweets, YouTube community posts and new outfits, looking just like Posts (threads, media viewer, Translate, Replies, Like) with its own filter (All / Tweets / YouTube / Media), 40 at a time. Reading them here doesn't change anything on the Posts page (what's new there, your place, its filters).
 

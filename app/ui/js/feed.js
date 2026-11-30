@@ -195,9 +195,9 @@ function postHtml(p, o = {}) {
 	const reply = p.reply && p.reply !== (p.handle || "").toLowerCase() ? `<div class="fd-reply"><i class="fa fa-reply"></i> Replying to @${esc(p.reply)}</div>` : "";
 	if (p.kind === "outfit") o = Object.assign({}, o, { talent: true });
 	return `<div class="fd-post ${o.next ? "has-next" : ""} ${o.cont ? "cont" : ""} ${p.members ? "members" : ""}" data-id="${esc(p.id)}" data-action="${o.talent ? "open-talent" : "feed-open"}" data-key="${esc(p.key || "")}" data-url="${esc(p.url)}">
-		<div class="fd-left">${av ? `<img class="fd-av" src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<div class="fd-av"></div>`}</div>
+		<div class="fd-left">${av ? `<img class="fd-av" src="${esc(av)}" alt="" referrerpolicy="no-referrer" data-action="open-talent" data-key="${esc(p.key || "")}" title="${esc(name)}'s talent page">` : `<div class="fd-av"></div>`}</div>
 		<div class="fd-main">
-			<div class="fd-head"><b class="fd-name">${esc(name)}</b>${logo}
+			<div class="fd-head"><b class="fd-name" data-action="open-talent" data-key="${esc(p.key || "")}" title="${esc(name)}'s talent page">${esc(name)}</b>${logo}
 				${p.members ? `<span class="fd-members" title="Members-only post"><i class="fa fa-star"></i> Members</span>` : ""}
 				${p.kind === "x" ? `<span class="fd-handle">@${esc(p.handle)}</span>` : ""}${src}
 				<span class="fd-dot">&middot;</span><time class="fd-time" title="${esc(fmtDate(p.date))}">${tweetAgo(p.date)}</time></div>
@@ -592,6 +592,8 @@ function postMenu(p, target) {
 	items.push({ icon: "fa-external-link", label: "Open on " + where, run: () => api().open_url(p.url) });
 	if (p.kind === "x") items.push({ icon: "fa-comments-o", label: "Show replies", run: () => api().open_x_page(p.url) });
 	if (needsTranslate(p) && !S.translations[p.id]) items.push({ icon: "fa-language", label: "Translate", run: () => ACTIONS["post-translate"]({ dataset: { id: p.id } }) });
+	const tk = typeof talentKeyFor === "function" && talentKeyFor(p.key);         // js/talentpage.js
+	if (tk) items.unshift({ icon: "fa-id-card-o", label: "Open talent page", run: () => go("talent", { key: tk }) }, "-");
 	return items;
 }
 // capture phase on document: runs before the app's own menu, which then doesn't see the event
