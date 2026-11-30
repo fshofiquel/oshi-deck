@@ -32,6 +32,7 @@ RETRY = 1800                    # ... after another failure (network, odd error)
 KEEP_DAYS = 14
 MAX_TWEETS = 5000
 POSTS = 20                      # newest posts asked for per account
+BACKFILL = 100                  # ... when those 20 don't reach the tweets we already have (a gap): read further back
 LIMIT_MSG = "X limited the requests - pausing"
 AUTH_MSG = "X didn't accept the cookies (sign in again and re-export them)"
 
@@ -152,7 +153,7 @@ def merge_quotes(tweets):
 
 
 # ------------------------------------------------------------------ gallery-dl
-def run_gallery_dl(handle, cookies, replies=False):
+def run_gallery_dl(handle, cookies, replies=False, posts=POSTS):
     """The newest posts of one account -> [(kwdict, [media dicts])]. Raises RateLimited / AuthFailed /
     AccountGone, or another Exception. One run at a time (gallery-dl's config is global)."""
     from gallery_dl import config, exception
@@ -161,7 +162,7 @@ def run_gallery_dl(handle, cookies, replies=False):
     opts = {"cookies": cookies, "cookies-update": False,    # never rewrite the user's cookie file
             "retweets": False, "quoted": True, "text-tweets": True, "previews": True,
             "replies": True if replies else "self", "ratelimit": "abort",
-            "post-range": f"1-{POSTS}", "limit": 40, "pinned": False}
+            "post-range": f"1-{posts}", "limit": max(40, posts * 2), "pinned": False}
     path, none = ("extractor", "twitter"), object()
     with _GDL_LOCK:
         old = {k: config.get(path, k, none) for k in opts}
@@ -319,9 +320,42 @@ class Tweets(LookupJob):
             raise Exception(AUTH_MSG)
         except AccountGone as e:
             return {"fetched": now, "miss": True, "error": str(e)[:200], "_tweets": []}
-        tweets = merge_quotes([t for t in (tweet_from_kwdict(kw, keys[0], media) for kw, media in rows) if t])
-        tweets = [t for t in tweets if (t["handle"] or "").lower() == handle.lower()]
+        tweets = self._parse(rows, handle, keys)
+        if self._gap(handle, tweets):
+            # more were posted since the last read than the 20 newest cover (e.g. the app was closed
+            # overnight): read further back once, so the feed has no hole
+            try:
+                more = self._parse(run_gallery_dl(handle, self._cookies, self.settings.get("tweets_replies") is True,
+                                                  posts=BACKFILL), handle, keys)
+                if len(more) > len(tweets):
+                    self.log("tweets", "info", f"@{handle}: {len(more) - len(tweets)} older tweets filled in (a gap since the last read)")
+                    tweets = more
+            except (RateLimited, AuthFailed, AccountGone):
+                pass                    # keep the 20 we have; the gap is filled at the next read if it can be
         return {"fetched": now, "miss": False, "error": "", "_tweets": tweets}
+
+    @staticmethod
+    def _parse(rows, handle, keys):
+        tweets = merge_quotes([t for t in (tweet_from_kwdict(kw, keys[0], media) for kw, media in rows) if t])
+        return [t for t in tweets if (t["handle"] or "").lower() == handle.lower()]
+
+    def _gap(self, handle, tweets):
+        """True when the newest posts don't reach the ones we already have: none of them known, all newer
+        than our newest - so some were missed in between. Never for an account read for the first time."""
+        if len(tweets) < POSTS // 2:
+            return False                # a short page is the whole recent history
+        h = handle.lower()
+        with self._lock:
+            if not (self.cache["accounts"].get(handle) or {}).get("fetched"):
+                return False
+            mine = [t for t in self.cache["tweets"].values() if isinstance(t, dict) and (t.get("handle") or "").lower() == h]
+        if not mine:
+            return False
+        known = {t["id"] for t in mine}
+        if any(t["id"] in known for t in tweets):
+            return False
+        newest_known = max(t.get("date", 0) for t in mine)
+        return min(t.get("date", 0) for t in tweets) > newest_known
 
     def _store(self, handle, entry):
         cut = time.time() - KEEP_DAYS * 86400

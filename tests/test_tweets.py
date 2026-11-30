@@ -189,5 +189,38 @@ try:
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 
+# --- gap fill: more posted since the last read than the 20 newest cover -> read further back once
+tmp2 = tempfile.mkdtemp(dir=os.path.join(HERE, "..", "data", "tmp"))
+real_run = tw.run_gallery_dl
+try:
+    now = time.time()
+    cache2, cookies2 = os.path.join(tmp2, "tweets.json"), os.path.join(tmp2, "x-cookies.txt")
+    open(cookies2, "w").write("# Netscape")
+    g = tw.Tweets({"tweets_enabled": True}, lambda *a: None, lambda n: None, lambda: {"youtube:UC1": "pekora"}, cookies2, cache_file=cache2)
+    at = lambda s: datetime.datetime.fromtimestamp(s, UTC)
+    old = [{"id": str(10 + i), "handle": "pekora", "key": "youtube:UC1", "date": now - 86400 - i * 60, "text": "old"} for i in range(5)]
+    g.cache["tweets"] = {t["id"]: t for t in old}
+    g.cache["accounts"]["pekora"] = {"fetched": now - 86400, "miss": False, "error": ""}
+    sizes = []
+
+    def fake(handle, ck, replies=False, posts=tw.POSTS):
+        sizes.append(posts)
+        n = 20 if posts == tw.POSTS else 45                     # 45 new ones since yesterday
+        return [(kw(1000 + i, "pekora", "new", date=at(now - i * 600)), []) for i in range(n)]
+    tw.run_gallery_dl = fake
+    e = g._fetch("pekora", ["youtube:UC1"])
+    check(sizes == [tw.POSTS, tw.BACKFILL] and len(e["_tweets"]) == 45, f"gap since the last read: read further back ({sizes}, {len(e['_tweets'])})")
+    sizes.clear()
+    g.cache["tweets"]["1019"] = {"id": "1019", "handle": "pekora", "date": now - 19 * 600}     # overlap with the 20
+    g._fetch("pekora", ["youtube:UC1"])
+    check(sizes == [tw.POSTS], "the 20 newest reach what we have: no extra read")
+    sizes.clear()
+    g.cache["accounts"] = {}
+    g._fetch("pekora", ["youtube:UC1"])
+    check(sizes == [tw.POSTS], "an account read for the first time: no back-fill")
+finally:
+    tw.run_gallery_dl = real_run
+    shutil.rmtree(tmp2, ignore_errors=True)
+
 print("ALL OK" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)

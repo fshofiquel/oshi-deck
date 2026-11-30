@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.27.1 - 2026-11-29
+- Tweets: no more holes in the feed. Each account is read for its 20 newest posts; when those don't reach the tweets the app already has (more were posted since the last read - e.g. overnight with the app closed), it reads that account further back once (up to 100 posts) and fills the gap. Noted in the Log.
+
 ## 1.27.0 - 2026-11-29
 - Pitch black theme, now the default (Settings > Appearance > Background: Pitch black / Grey).
 - Posts, rebuilt: one calm centred column instead of boxed cards; a talent's self-reply threads are one item ("Show thread"); day headers and a "New since you last looked" line; new posts wait behind an "N new posts" button while you're reading; filters (Tweets / YouTube / Media / Replies / Quotes, company, talent); like / repost / view counts; community notes.
