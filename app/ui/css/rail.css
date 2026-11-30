@@ -121,3 +121,7 @@
 
 .wrapper.horizontal { flex: 1; min-height: 0; }
 #now-playing { left: 0; }
+/* the people list: live now only, everyone on request */
+.fl-more { display: block; width: calc(100% - var(--sp-2) * 2); margin: var(--sp-2); padding: .45rem .6rem; border: 1px solid var(--border-5); border-radius: var(--r-md); background: var(--surf-1); color: var(--text-alt); font: inherit; font-size: var(--fs-sm); cursor: pointer; }
+.fl-more:hover { background: var(--hover-bg); color: #fff; }
+.fl-empty { margin: var(--sp-2) var(--sp-3); color: var(--text-hint); font-size: var(--fs-sm); }

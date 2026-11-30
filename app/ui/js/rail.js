@@ -38,15 +38,22 @@ function railOshiHtml(talents) {
 function followedListHtml(talents) {
 	const on = railActiveKey();
 	const rank = t => t.live ? 0 : t.up ? 1 : 2;
-	const list = (talents || railTalents()).slice().sort((a, b) => rank(a) - rank(b)
+	const all = (talents || railTalents()).slice().sort((a, b) => rank(a) - rank(b)
 		|| (rank(a) === 1 ? a.up.scheduled_at - b.up.scheduled_at : 0) || a.name.localeCompare(b.name));
+	// who's live now (+ starting within the hour); everyone only on request - the full list is the Talents page
+	const soon = Date.now() / 1000 + 3600;
+	const list = S.followedAll ? all : all.filter(t => t.live || (t.up && t.up.scheduled_at && t.up.scheduled_at < soon));
+	const toggle = all.length > list.length || S.followedAll
+		? `<button type="button" class="fl-more" data-action="followed-all">${S.followedAll ? "Only who's live" : `Show everyone (${all.length})`}</button>` : "";
+	if (!list.length && !S.followedAll) return `<p class="fl-empty">Nobody's live right now.</p>` + toggle;
 	return list.map(t => {
 		const st = t.live ? `<span class="fl-st live">Playing ${esc(t.live.game || t.live.title || "live")}</span>`
 			: t.up ? `<span class="fl-st up">Starts ${esc(fmtDate(t.up.scheduled_at, false))}</span>` : `<span class="fl-st">Offline</span>`;
 		return `<button type="button" class="fl-item${t.key === on ? " active" : ""}${t.live ? " live" : ""}" data-action="open-talent" data-key="${esc(t.key)}" title="${esc(t.name)}">
 			${railAvatar(t)}<span class="fl-txt"><b class="fl-name">${esc(t.name)}</b>${st}</span>${t.live ? `<i class="fl-dot"></i>` : ""}</button>`;
-	}).join("");
+	}).join("") + toggle;
 }
+ACTIONS["followed-all"] = () => { S.followedAll = !S.followedAll; updateRail(); };
 function railSetHtml(el, html) {
 	if (!el || el._html === html) return;
 	el._html = html;
@@ -59,11 +66,13 @@ function updateRail() {
 	const talents = railTalents();
 	railSetHtml($("#rail-oshi"), railOshiHtml(talents));
 	railSetHtml($("#followed-list"), followedListHtml(talents));
-	const n = $("#followed-count");
-	if (n) n.textContent = talents.length ? " · " + talents.length : "";
+	const n = $("#followed-count"), head = $("#followed-head");
+	const liveN = talents.filter(t => t.live).length;
+	if (head && head.firstChild) head.firstChild.textContent = S.followedAll ? "Followed" : "Live now";
+	if (n) n.textContent = S.followedAll ? (talents.length ? " · " + talents.length : "") : (liveN ? " · " + liveN : "");
 	const r = S.route.name;
-	// Live is also active on the Live tabs that have no item of their own
-	const own = ["myday", "user.followedStreams", "user.followedUpcoming", "user.followedChannels", "tweets", "calendar", "settings"];
+	// Live is also active on its Upcoming / Big events tabs (they have no item of their own)
+	const own = ["myday", "user.followedStreams", "user.followedChannels", "tweets", "calendar", "settings"];
 	$$("#rail [data-route], #main-menu [data-route]").forEach(b => {
 		const route = b.dataset.route;
 		b.classList.toggle("active", route === r || (route === "user.followedStreams" && !own.includes(r) && LIVE_TABS.some(t => t[0] === r)));

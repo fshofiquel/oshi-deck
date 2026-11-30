@@ -821,3 +821,5 @@ body.cards-large .stream-item, body.cards-xlarge .stream-item { font-size: 1.08r
 .np-others { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
 .np-more { font-size: max(.75rem, var(--fs-xs)); color: var(--text-hint); white-space: nowrap; }
 body.np-on main.content { padding-bottom: 4.5rem; }
+/* platform pictures (X, Kick, bilibili... - talentlink.js platIcon) are always icon-sized, wherever they appear */
+img.tp-icon { width: 1em; height: 1em; object-fit: contain; border-radius: var(--r-sm); vertical-align: -.15em; }

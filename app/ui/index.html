@@ -15,10 +15,6 @@ for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css
 <body class="accent-purple theme-black">
 <div id="app">
 	<nav class="rail" id="rail" aria-label="Quick navigation">
-		<button type="button" class="rail-btn" data-route="myday" title="Home" aria-label="Home"><i class="fa fa-home"></i></button>
-		<button type="button" class="rail-btn rail-live-ico" data-route="user.followedStreams" title="Live" aria-label="Live"><i class="fa fa-circle"></i></button>
-		<button type="button" class="rail-btn" data-route="calendar" title="Calendar" aria-label="Calendar"><i class="fa fa-calendar"></i></button>
-		<div class="rail-sep"></div>
 		<div class="rail-oshi" id="rail-oshi"></div>
 		<button type="button" class="rail-btn rail-add" data-route="user.followedChannels" title="Talents: add or manage" aria-label="Add talents"><i class="fa fa-plus"></i></button>
 		<div class="rail-spacer"></div>
@@ -48,12 +44,11 @@ for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css
 		<ul class="nav-list">
 			<li><button type="button" class="nav-item" data-route="myday"><i class="fa fa-home"></i><span class="nav-name">Home</span></button></li>
 			<li><button type="button" class="nav-item" data-route="user.followedStreams"><i class="fa fa-circle"></i><span class="nav-name">Live</span><span class="count" id="count-live"></span></button></li>
-			<li><button type="button" class="nav-item" data-route="user.followedUpcoming"><i class="fa fa-clock-o"></i><span class="nav-name">Upcoming</span></button></li>
 			<li><button type="button" class="nav-item" data-route="tweets"><i class="fa fa-newspaper-o"></i><span class="nav-name">Posts</span></button></li>
 			<li><button type="button" class="nav-item" data-route="calendar"><i class="fa fa-calendar"></i><span class="nav-name">Calendar</span></button></li>
 			<li><button type="button" class="nav-item" data-route="user.followedChannels"><i class="fa fa-users"></i><span class="nav-name">Talents</span><span class="count" id="count-channels"></span></button></li>
 		</ul>
-		<h3 class="nav-head">Followed<span id="followed-count"></span></h3>
+		<h3 class="nav-head" id="followed-head">Live now<span id="followed-count"></span></h3>
 		<div class="followed-list" id="followed-list"></div>
 	</nav>
 	<div class="stage">

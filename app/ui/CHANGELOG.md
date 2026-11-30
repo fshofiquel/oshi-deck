@@ -4,6 +4,11 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.2.1 - 2026-11-30
+- **One way to each page**: the slim rail on the left now holds only your oshi (plus add and settings); the menu next to it has Home, Live, Posts, Calendar and Talents. Live's tabs are Live / Upcoming / Big events - Home is the Today overview on its own, no longer also a Live tab or a rail button.
+- The list under the menu shows **who's live now** (and who starts within the hour) - "Show everyone" for all you follow.
+- Fixed: on a talent page the X (and Kick, bilibili...) icon in Accounts could fill the whole page.
+
 ## 2.2.0 - 2026-11-30
 - **Player bar with real controls** (the last part of the redesign): while something plays in mpv, the bar at the bottom shows it with its picture, title, channel and quality, and lets you **pause / play**, change the **volume** or **mute**, and for videos **seek** with a time bar (live streams show LIVE). Chat, full controls and stop stay on the bar; with several streams, click one to control it. Works with mpv (the bar stays as before with other players, or when your Streamlink player arguments use templates or quotes the app can't safely add to).
 

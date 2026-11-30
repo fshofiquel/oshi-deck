@@ -146,7 +146,8 @@ function renderMyDay() {
 			<b>${esc(f.name || k)}<i class="fa fa-star oshi-badge t${S.oshi[k]}"></i></b><span class="md-status">${status}</span></li>`;
 	};
 	const today = d0.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
-	return `${liveHead("myday", quickBar(settingsCog("notifications", "Settings: notifications (your oshi's too)")), esc(today))}<div class="myday">
+	// Home: its own page (no Live tabs - Live is one click away in the menu)
+	return `<header><h2>Today <small>${esc(today)}</small></h2>${quickBar(settingsCog("notifications", "Settings: notifications (your oshi's too)"))}</header><div class="myday">
 		${oshiKeys.length ? `<section><h3>Your oshi</h3><ul class="md-oshis">${oshiShown(oshiKeys, all).map(oshiRow).join("")}</ul>${oshiMore(oshiKeys)}</section>`
 			: `<p class="md-hint"><i class="fa fa-star-o"></i> Star your oshi on their talent page (or right-click a stream > Oshi ★) - they'll be first here.</p>`}
 		<section><h3>Later today <small>${later.length}</small></h3>${later.length ? `<ul class="tl-list">${later.map(tlStreamRow).join("")}</ul>` : `<p class="md-quiet">Nothing else scheduled today.</p>`}</section>

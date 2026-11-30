@@ -345,13 +345,17 @@ code += `
 		expectO("My day: oshi tiles (avatar tile + status), Later today as a timeline row with its thumbnail slot, date cards", md.includes('class="md-oshi') && md.includes("md-avwrap") && md.includes("md-status")
 			&& md.includes('class="tl-list"') && md.includes("tl-thumb") && md.includes("tl-when") && md.includes('class="md-date'));
 		draw("My day", () => drawPage("myday", {}));
-		// the Live tabs: one header with a tab bar on all four routes, counts after the provider filter
+		// Home (Today) is its own page now - no Live tabs on it
+		S.route = { name: "myday", params: {} };
+		const homePg = drawPage("myday", {});
+		expectO("Home: its own title, no Live tab bar", homePg.includes("<h2>Today") && !homePg.includes('data-route="user.followedUpcoming"'));
+		// the Live tabs: one header with a tab bar on the three Live routes, counts after the provider filter
 		const cnt = liveCounts();
-		for (const [route, label] of [["myday", "Today"], ["user.followedStreams", "Live"], ["user.followedUpcoming", "Upcoming"], ["live.big", "Big events"]]) {
+		for (const [route, label] of [["user.followedStreams", "Live"], ["user.followedUpcoming", "Upcoming"], ["live.big", "Big events"]]) {
 			S.route = { name: route, params: {} };
 			const pg = drawPage(route, {});
 			const tabs = (pg.match(/<li class="[^"]*" data-action="goto" data-route="[^"]+"/g) || []);
-			expectO("Live tabs on " + route + ": 4 tabs, this one active", tabs.length === 4 && pg.includes('class="active" data-action="goto" data-route="' + route + '"') && pg.includes("<h2>Live"));
+			expectO("Live tabs on " + route + ": 3 tabs, this one active", tabs.length === 3 && pg.includes('class="active" data-action="goto" data-route="' + route + '"') && pg.includes("<h2>Live"));
 			expectO("Live tabs on " + route + ": counts", pg.includes("Live <small>" + cnt.live + "</small>") && pg.includes("Upcoming <small>" + cnt.up + "</small>") && pg.includes("Big events <small>" + cnt.big + "</small>"));
 		}
 		S.route = { name: "live.big", params: {} };
@@ -585,8 +589,11 @@ code += `
 		draw("followed list", () => (fh = followedListHtml(ts)));
 		ok("rail: oshi only, most stars first, live ring on the live one", (rh.match(/rail-av/g) || []).length === 2 && rh.indexOf(esc(k0)) < rh.indexOf(esc(k1)) && rh.includes("rail-av live") && rh.includes("rail-dot"));
 		ok("rail: tooltip name + click opens the talent page", rh.includes('title="') && rh.includes('data-action="open-talent"') && rh.includes("active"));
-		ok("followed: a live talent says Playing and comes first", fh.includes("fl-st live") && fh.indexOf("fl-st live") < fh.indexOf('<span class="fl-st">Offline'));
-		ok("followed: offline ones say Offline, one entry per talent", fh.includes("Offline") && (fh.match(/class="fl-item/g) || []).length === ts.length);
+		ok("followed (default): only who's live / starting soon, + Show everyone", fh.includes("fl-st live") && !fh.includes('<span class="fl-st">Offline') && fh.includes('data-action="followed-all"'));
+		S.followedAll = true;
+		const fhAll = followedListHtml(ts);
+		S.followedAll = false;
+		ok("followed (everyone): live first, offline ones say Offline, one entry per talent", fhAll.indexOf("fl-st live") < fhAll.indexOf('<span class="fl-st">Offline') && (fhAll.match(/class="fl-item/g) || []).length === ts.length);
 		S.oshi = {};
 		ok("rail: no oshi, no avatars", railOshiHtml() === "");
 		S.oshi = saveO; S.route = saveR;

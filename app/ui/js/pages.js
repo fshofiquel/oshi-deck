@@ -10,7 +10,7 @@ function liveCounts() {
 	const live = filtered(st.filter(s => s.status === "live")), up = filtered(st.filter(s => s.status === "upcoming"));
 	return { live: live.length, up: up.length, big: live.concat(up).filter(s => isBig(streamFlags(s))).length };
 }
-const LIVE_TABS = [["myday", "Today"], ["user.followedStreams", "Live"], ["user.followedUpcoming", "Upcoming"], ["live.big", "Big events"]];
+const LIVE_TABS = [["user.followedStreams", "Live"], ["user.followedUpcoming", "Upcoming"], ["live.big", "Big events"]];
 function liveHead(route, bar, small) {
 	const c = liveCounts(), n = { "user.followedStreams": c.live, "user.followedUpcoming": c.up, "live.big": c.big };
 	const tabs = LIVE_TABS.map(([r, label]) => `<li class="${r === route ? "active" : ""}" data-action="goto" data-route="${r}" tabindex="0">${label}${n[r] !== undefined ? ` <small>${n[r]}</small>` : ""}</li>`).join("");
