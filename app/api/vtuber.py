@@ -214,6 +214,29 @@ class VTuberApi:
         i = d.find("SETUP")
         return d[i:] if i >= 0 else ""
 
+    def export_ics(self, opts):
+        """Calendar page > Export: a .ics file of the chosen streams / dates, saved where you pick."""
+        import webview
+        from core.desktop import icsexport
+        streams, dates = self._app.ics_events(opts or {})
+        if not streams and not dates:
+            return {"ok": False, "message": "Nothing to export for these choices"}
+        res = self._app.window.create_file_dialog(webview.FileDialog.SAVE, save_filename="vtuber-streams.ics",
+                                                  file_types=("Calendar (*.ics)",))
+        path = res if isinstance(res, str) else (res[0] if res else "")
+        if not path:
+            return {"ok": False, "message": ""}
+        if not path.lower().endswith(".ics"):
+            path += ".ics"
+        try:
+            with open(path, "w", encoding="utf-8", newline="") as f:
+                f.write(icsexport.build(streams, dates))
+        except OSError as e:
+            return {"ok": False, "message": f"Couldn't save it: {e}"}
+        return {"ok": True, "message": f"Exported {len(streams)} streams" + (f" and {len(dates)} dates" if dates else "")
+                + f" - import {os.path.basename(path)} into your calendar app", "path": path}
+
+
     def pick_folder(self, current=""):
         import webview
         directory = current if current and os.path.isdir(current) else ""

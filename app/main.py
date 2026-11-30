@@ -894,6 +894,24 @@ class App:
         own = [x for x in yt if x != main_yt]                 # their other channels: clips / VODs
         return self.talent_media_src.get(t["main"], ordered, own, force=bool(force))
 
+    def ics_events(self, opts):
+        """What a calendar export holds (core/desktop/icsexport.py). opts: {all, oshi, big, dates, days}."""
+        from core.monitoring.streamflags import EVENT_LABELS
+        days = max(1, min(60, int(opts.get("days") or 14)))
+        now = time.time()
+        cal = self.calendar(now, now + days * 86400)
+        picked = []
+        for s in cal.get("streams") or []:
+            if s.get("status") != "upcoming" or not s.get("scheduled_at"):
+                continue
+            fl = s.get("flags") or {}
+            big = bool(fl.get("karaoke") or fl.get("events"))
+            if opts.get("all") or (opts.get("oshi") and self.oshi_tier(s.get("channel_key"))) or (opts.get("big") and big):
+                labels = [EVENT_LABELS.get(e, e) for e in fl.get("events") or []] + (["Karaoke"] if fl.get("karaoke") else [])
+                picked.append(dict(s, _labels=labels))
+        dates = (cal.get("dates") or []) if opts.get("dates") else []
+        return picked, dates
+
     def talent_dates(self, start, end):
         """[{key, name, kind: birthday|anniversary|debut, date: "YYYY-MM-DD", years}] in [start, end)."""
         import datetime

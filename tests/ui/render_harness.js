@@ -324,6 +324,18 @@ code += `
 		}
 		S.oshi = {};
 	}
+	// Calendar > Export (.ics)
+	if (typeof icsDialog === "function") {
+		S.route = { name: "calendar", params: {} };
+		let cal = "";
+		try { cal = ROUTES.calendar({}); } catch (e) { cal = ""; }
+		results.push(cal.includes('data-action="ics-open"') ? { name: "calendar: Export button", ok: true } : { name: "calendar: Export button", ok: false, err: "missing" });
+		S.modalOther = null; S.icsOpts = null;
+		draw("calendar export dialog", () => { icsDialog(); return S.modalOther; });
+		results.push((S.modalOther || "").includes("Birthdays and anniversaries") && (S.modalOther || "").includes("14 days")
+			? { name: "export dialog: choices + range", ok: true } : { name: "export dialog: choices + range", ok: false, err: "not as expected" });
+		S.modalOther = null;
+	}
 	// pieces drawn outside the routes
 	for (const s of S.monitor.streams) draw("stream card " + s.key, () => streamItem(s));
 	if (typeof hoverTalentHtml === "function") draw("hover talent", () => hoverTalentHtml("youtube:UCaaaaaaaaaaaaaaaaaaaaaa", S.profiles && S.profiles["youtube:UCaaaaaaaaaaaaaaaaaaaaaa"]));

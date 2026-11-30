@@ -304,3 +304,36 @@ window.__evt = (name, data) => {
 		if (S.route.name === "profile") render(false);
 	}
 };
+
+/* Calendar > Export: a .ics file for Google / Outlook / Windows Calendar (core/desktop/icsexport.py) */
+function icsDialog() {
+	const o = S.icsOpts || (S.icsOpts = { oshi: true, all: false, big: true, dates: true, days: 14 });
+	const box = (k, label, hint) => `<div class="check-box ${o[k] ? "checked" : ""}" data-action="ics-toggle" data-key="${k}"><i></i><div><div>${esc(label)}</div>${hint ? `<div>${esc(hint)}</div>` : ""}</div></div>`;
+	confirmModal("Export to your calendar",
+		`<p>Saves a calendar file (.ics) to import into Google Calendar, Outlook or Windows Calendar. Importing a newer one again updates the same streams.</p>
+		${box("oshi", "Your oshi's streams", "Upcoming streams of the talents you starred")}
+		${box("all", "All followed streams", "Every upcoming stream of everyone you follow (can be a lot)")}
+		${box("big", "Big events and karaoke", "3D lives, concerts, birthday streams, karaoke... of anyone you follow")}
+		${box("dates", "Birthdays and anniversaries", "As all-day events")}
+		<p class="launch-label">The next</p><div class="radio-buttons horizontal">${[7, 14, 30].map(d => `<button type="button" class="btn ${o.days === d ? "checked" : ""}" data-action="ics-days" data-days="${d}">${d} days</button>`).join("")}</div>`,
+		`<button type="button" class="btn btn-success icon-and-text" data-action="ics-go"><i class="fa fa-calendar-plus-o"></i>Export...</button>
+		 <button type="button" class="btn btn-default icon-and-text" data-action="modal-dismiss"><i class="fa fa-times"></i>Cancel</button>`);
+}
+Object.assign(ACTIONS, {
+	"ics-open": () => icsDialog(),
+	"ics-toggle": el => { S.icsOpts[el.dataset.key] = !S.icsOpts[el.dataset.key]; icsDialog(); },
+	"ics-days": el => { S.icsOpts.days = +el.dataset.days; icsDialog(); },
+	"ics-go": async () => {
+		const o = S.icsOpts;
+		if (!o.oshi && !o.all && !o.big && !o.dates) { toast("Tick something to export"); return; }
+		const r = await api().export_ics(o).catch(() => ({ ok: false, message: "Export failed" }));
+		if (r.ok) closeModal();
+		if (r.message) toast(r.message);
+	},
+});
+const _renderCalendarBeforeIcs = ROUTES["calendar"];
+ROUTES["calendar"] = function (p) {
+	const html = _renderCalendarBeforeIcs(p);
+	const btn = `<button type="button" class="btn btn-default icon-and-text" data-action="ics-open" title="Save the coming streams / dates as a calendar file"><i class="fa fa-calendar-plus-o"></i>Export</button>`;
+	return html.replace(/<\/h2>/, () => `</h2>${btn}`);
+};
