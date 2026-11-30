@@ -373,7 +373,7 @@ function channelItem(c, opts = {}) {
 	}
 	const status = (live && live.title) || (up && up.title) || opts.description || "";
 	const following = S.follows.some(f => f.provider === c.provider && f.id === c.id);
-	return `<li class="channel-item" data-provider="${c.provider}" data-id="${esc(c.id)}" data-handle="${esc(c.handle || "")}"
+	return `<li class="channel-item" data-provider="${esc(c.provider)}" data-id="${esc(c.id)}" data-handle="${esc(c.handle || "")}"
 			data-name="${esc(c.name)}" data-avatar="${esc(c.avatar || "")}" data-context="channel">
 		<div class="logo" data-action="channel-logo" title="${esc(c.name)}">
 			${c.avatar ? `<img src="${esc(c.avatar)}" data-fallback="logo" data-icon="${providerIcon(c.provider)}" loading="lazy">`

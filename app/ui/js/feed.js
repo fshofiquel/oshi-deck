@@ -668,7 +668,11 @@ Object.assign(ACTIONS, {
 
 const _evtBeforeTweets = window.__evt;
 window.__evt = (name, data) => {
-	if (name === "tweets" || name === "posts") { S.tweets.loadedAt = 0; if (S.route.name === "tweets") loadTweets(true); return; }
+	if (name === "tweets" || name === "posts") {
+		S.tweets.loadedAt = 0;
+		if (S.route.name === "tweets") loadTweets(true);
+		return _evtBeforeTweets(name, data);           // the talent page refreshes on these too
+	}
 	if (name === "spaces") { S.spaceStates = data || {}; if (S.route.name === "tweets") render(false); return; }
 	if (name === "tweets-activity" || name === "posts-activity") {
 		if (name === "tweets-activity") S.tweets.activity = data; else S.tweets.pactivity = data;
@@ -688,7 +692,7 @@ function likeBtnHtml(tid) {
 function setLike(tid, st) {
 	S.feed.liked = S.feed.liked || {};
 	if (st) S.feed.liked[tid] = st; else delete S.feed.liked[tid];
-	$$(`#content .fd-like[data-tid="${tid}"]`).forEach(el => { el.classList.toggle("done", st === true); el.innerHTML = likeBtnHtml(tid); });
+	$$("#content .fd-like").filter(el => el.dataset.tid === String(tid)).forEach(el => { el.classList.toggle("done", st === true); el.innerHTML = likeBtnHtml(tid); });
 }
 ACTIONS["feed-like"] = async el => {
 	const tid = el.dataset.tid;

@@ -99,7 +99,7 @@ window.__evt = (name, data) => {
 	if (name === "newchannels") {
 		S.newChannels = data || [];
 		if (S.route.name === "user.followedChannels") render(false);
-		return;
+		return _evtBeforeDiscover(name, data);         // talentlink.js / talentpage.js listen too
 	}
 	_evtBeforeDiscover(name, data);
 	if (name === "monitor" && !S._newChannelsAsked) { S._newChannelsAsked = true; loadNewChannels(); }

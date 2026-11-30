@@ -71,5 +71,29 @@ check(not a._evq, "nothing queued before the window is ready")
 a.quitting = True
 a.window.release.set()
 
+# a dropped update that finishes late must not mark the NEXT update as delivered (audit A3)
+class SlowWindow:
+    def __init__(self):
+        self.n, self.gate2 = 0, threading.Event()
+
+    def evaluate_js(self, js):
+        self.n += 1
+        if self.n == 1:
+            time.sleep(0.8)          # longer than EV_TIMEOUT (0.5): given up on, then it returns
+        elif self.n == 2:
+            self.gate2.wait(3)       # this one really hangs
+
+
+b2 = Stub()
+b2.window = SlowWindow()
+b2.emit("log", {"line": "1"})
+b2.emit("log", {"line": "2"})
+deadline = time.time() + 3
+while time.time() < deadline and b2._ev_stuck < 2:
+    time.sleep(0.05)
+check(b2._ev_stuck == 2, f"a late finisher doesn't count as the next update's delivery ({b2._ev_stuck} stuck)")
+b2.quitting = True
+b2.window.gate2.set()
+
 print("ALL OK" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)

@@ -145,5 +145,12 @@ class Talents:
     def _save(self):
         try:
             write_json(self.path, {"links": self.links, "unlinked": self.unlinked, "talents": self._last or {}}, indent=1)
-        except OSError:
-            pass
+            self.error = ""
+        except OSError as e:
+            # your manual links / unlinks: never lose them silently
+            self.error = f"Couldn't save the talent links ({e})"
+            if getattr(self, "log", None):
+                try:
+                    self.log("talents", "warning", self.error)
+                except Exception:
+                    pass

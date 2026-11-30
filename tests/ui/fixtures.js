@@ -34,7 +34,7 @@ function fillFixtures(S, now, defaults) {
 		last_check: now - 60, checking: false, progress: [10, 10], error: "", mode: "api", percent: 100,
 		steps: [{ id: "feeds", label: "New videos", state: "done", done: 3, total: 3 }], channel_langs: { [`youtube:${yt1}`]: ["ja"] } };
 	S.tags = { channels: { [yt1]: { org: "Hololive", suborg: "JP 3rd gen", group: "3rd Generation" }, [yt2]: { org: "Hololive", suborg: "EN Promise", group: null } },
-		videos: { vid1: { topic: "Minecraft" } }, mentions: { vid2: [[yt1, "Pekora", "https://yt3.ggpht.com/a"]] } };
+		videos: { vid1: "Minecraft" }, mentions: { vid2: [[yt1, "Pekora", "https://yt3.ggpht.com/a"]] } };
 	S.wiki = { [`youtube:${yt1}`]: { emoji: "👯", page: "Usada Pekora", org: "hololive", gen: "3rd Generation" } };
 	S.holodex = { enabled: true, total: 3, looked_up: 3, tracked: 2, topics: 1, action: "", error: "", busy: false, last_topics: now - 100 };
 	S.sessions = { s1: { id: "s1", state: "watching", quality: "best", stream: live, vod: false } };

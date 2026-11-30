@@ -74,6 +74,7 @@ class App:
         self._evq_cv = threading.Condition()
         self._ev_thread = None
         self._ev_stuck = 0
+        self._like_lock = threading.Lock()  # one background like at a time (main.py _like_one)
         self._window_at_close = None
         self.quitting = False
         self.logbuf = collections.deque(maxlen=2000)
@@ -118,6 +119,7 @@ class App:
         from core.sources.talents import Talents
         # a talent's channels on several platforms belong together (data/talents.json)
         self.talents = Talents(self.vtwiki, self.follows.all)
+        self.talents.log = self.log
         self._talents_sent = None
         self._talents_lock = threading.Lock()
         from core.sources.newchannels import NewChannels
@@ -310,8 +312,6 @@ class App:
         return out.get("v") if done.wait(timeout) else None
 
     def _like_one(self, tid):
-        if not hasattr(self, "_like_lock"):
-            self._like_lock = threading.Lock()
         with self._like_lock:                       # one at a time
             state = "failed"
             win = None
@@ -531,7 +531,7 @@ class App:
             beat.tick(f"sending '{name}' to the window")
             done = threading.Event()
 
-            def run(js=js):
+            def run(js=js, done=done):         # bound per update: a late finisher can't mark the next one done
                 try:
                     self.window.evaluate_js(js)
                 except Exception:

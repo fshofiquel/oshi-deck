@@ -87,6 +87,7 @@ code += `
 	const draw = (name, fn) => {
 		try {
 			const out = fn();
+			if (typeof out === "string") __snapshots.push([name, out]);
 			if (typeof out !== "string") throw new Error("returned " + typeof out + ", not HTML");
 			if (out.includes("undefined") && /[>"]undefined[<"]/.test(out)) results.push({ name, ok: true, warn: "shows 'undefined'" });
 			else results.push({ name, ok: true });
@@ -336,6 +337,20 @@ code += `
 			? { name: "export dialog: choices + range", ok: true } : { name: "export dialog: choices + range", ok: false, err: "not as expected" });
 		S.modalOther = null;
 	}
+	// events reach every listener (audit A1/A2: Posts / new channels used to stop them before the talent page)
+	{
+		const yt1 = "youtube:UCaaaaaaaaaaaaaaaaaaaaaa";
+		S.route = { name: "talent", params: { key: yt1 } };
+		let renders = 0;
+		const realRender = render;
+		render = function () { renders++; };
+		window.__evt("posts", null);
+		results.push(renders > 0 ? { name: "'posts' event reaches the talent page", ok: true } : { name: "'posts' event reaches the talent page", ok: false, err: "no redraw" });
+		S.tp = { key: yt1, data: null, loading: false, postsAsked: true };
+		window.__evt("newchannels", []);
+		results.push(S.tp.key === null ? { name: "'newchannels' event reaches the talent page", ok: true } : { name: "'newchannels' event reaches the talent page", ok: false, err: "not reloaded" });
+		render = realRender;
+	}
 	// pieces drawn outside the routes
 	for (const s of S.monitor.streams) draw("stream card " + s.key, () => streamItem(s));
 	if (typeof hoverTalentHtml === "function") draw("hover talent", () => hoverTalentHtml("youtube:UCaaaaaaaaaaaaaaaaaaaaaa", S.profiles && S.profiles["youtube:UCaaaaaaaaaaaaaaaaaaaaaa"]));
@@ -344,8 +359,9 @@ code += `
 `;
 
 let results;
+const __snapshots = [];          // optional: the drawn HTML of every page (3rd argument: a folder) for reviews
 try {
-	results = new Function("__defaults", code)(defaults);
+	results = new Function("__defaults", "__snapshots", code)(defaults, __snapshots);
 } catch (e) {
 	console.log("FAIL loading the UI scripts: " + String(e && e.stack || e).split("\n").slice(0, 5).join("\n   "));
 	Deno.exit(1);
@@ -357,5 +373,17 @@ for (const r of results) {
 	console.log((r.ok ? (r.warn ? "warn " : "ok   ") : "FAIL ") + r.name + (r.ok ? (r.warn ? " - " + r.warn : "") : "\n   " + r.err));
 }
 for (const a of asyncErrors) console.log("note async: " + a);
+if (Deno.args[2]) {
+	const dir = Deno.args[2];
+	const css = [...index.matchAll(/"(css\/[^"]+\.css)"/g)].map(m => m[1]);
+	const base = "file:///" + new URL(".", "file:///" + Deno.realPathSync(uiDir).split(String.fromCharCode(92)).join("/") + "/").pathname.replace(/^\//, "");
+	const head = css.map(c => `<link rel="stylesheet" href="${base}${c}">`).join("");
+	let i = 0;
+	for (const [name, html] of __snapshots) {
+		const file = `${dir}/${String(++i).padStart(3, "0")}-${name.replace(/[^a-z0-9]+/gi, "-").slice(0, 60)}.html`;
+		Deno.writeTextFileSync(file, `<!doctype html><html><head><meta charset="utf-8">${head}</head><body class="accent-purple theme-black"><div id="content" class="content">${html}</div></body></html>`);
+	}
+	console.log(`snapshots: ${i} pages written to ${dir}`);
+}
 console.log(failed ? `SOME FAILED (${failed} of ${results.length})` : `ALL OK (${results.length} drawn)`);
 Deno.exit(failed ? 1 : 0);

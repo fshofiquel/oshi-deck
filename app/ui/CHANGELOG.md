@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.40.1 - 2026-11-30
+- Fixed (from the code audit): the talent page didn't refresh when new posts or newly found accounts arrived; a window update that was given up on could later mark the next one as delivered; two quick Like clicks could run two background likes at once; a failed save of your talent links was silent (now in the Log).
+
 ## 1.40.0 - 2026-11-30
 - **Calendar export**: Calendar > Export saves a calendar file (.ics) to import into Google Calendar, Outlook or Windows Calendar - your oshi's streams, all followed streams, big events and karaoke, and birthdays / anniversaries (all-day), for the next 7, 14 or 30 days. Importing a newer export updates the same streams instead of adding copies (in calendar apps that support it).
 - This completes the talent-hub part of the road to 2.0.
