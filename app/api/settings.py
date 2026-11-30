@@ -61,6 +61,19 @@ class SettingsApi:
             return {"ok": False, "message": str(e)}
 
 
+    def health(self):
+        """Settings > General > Health: each background job's state (core/common/watchdog.py)."""
+        from core.common import watchdog
+        return watchdog.status()
+
+
+    def open_logs_folder(self):
+        from core.desktop.logfiles import LOG_DIR
+        os.makedirs(LOG_DIR, exist_ok=True)
+        os.startfile(LOG_DIR)
+        return True
+
+
     def test_deepl_key(self, key):
         from core.sources import translate
         try:

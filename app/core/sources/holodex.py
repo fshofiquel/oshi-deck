@@ -168,6 +168,7 @@ class Holodex(BackgroundJob):
 
     def _loop(self):
         while not self._stop:
+            self._tick("Holodex lookups")
             changed = False
             if self.key():
                 try:
@@ -176,6 +177,7 @@ class Holodex(BackgroundJob):
                     self._guest_step()
                     self.error = ""
                 except PermissionError:
+                    self._waiting(3600)
                     self._wake.wait(3600)            # bad key: don't hammer Holodex
                     self._wake.clear()
                     continue
@@ -189,6 +191,7 @@ class Holodex(BackgroundJob):
                     self.on_update(self.tags())
                 except Exception:
                     pass
+            self._waiting(CHANNEL_SPACING)
             self._wake.wait(CHANNEL_SPACING)
             self._wake.clear()
 

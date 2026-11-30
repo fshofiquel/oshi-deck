@@ -218,6 +218,7 @@ def parse_job_data(data, Message):
 # ------------------------------------------------------------------ the job
 class Tweets(LookupJob):
     name = "Tweets"
+    WATCHDOG_LIMIT = 1200        # one account's read (+ filling a gap) may take a few minutes
     SPACING = 25.0
     IDLE_WAIT = 300
     FAIL_WAIT = 900

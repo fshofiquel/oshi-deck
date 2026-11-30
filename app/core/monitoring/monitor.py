@@ -90,6 +90,8 @@ class Monitor:
 
     # ------------------------------------------------------------------ api
     def start(self):
+        from core.common import watchdog
+        self.beat = watchdog.register("Stream checks", 900)      # a check takes ~20-60 s
         threading.Thread(target=self._loop, name="monitor", daemon=True).start()
 
     def stop(self):
@@ -242,6 +244,7 @@ class Monitor:
     # ----------------------------------------------------------------- loop
     def _loop(self):
         while not self._stop:
+            self.beat.tick("checking followed channels")
             try:
                 self._check()
             except Exception as e:
@@ -253,6 +256,7 @@ class Monitor:
             if self._retry_soon:
                 self._retry_soon = False
                 interval = RETRY_SECONDS
+            self.beat.waiting(interval)
             self._wake.wait(interval)
             self._wake.clear()
 

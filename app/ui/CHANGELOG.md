@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.33.0 - 2026-11-30
+- Road to 2.0, step 2: a watchdog. Every background job (stream checks, Holodex, wiki, profiles, logos, avatars, new channels, tweets, posts, other platforms, X Spaces, backups, update checks, upcoming notifications, window updates) reports its progress; one that stops making progress is noted in the Log, and what every part of the app was doing at that moment is saved to data\logs\hang-....txt - so a freeze can be pinned down right away.
+- Settings > General > Health: each background job's state (waiting / working / stuck), and a button to open the logs folder.
+
 ## 1.32.0 - 2026-11-30
 - Road to 2.0, step 1: page tests. Every page of the app (streams, upcoming, talents, calendar, Posts in every filter, every Settings tab, stream cards, the hover card...) is now drawn with test data - including old data formats - before each release, so a page that would break in the app fails a test instead.
 - Fixed (found by those tests): opening Settings before the stream qualities had loaded broke every Settings tab.

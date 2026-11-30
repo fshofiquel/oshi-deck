@@ -508,13 +508,17 @@ class App:
                 self._ev_thread.start()
 
     def _deliver_events(self):
+        from core.common import watchdog
+        beat = watchdog.register("Window updates", 180)    # each update gives up after EV_TIMEOUT anyway
         while not self.quitting:
             with self._evq_cv:
                 while not self._evq:
+                    beat.waiting(6)
                     self._evq_cv.wait(5)
                     if self.quitting:
                         return
                 name, js = self._evq.popleft()
+            beat.tick(f"sending '{name}' to the window")
             done = threading.Event()
 
             def run(js=js):
@@ -912,8 +916,12 @@ class App:
 
     def _soon_loop(self):
         """Upcoming streams: one notification notify_soon_minutes before they start."""
+        from core.common import watchdog
+        beat = watchdog.register("Upcoming notifications", 600)
         while not self.quitting:
+            beat.waiting(30)
             time.sleep(30)
+            beat.tick("checking upcoming streams")
             try:
                 self._soon_tick()
             except Exception as e:
@@ -1387,6 +1395,10 @@ def main():
         except Exception:
             app.log("app", "warning", "Tray icon unavailable: " + traceback.format_exc(limit=1))
         app.monitor.start()
+        from core.common.watchdog import Watchdog
+        from core.desktop.logfiles import LOG_DIR
+        app.watchdog = Watchdog(app.log, LOG_DIR)
+        app.watchdog.start()
         app.updates.start(api.component_check)
         threading.Thread(target=app._soon_loop, name="notify-soon", daemon=True).start()
         app.holodex.start(app.follows.all, lambda: app.monitor.state()["streams"])

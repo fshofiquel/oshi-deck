@@ -175,9 +175,14 @@ class Backup:
         return None
 
     def start(self):
+        from core.common import watchdog
+        beat = watchdog.register("Backups", 1800)          # a backup with a Drive upload may take a while
+
         def loop():
             while True:
+                beat.waiting(60)
                 time.sleep(60)
+                beat.tick("backup check")
                 try:
                     reason = self.due()
                     if reason:

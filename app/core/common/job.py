@@ -11,11 +11,14 @@ import json
 import threading
 import time
 
+from core.common import watchdog
 from core.common.store import JsonFile, read_json
 
 
 class BackgroundJob:
     name = "job"                 # thread name; also the prefix of error messages
+    WATCHDOG_LIMIT = 600         # seconds without progress (outside a planned wait) = stuck (core/common/watchdog.py)
+    beat = None                  # the watchdog heartbeat, from the moment the thread starts
 
     def __init__(self, cache_file, root="channels", default=None):
         """root: the key the entries live under in the file ({"channels": {...}}); None = the whole
@@ -49,7 +52,16 @@ class BackgroundJob:
 
     # --------------------------------------------------------------- thread
     def _start_thread(self):
+        self.beat = watchdog.register(self.name, self.WATCHDOG_LIMIT)
         threading.Thread(target=self._loop, name=self.name, daemon=True).start()
+
+    def _tick(self, doing=""):
+        if self.beat is not None:
+            self.beat.tick(doing)
+
+    def _waiting(self, seconds):
+        if self.beat is not None:
+            self.beat.waiting(seconds)
 
     def poke(self):
         """Wake the loop up now."""
@@ -57,8 +69,10 @@ class BackgroundJob:
 
     def _sleep(self, seconds):
         """Wait, but wake up early on poke()."""
+        self._waiting(seconds)
         self._wake.wait(seconds)
         self._wake.clear()
+        self._tick()
 
     def _loop(self):
         raise NotImplementedError
@@ -99,6 +113,7 @@ class LookupJob(BackgroundJob):
 
     def _loop(self):
         while True:
+            self._tick("finding what's due")
             try:
                 job = self._next()
             except Exception as e:
@@ -112,6 +127,7 @@ class LookupJob(BackgroundJob):
                 continue
             key, args, label = job
             self.action = f"Looking up {label}"
+            self._tick(self.action)
             self._emit_activity()
             failure = None
             try:
@@ -132,7 +148,9 @@ class LookupJob(BackgroundJob):
             self._emit_activity()
             # a fixed pause (keeps the request rate down even when poke() is called a lot);
             # only the idle wait above wakes up early
-            time.sleep(self.SPACING if entry is not None else self._fail_wait(failure))
+            pause = self.SPACING if entry is not None else self._fail_wait(failure)
+            self._waiting(pause)
+            time.sleep(pause)
 
     def _failed(self, label, error):
         """A lookup raised (subclass hook, e.g. to log it)."""

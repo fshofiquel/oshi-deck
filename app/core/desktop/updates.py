@@ -97,6 +97,9 @@ class UpdateWatch:
         return bool(r.get("ok"))
 
     def _loop(self):
+        from core.common import watchdog
+        beat = watchdog.register("Update checks", 1800)
+        beat.waiting(20)
         time.sleep(20)                            # let the app start first
         if self.state.get("results"):
             self.emit("updates", self.summary())  # today's results right away
@@ -108,7 +111,9 @@ class UpdateWatch:
                     self.log("app", "info", f"Update check: {n} update(s) available" if n else "Update check: everything is up to date")
                 except Exception as e:
                     self.log("app", "warning", f"Update check failed: {e}")
+            beat.waiting(3600)
             time.sleep(3600)
+            beat.tick("update check")
 
     def _save(self):
         with self._lock:

@@ -9,6 +9,7 @@ const SETTINGS_LAYOUT = [
 		["Window", ["Homepage", "Minimize / close", "Windows startup"]],
 		["Updates", ["Components"]],
 		["Backups", ["Backups", "Backup folder", "API keys"]],
+		["Health", ["Background jobs"]],
 	]],
 	["appearance", "Appearance", [
 		["Theme", ["Background", "Accent color"]],
@@ -62,6 +63,8 @@ function extraSettingsRows() {
 			chk("x_auto_like", "Click Like for me (one click, in the background)", "Off by default. If X wants a sign-in or its page changed, the window shows so you can finish it.")),
 		"While in full screen": row("fa-desktop", "While in full screen", "When a game, video or anything else fills the screen (also borderless full screen like mpv's), notifications don't pop up over it.",
 			radios("notify_fullscreen", [["hold", "Hold them", "Shown when you leave full screen - several as one summary"], ["skip", "Don't show them"], ["show", "Show them anyway"]])),
+		"Background jobs": row("fa-heartbeat", "Background jobs", "What the app does in the background. A job that stops making progress is noted in the Log, with the details saved to a file in data\\logs (send it along when reporting a problem).",
+			healthList() + `<div class="bk-row"><button type="button" class="btn btn-default icon-and-text small" data-action="open-logs"><i class="fa fa-folder-open"></i>Open the logs folder</button></div>`),
 		"Tweet feed": row("fa-twitter", "Tweet feed", "Tweets of the talents you follow in Posts, read with your X sign-in (Accounts & keys). Their own tweets, quotes and replies to themselves.",
 			chk("tweets_enabled", "Show tweets in Posts") + chk("tweets_replies", "Also their replies to other people")),
 	};
@@ -184,6 +187,19 @@ ACTIONS["settings-jump"] = el => {
 	sec.scrollIntoView({ behavior: "smooth", block: "center" });
 	sec.classList.remove("set-flash"); void sec.offsetWidth; sec.classList.add("set-flash");
 };
+// Health: loaded when Settings is drawn (at most every 10 s), drawn from what was loaded last
+function healthList() {
+	if (Date.now() - (S._healthAt || 0) > 10000) {
+		S._healthAt = Date.now();
+		api().health().then(h => { S.health = h || []; if (S.route.name === "settings" && !S.settingsQuery) render(false); }).catch(() => {});
+	}
+	const list = S.health || [];
+	if (!list.length) return `<div class="hl-none">Starting...</div>`;
+	const ago = s => s < 90 ? `${s} s` : s < 5400 ? `${Math.round(s / 60)} min` : `${Math.round(s / 3600)} h`;
+	return `<ul class="hl-list">${list.map(j => `<li class="hl-${esc(j.state)}"><i class="fa ${j.state === "stuck" ? "fa-exclamation-triangle" : j.state === "working" ? "fa-cog" : "fa-check-circle"}"></i>
+		<b>${esc(j.name)}</b><span>${j.state === "stuck" ? `stuck for ${ago(j.since)}${j.doing ? " - " + esc(j.doing) : ""}` : j.state === "working" ? (esc(j.doing) || "working") : "waiting for its next round"}</span></li>`).join("")}</ul>`;
+}
+ACTIONS["open-logs"] = () => api().open_logs_folder();
 ACTIONS["settings-search-clear"] = () => { S.settingsQuery = ""; render(false); };
 const _settingsTabAction = ACTIONS["settings-tab"];
 ACTIONS["settings-tab"] = (el, e) => { S.settingsQuery = ""; return _settingsTabAction(el, e); };
