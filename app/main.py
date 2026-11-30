@@ -104,6 +104,8 @@ class App:
         # talents' name logos (Hololive Fan Wiki) for the cards, channel list and profiles
         self.talentlogos = TalentLogos(self.log, self._emit_talent_logos, self.vtwiki)
         self._logos_sent = {}         # key -> logo already sent to the UI (only new ones are sent)
+        from core.sources.clips import TalentMedia
+        self.talent_media_src = TalentMedia(self.holodex)      # clips & songs on the talent page (on demand)
         from core.desktop.oshi import Oshi
         self.oshi = Oshi()                # your oshi: 1-3 stars per talent (core/desktop/oshi.py)
         from core.sources.outfits import Outfits
@@ -876,6 +878,21 @@ class App:
         if len(news) > 3:
             system.notify(f"{len(news)} new outfits", ", ".join(sorted({n.get('talent') or '' for n in news}))[:180], None,
                           f"{system.PROTOCOL}://open/tweets")
+
+    def talent_media(self, key, force=False):
+        """Clips & songs tab of the talent page (core/sources/clips.py) for the talent with this key."""
+        from core.sources import talentpage
+        try:
+            groups = self.talents.groups()
+        except Exception:
+            groups = {}
+        t = talentpage.resolve(groups, str(key or ""))
+        followed = {f"{f.get('provider')}:{f.get('id')}" for f in self.follows.all()}
+        yt = [k.split(":", 1)[1] for k in t["keys"] if k.startswith("youtube:") and k in followed]
+        main_yt = t["main"].split(":", 1)[1] if t["main"].startswith("youtube:") else (yt[0] if yt else None)
+        ordered = ([main_yt] if main_yt else []) + [x for x in yt if x != main_yt]
+        own = [x for x in yt if x != main_yt]                 # their other channels: clips / VODs
+        return self.talent_media_src.get(t["main"], ordered, own, force=bool(force))
 
     def talent_dates(self, start, end):
         """[{key, name, kind: birthday|anniversary|debut, date: "YYYY-MM-DD", years}] in [start, end)."""

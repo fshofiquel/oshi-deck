@@ -44,6 +44,11 @@ class VTuberApi:
         return self._app.outfits.news()
 
 
+    def talent_media(self, key, force=False):
+        """Clips & songs for the talent page (main.py App.talent_media)."""
+        return self._app.talent_media(key, force)
+
+
     def talent_page(self, key):
         """The talent page's data (main.py App.talent_page)."""
         return self._app.talent_page(key)

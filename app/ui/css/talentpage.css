@@ -78,3 +78,20 @@
 .md-quiet, .md-hint { color: var(--text-hint); }
 .mv-talent { display: flex; gap: .4rem; margin: .2rem 0 .5rem; }
 .myday h3 .btn { margin-left: .6rem; vertical-align: middle; }
+.tp-media-top { display: flex; justify-content: flex-end; margin-bottom: -.4rem; }
+.tp-clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: .7rem; margin: .3rem 0 .6rem; }
+.tp-clip { margin: 0; cursor: pointer; border-radius: 8px; overflow: hidden; background: var(--surf-1); border: 1px solid var(--border-1); }
+.tp-clip:hover { border-color: var(--accent); }
+.tp-cthumb { position: relative; aspect-ratio: 16 / 9; background: var(--surf-2); }
+.tp-cthumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tp-cthumb span { position: absolute; right: 5px; bottom: 5px; background: rgba(0, 0, 0, .8); color: #fff; font-size: .72rem; padding: 0 5px; border-radius: 4px; }
+.tp-clip figcaption { padding: .35rem .5rem; font-size: .84rem; color: var(--text-alt); line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.tp-clip figcaption small { display: block; color: var(--text-hint); margin-top: .15rem; }
+.tp-setlist { margin: .2rem 0 .5rem; background: var(--surf-1); border: 1px solid var(--border-1); border-radius: 8px; padding: .4rem .7rem; }
+.tp-setlist summary { cursor: pointer; color: var(--text-alt); }
+.tp-setlist summary small { color: var(--text-hint); margin-left: .3rem; }
+.tp-setlist ol { margin: .4rem 0 .2rem; padding-left: 1.6rem; }
+.tp-setlist li { padding: .15rem .3rem; border-radius: 5px; cursor: pointer; color: var(--text-alt); }
+.tp-setlist li:hover { background: var(--hover-bg); }
+.tp-setlist li small { color: var(--text-hint); }
+.tp-at { font-family: monospace; color: var(--text-hint); margin-right: .3rem; }

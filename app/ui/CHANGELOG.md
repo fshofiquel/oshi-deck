@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.39.0 - 2026-11-30
+- Talent page, new tab **Clips & songs**: their karaoke **setlists** (from Holodex - click a song to play the stream from that moment), **fan clips** in English (clips by fan clipper channels that Holodex links to them), the latest uploads of **their own clip / VOD channels** you follow, and **collabs** on other channels. Everything plays in the app's player. Loaded when you open the tab and kept for 6 hours (Refresh asks again). Fan clips, collabs and setlists need your Holodex key.
+
 ## 1.38.0 - 2026-11-30
 - Multi-stream shortcuts: right-click any live POV of a collab > **Watch all POVs together**; **Watch my live oshi** (on My day and next to Multi-stream when 2+ of your oshi are live - sound on the most-starred one); on a live talent's page **Watch with...** (pick the others) and **Add to the multi-stream** (to one that's playing).
 - Multi-stream remembers your setup: the layout, quality, chat and sound choices you used last are the defaults next time - separately for 2, 3, 4... streams.

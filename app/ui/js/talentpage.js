@@ -131,6 +131,43 @@ function tpPosts(keys) {
 		+ (list.length > shown.length ? `<button type="button" class="btn btn-default icon-and-text small tp-more" data-action="tp-pmore"><i class="fa fa-chevron-down"></i>Show ${Math.min(TP_POSTS_PAGE, list.length - shown.length)} more</button>` : "");
 }
 
+// Clips & songs tab (core/sources/clips.py): setlists with jump-to-song, fan clips (EN), their own clip
+// channels, collabs - asked when the tab opens (kept 6 h by the app); everything plays in the app's player
+function tpMediaLoad(key, force) {
+	if (!force && S.tp.media && S.tp.media.key === key) return;
+	S.tp.media = { key, data: null, loading: true };
+	api().talent_media(key, !!force).then(d => { if (S.tp.media && S.tp.media.key === key) { S.tp.media = { key, data: d || {}, loading: false }; if (S.route.name === "talent") render(false); } })
+		.catch(() => { if (S.tp.media && S.tp.media.key === key) S.tp.media = { key, data: { error: "Couldn't load them" }, loading: false }; });
+}
+function tpDur(s) { s = Math.max(0, Math.round(s || 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); }
+function tpVideoAttrs(v, start) {
+	return `data-action="tp-play" data-vid="${esc(v.video_id)}" data-title="${esc(v.title || "")}" data-channel="${esc(v.channel || "")}"${start ? ` data-start="${start}"` : ""}`;
+}
+function tpVideoTile(v, sub) {
+	return `<figure class="tp-clip" ${tpVideoAttrs(v)} title="${esc(v.title || "")}"><div class="tp-cthumb"><img src="${esc(v.thumb)}" alt="" loading="lazy" referrerpolicy="no-referrer">${v.duration ? `<span>${tpDur(v.duration)}</span>` : ""}</div>
+		<figcaption>${esc(v.title || "")}<small>${esc(sub || "")}${v.date ? ` &middot; ${esc(typeof tweetAgo === "function" ? tweetAgo(v.date) : "")}` : ""}</small></figcaption></figure>`;
+}
+function tpMedia(main) {
+	tpMediaLoad(main, false);
+	const m = S.tp.media;
+	if (!m || m.loading || !m.data) return `<div class="loading-big"><span class="spinner"></span></div>`;
+	const d = m.data;
+	let html = `<div class="tp-media-top"><button type="button" class="btn btn-default icon-and-text small" data-action="tp-media-refresh"><i class="fa fa-refresh"></i>Refresh</button></div>`;
+	if (d.error) html += `<p class="bk-err"><i class="fa fa-exclamation-triangle"></i> ${esc(d.error)}</p>`;
+	if (!d.holodex) html += `<p class="cal-empty"><i class="fa fa-info-circle"></i> Fan clips, collabs and setlists come from Holodex - add your Holodex key in Settings &rsaquo; Accounts &amp; keys.</p>`;
+	if ((d.setlists || []).length) {
+		html += `<h3 class="tp-h">Songs <small>setlists from Holodex - click a song to play from there</small></h3>` + d.setlists.map(sl =>
+			`<details class="tp-setlist" ${d.setlists.indexOf(sl) === 0 ? "open" : ""}><summary><b>${esc(sl.title)}</b> <small>${esc(typeof tweetAgo === "function" ? tweetAgo(sl.date) : "")} &middot; ${sl.songs.length} songs</small></summary>
+			<ol>${sl.songs.map(s => `<li ${tpVideoAttrs(sl, s.start)}><span class="tp-at">${tpDur(s.start)}</span> <b>${esc(s.name)}</b>${s.artist ? ` <small>${esc(s.artist)}</small>` : ""}</li>`).join("")}</ol></details>`).join("");
+	}
+	if ((d.clips || []).length) html += `<h3 class="tp-h">Fan clips <small>English, from Holodex</small></h3><div class="tp-clips">${d.clips.map(v => tpVideoTile(v, v.channel)).join("")}</div>`;
+	for (const o of d.own || []) html += `<h3 class="tp-h">${esc(o.channel || "Their clip channel")} <small>latest uploads</small></h3><div class="tp-clips">${o.videos.map(v => tpVideoTile(Object.assign({ channel: o.channel }, v), "")).join("")}</div>`;
+	if ((d.collabs || []).length) html += `<h3 class="tp-h">Collabs <small>on other channels, from Holodex</small></h3><div class="tp-clips">${d.collabs.map(v => tpVideoTile(v, v.channel)).join("")}</div>`;
+	if (!(d.setlists || []).length && !(d.clips || []).length && !(d.own || []).length && !(d.collabs || []).length && d.holodex && !d.error)
+		html += `<p class="cal-empty">Nothing found yet.</p>`;
+	return html;
+}
+
 // Streams tab: upcoming + the last 60 days, per account if they have several, by day, 30 past streams at a time
 const TP_PAGE = 30;
 function tpDayKey(ts) { const d = new Date((ts || 0) * 1000); return d.getFullYear() + "-" + d.getMonth() + "-" + d.getDate(); }
@@ -249,7 +286,7 @@ function tpMarkOutfitsSeen(d) {
 	try { localStorage.setItem("outfitsSeen", JSON.stringify([...seen].slice(-3000))); } catch (e) { /* storage blocked */ }
 }
 
-const TP_TABS = [["streams", "Streams"], ["posts", "Posts"], ["about", "About"]];
+const TP_TABS = [["streams", "Streams"], ["posts", "Posts"], ["clips", "Clips & songs"], ["about", "About"]];
 
 function renderTalent(p) {
 	const key = p.key || "";
@@ -267,7 +304,7 @@ function renderTalent(p) {
 	const notFollowed = d && !d.followed;
 	const dot = id => id === "about" && tab !== "about" && tpOutfitsNew(d) ? ` <span class="tp-dot" title="New outfit"></span>` : "";
 	const tabs = `<ul class="sub-menu tp-tabs">${TP_TABS.map(([id, label]) => `<li class="${id === tab ? "active" : ""}" data-action="tp-tab" data-tab="${id}">${esc(label)}${dot(id)}</li>`).join("")}</ul>`;
-	const body = tab === "about" ? tpAbout(main, keys, d) : tab === "posts" ? tpPosts(keys) : tpStreams(keys, d);
+	const body = tab === "about" ? tpAbout(main, keys, d) : tab === "posts" ? tpPosts(keys) : tab === "clips" ? tpMedia(main) : tpStreams(keys, d);
 	if (tab === "about" && d) setTimeout(() => tpMarkOutfitsSeen(d), 3000);      // seen once About was open a moment
 	return `<div class="talent-page">${tpHeader(main, keys, d, name, f)}
 		${notFollowed ? `<p class="tp-notfollowed"><i class="fa fa-info-circle"></i> You don't follow ${esc(name)} (any more).</p>` : ""}
@@ -283,6 +320,13 @@ ROUTES["profile"] = function (p) {
 
 Object.assign(ACTIONS, {
 	"open-talent": el => { const k = el.dataset.key; if (k) go("talent", { key: typeof canonicalKey === "function" ? canonicalKey(k) : k }); },
+	"tp-play": el => {
+		const vid = el.dataset.vid;
+		if (!vid) return;
+		launch({ key: "youtube:" + vid, provider: "youtube", status: "video", video_id: vid, url: "https://www.youtube.com/watch?v=" + vid,
+			channel: el.dataset.channel || "", title: el.dataset.title || "" }, null, el.dataset.start ? +el.dataset.start : undefined);
+	},
+	"tp-media-refresh": () => { const k = S.tp.media && S.tp.media.key; if (k) { tpMediaLoad(k, true); render(false); } },
 	"tp-psrc": el => { S.tp.posts = { src: el.dataset.src || "", shown: TP_POSTS_PAGE }; render(false); },
 	"tp-pmore": () => { const st = S.tp.posts || { src: "", shown: TP_POSTS_PAGE }; st.shown += TP_POSTS_PAGE; S.tp.posts = st; render(false); },
 	"tp-sf": el => { S.tp.streams = { only: el.dataset.key || "", shown: TP_PAGE }; render(false); },

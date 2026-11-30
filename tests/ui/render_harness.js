@@ -149,7 +149,7 @@ code += `
 			["still loading", null]];
 		for (const [label, data] of cases) {
 			const key = data ? data.main : yt1;
-			for (const tab of ["streams", "posts", "about"]) {
+			for (const tab of ["streams", "posts", "clips", "about"]) {
 				S.tp = { key, data, loading: !data, postsAsked: true };
 				S.route = { name: "talent", params: { key, tab } };
 				draw("talent page (" + label + "), " + tab, () => ROUTES.talent({ key, tab }));
@@ -216,6 +216,19 @@ code += `
 		expect("Posts: author name + avatar open the talent page", /class="fd-name" data-action="open-talent"/.test(fo));
 		if (seenAtStart5 === null) localStorage.removeItem("postsSeenIds"); else localStorage.setItem("postsSeenIds", seenAtStart5);
 		S.feed.active = activeAtStart5;
+		// Clips & songs tab: setlists (jump links), fan clips, own clip channel, collabs; no key note
+		S.tp = { key: yt1, data: full, loading: false, postsAsked: true, media: { key: yt1, loading: false, data: { holodex: true, error: "",
+			setlists: [{ video_id: "k1", title: "Karaoke <b>", date: now - 86400, songs: [{ name: "Song <i>", artist: "Artist", start: 754, end: 900 }] }],
+			clips: [{ video_id: "c1", title: "funny [ENG SUB]", channel: "Clipper", duration: 125, date: now - 3600, thumb: "t.jpg" }],
+			own: [{ channel_id: "UCv", channel: "Peko VODs", videos: [{ video_id: "v1", title: "VOD 1", date: now - 7200, thumb: "v.jpg" }] }],
+			collabs: [{ video_id: "x1", title: "collab", channel: "Marine", date: now - 9000, thumb: "x.jpg" }] } } };
+		S.route = { name: "talent", params: { key: yt1, tab: "clips" } };
+		const cl = ROUTES.talent({ key: yt1, tab: "clips" });
+		expect("clips tab: setlist songs jump to their time, escaped", cl.includes('data-start="754"') && cl.includes("12:34") && cl.includes("Song &lt;i&gt;") && cl.includes("Karaoke &lt;b&gt;"));
+		expect("clips tab: fan clips, own clip channel, collabs", cl.includes("Fan clips") && cl.includes("Peko VODs") && cl.includes("Collabs") && cl.includes("2:05"));
+		S.tp.media = { key: yt1, loading: false, data: { holodex: false, error: "", setlists: [], clips: [], own: [], collabs: [] } };
+		const nk = ROUTES.talent({ key: yt1, tab: "clips" });
+		expect("clips tab without a Holodex key: says where to add it", nk.includes("add your Holodex key"));
 		// Streams tab: account chips, filter, 30 at a time, summary, day headers
 		const many = Object.assign({}, full, { history: Array.from({ length: 45 }, (_, i) => ({ key: "youtube:h" + i, provider: i % 3 ? "youtube" : "twitch",
 			video_id: "h" + i, channel_key: i % 3 ? yt1 : "twitch:110059426", channel: "Pekora", title: "stream " + i, status: "ended",
