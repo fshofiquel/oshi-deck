@@ -115,9 +115,18 @@ const ACTIONS = {
 		try { localStorage.setItem("channelGroups", S.channelGroups ? "1" : "0"); } catch (e) { /* private mode */ }
 		render(false);
 	},
-	"cycle-channel-sort": () => {
-		const order = ["status", "name", "added"];
-		S.channelSort = order[(order.indexOf(S.channelSort) + 1) % order.length];
+	// the Talents column headers: another column sorts by it, the same one again reverses it
+	"channel-sort": el => {
+		const by = el.dataset.sort;
+		if (S.channelSort === by) S.channelSortRev = !S.channelSortRev;
+		else { S.channelSort = by; S.channelSortRev = false; }
+		render(false);
+	},
+	// fold / unfold a company-generation group of the Talents list (remembered)
+	"toggle-talent-group": el => {
+		const f = talentFolded(), id = el.dataset.id;
+		if (f.has(id)) f.delete(id); else f.add(id);
+		try { localStorage.setItem("talentGroupsFolded", JSON.stringify([...f])); } catch (e) { /* private mode */ }
 		render(false);
 	},
 	"launch": el => {

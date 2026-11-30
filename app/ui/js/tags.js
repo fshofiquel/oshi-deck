@@ -126,9 +126,9 @@ addHook("streamItem", (html, s) => {
 	return fillSlot(html, "extra", chips);
 });
 addHook("channelItem", (html, c, opts) => {
-	// grouped Followed Channels page: org + group are the section headings
-	const grouped = S.route.name === "user.followedChannels" && S.channelGroups && !(opts && opts.search);
-	const chips = tagChips(channelTags(c).filter(t => !grouped || t.kind === "topic" || t.kind === "lang"));
+	// the Talents row: org + group are its Company column, so only the language chips go after it
+	if (!(opts && opts.search)) return fillSlot(html, "tags", tagChips(channelTags(c).filter(t => t.kind === "topic" || t.kind === "lang")));
+	const chips = tagChips(channelTags(c));
 	return chips ? html.replace("</header>", () => "</header>" + chips) : html;
 });
 

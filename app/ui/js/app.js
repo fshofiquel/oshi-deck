@@ -218,6 +218,10 @@ document.addEventListener("keydown", e => {
 		ACTIONS["confirm-launch"]();
 	} else if (e.key === "Enter" && typeof wizEnter === "function" && wizEnter(e)) {
 		e.preventDefault();                           // setup wizard: Enter = Next
+	} else if (e.key === "Enter" && e.target.dataset && e.target.dataset.action && e.target.getAttribute("tabindex") !== null
+		&& !["BUTTON", "A", "INPUT", "SELECT", "TEXTAREA"].includes(e.target.tagName) && !e.target.closest(".check-box, .radio-item")) {
+		e.preventDefault();                           // a focused row / tile / tab (Talents rows, Home tiles...): Enter = click
+		e.target.click();
 	} else if (e.key === "Escape") {                 // closes the top-most thing only
 		if ($$(".context-menu").length) hideContextMenu();
 		else if (typeof wizActive === "function" && wizActive()) wizEscape();

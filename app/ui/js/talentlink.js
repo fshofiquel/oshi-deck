@@ -61,16 +61,25 @@ function mergeTalents(list) {
 	return out;
 }
 
-function platformRow(c) {
-	const key = followKey(c);
-	const live = S.monitor.streams.find(s => s.channel_key === key && s.status === "live");
-	const up = !live && S.monitor.streams.find(s => s.channel_key === key && s.status === "upcoming");
-	const state = live ? `<span class="tp-live"><i class="fa fa-circle"></i> Live</span>`
-		: up ? `<span class="tp-up"><i class="fa fa-calendar"></i> ${esc(timeUntil(up.scheduled_at))}</span>` : `<span class="tp-off">offline</span>`;
-	return `<div class="talent-platform" data-action="tp-open" data-key="${esc(key)}" title="${esc(c.name || "")}"
-		data-context="channel" data-provider="${esc(c.provider)}" data-id="${esc(c.id)}" data-name="${esc(c.name || "")}"
-		data-handle="${esc(c.handle || "")}" data-avatar="${esc(c.avatar || "")}">
-		${platIcon(c.provider)}<span class="tp-name">${esc(c.handle || c.name || c.id)}</span>${state}</div>`;
+// Talents row: the other channels of the talent (live dot, click = watch / open, right-click = the channel menu), their X account,
+// and the accounts found on their pages that you don't follow (a "+" icon: click = Follow it too)
+function accountIcons(c) {
+	const group = [c, ...(c._linked || [])];
+	const keys = group.map(followKey);
+	let out = "";
+	for (const l of group.slice(1)) {
+		const key = followKey(l);
+		const live = S.monitor.streams.some(s => s.channel_key === key && s.status === "live");
+		out += `<span class="cr-acc talent-platform ${live ? "live" : ""}" data-action="tp-open" data-key="${esc(key)}" title="${esc(providerName(l.provider))}: ${esc(l.handle || l.name || l.id)}${live ? " - live now" : ""}"
+			data-context="channel" data-provider="${esc(l.provider)}" data-id="${esc(l.id)}" data-name="${esc(l.name || "")}" data-handle="${esc(l.handle || "")}" data-avatar="${esc(l.avatar || "")}">${platIcon(l.provider)}</span>`;
+	}
+	const xh = keys.map(k => S.talentAccounts.x[k]).find(Boolean);
+	if (xh) out += `<span class="cr-acc extra" data-action="open-url" data-url="${esc("https://x.com/" + xh)}" title="Their X account: @${esc(xh)}">${platIcon("x")}</span>`;
+	for (const f of S.talentAccounts.found || []) {
+		if (!keys.includes(f.from_key)) continue;
+		out += `<span class="cr-acc extra notfollowed" data-action="nc-follow" data-key="${esc(f.key)}" title="${esc(providerName(f.provider))}: ${esc(f.handle || f.channel_id || f.url)} - click to follow it too">${platIcon(f.provider)}</span>`;
+	}
+	return out;
 }
 // their X account and the accounts found on their pages that you don't follow (Follow button)
 function extraRows(keys) {
@@ -93,16 +102,13 @@ addHook("channelItem", (html, c, opts) => {
 	const local = c && S.avatars[key];
 	if (local && c.avatar) html = html.replace(`<img src="${esc(c.avatar)}"`, () => `<img src="${esc(local)}"`);
 	const grad = c && (S.graduated[key] || (c._linked || []).map(x => S.graduated[followKey(x)]).find(Boolean));
-	if (grad) html = html.replace(/<\/header>/, () => `<span class="grad-badge" title="${esc(grad)} - not checked any more (right-click > Mark as active)"><i class="fa fa-graduation-cap"></i> Graduated</span></header>`);
-	// every account of the talent: followed channels (live status), their X, found accounts to follow
+	const badge = grad ? `<span class="grad-badge" title="${esc(grad)} - not checked any more (right-click > Mark as active)"><i class="fa fa-graduation-cap"></i> Graduated</span>` : "";
 	if (c && !(opts && opts.search)) {
-		const group = [c, ...(c._linked || [])];
-		const extra = extraRows(group.map(followKey));
-		if (group.length > 1 || extra) {
-			const rows = group.map(platformRow).join("") + extra;
-			html = html.replace(/(<div class="text">[\s\S]*?<\/header>)/, (m) => m + `<div class="talent-platforms">${rows}</div>`);
-		}
+		// the Talents row: Graduated replaces the status text (the row is dimmed); the talent's other accounts are icons after its own
+		if (grad) html = fillSlot(html.replace('class="channel-item channel-row', m => m + " is-grad"), "status", badge);
+		return fillSlot(html, "accounts", accountIcons(c));
 	}
+	if (grad) html = html.replace(/<\/header>/, () => badge + "</header>");
 	return html;
 });
 

@@ -172,7 +172,57 @@ function filterChipsBase() {
 }
 
 function channelItem(c, opts = {}) { return runHooks("channelItem", channelItemBase(c, opts), c, opts); }
-function channelItemBase(c, opts = {}) {
+// the company (Holodex org, else the VTuber wiki's) and the generation / group of a talent: the Company column + the group headings
+function talentInfo(c) {
+	const key = followKey(c);
+	const org = orgOf({ provider: c.provider, channel_id: c.id, channel_key: key }, S.wiki[key] || null) || "";
+	return { org, g: c.provider === "youtube" ? channelGroup(c.id) : null };
+}
+// search results keep the card (channelCardBase); the Talents page is one line per talent (channelRowBase)
+function channelItemBase(c, opts = {}) { return opts.search ? channelCardBase(c, opts) : channelRowBase(c, opts); }
+// One line per talent. The channelItem hooks fill the slots (<!--/name--> etc.): tags.js -> tags, talentlink.js -> status
+// (Graduated) + accounts (linked / X / found), oshi.js -> oshi. talents.js swaps the text of the name link for the logo.
+function channelRowBase(c, opts = {}) {
+	const key = followKey(c);
+	const keys = [key, ...((c._linked || []).map(followKey))];       // a talent with several channels: live / upcoming on any of them
+	const st = opts.status || S.monitor.channel_status[key] || "unknown";
+	const mine = s => keys.includes(s.channel_key);
+	const live = S.monitor.streams.find(s => mine(s) && s.status === "live");
+	const up = S.monitor.streams.filter(s => mine(s) && s.status === "upcoming").sort((a, b) => (a.scheduled_at || 0) - (b.scheduled_at || 0))[0];
+	const titleOf = s => s && s.title ? `<span class="cr-title" title="${esc(s.title)}">${esc(s.title)}</span>` : "";
+	let status;
+	if (live) {
+		status = `<span class="cr-live" data-action="tp-open" data-key="${esc(live.channel_key)}" title="Watch the live stream"><i class="fa fa-circle live-dot"></i>LIVE</span>`
+			+ `<span class="cr-uptime" title="Online since ${esc(fmtDate(live.started_at))}">${hoursFromNow(live.started_at)}</span>${titleOf(live)}`;
+	} else if (up) {
+		status = `<span class="cr-up" title="${esc(fmtFullDate(up.scheduled_at))} (${esc(timeUntil(up.scheduled_at))})"><i class="fa fa-clock-o"></i> ${esc(fmtDate(up.scheduled_at))}</span>${titleOf(up)}`;
+	} else if (st === "gone") {
+		status = `<span class="cr-off"><i class="fa fa-ban"></i> Channel no longer exists</span>`;
+	} else if (st === "unknown" || st === "error") {
+		status = `<span class="cr-off">${st === "error" ? "Check failed" : "Not checked yet"}</span>`;
+	} else {
+		status = `<span class="cr-off">Offline</span>`;
+	}
+	const { org, g } = talentInfo(c);
+	const company = org || g ? `<span class="cr-org">${esc(org || "")}</span>${g ? `<span class="cr-gen">${org ? " &middot; " : ""}${esc(g.label)}</span>` : ""}` : `<span class="cr-gen">&mdash;</span>`;
+	const real = c.added && !c.imported;
+	const since = real ? new Date(c.added * 1000).toLocaleDateString([], { month: "short", year: "numeric" }) : "Imported";
+	const sinceTip = real ? fmtFullDate(c.added) : "No real follow date (came in with an import)";
+	const name = c.name || c.handle || c.id;
+	const av = c.avatar ? `<img src="${esc(c.avatar)}" alt="" data-fallback="logo" data-icon="${providerIcon(c.provider)}" loading="lazy">` : `<span class="cr-av-l">${esc(String(name).slice(0, 1).toUpperCase() || "?")}</span>`;
+	const own = `<span class="cr-acc ${live && live.channel_key === key ? "live" : ""}" title="${esc(providerName(c.provider))}: ${esc(c.handle || c.name || c.id)}">${platIcon(c.provider)}</span>`;
+	return `<li class="channel-item channel-row ${live ? "is-live" : ""}" data-provider="${esc(c.provider)}" data-id="${esc(c.id)}" data-handle="${esc(c.handle || "")}"
+			data-name="${esc(c.name)}" data-avatar="${esc(c.avatar || "")}" data-context="channel" data-action="open-channel" tabindex="0">
+		<span class="cr-av">${av}${live ? `<span class="live-ring"></span>` : ""}</span>
+		<div class="cr-name" title="${esc(name)}"><a data-action="open-channel">${esc(name)}</a><!--/name--></div>
+		<div class="cr-co">${company}<!--/tags--></div>
+		<div class="cr-status"><span class="cr-st">${status}</span><!--/status--></div>
+		<div class="cr-since" title="${esc(sinceTip)}">${esc(since)}</div>
+		<div class="cr-accs">${own}<!--/accounts--></div>
+		<div class="cr-oshi"><!--/oshi--></div>
+	</li>`;
+}
+function channelCardBase(c, opts = {}) {
 	const key = followKey(c);
 	const st = opts.status || S.monitor.channel_status[key] || "unknown";
 	const live = S.monitor.streams.find(s => s.channel_key === key && s.status === "live");

@@ -53,44 +53,71 @@ function renderFollowedUpcoming() {
 		${filterChips()}${checkingLine()}${body}`;
 }
 
-function renderFollowedChannels() {
-	const rank = c => {
-		// a talent with several channels (js/talentlink.js): live / upcoming on any of them counts
-		const ks = [followKey(c), ...((c._linked || []).map(followKey))];
-		if (S.monitor.streams.some(s => ks.includes(s.channel_key) && s.status === "live")) return 0;
-		if (S.monitor.streams.some(s => ks.includes(s.channel_key) && s.status === "upcoming")) return 1;
-		return 2;
+// the Talents list: sorted with the column headers (S.channelSort: status / name / company / added, S.channelSortRev = reversed)
+const CHANNEL_SORTS = { name: "Name", company: "Company", status: "Status", added: "Followed since" };
+const CHANNEL_SORT_DESC = { added: true };          // newest first is this column's natural order (arrow down)
+function channelRank(c) {
+	// a talent with several channels (js/talentlink.js): live / upcoming on any of them counts
+	const ks = [followKey(c), ...((c._linked || []).map(followKey))];
+	if (S.monitor.streams.some(s => ks.includes(s.channel_key) && s.status === "live")) return 0;
+	if (S.monitor.streams.some(s => ks.includes(s.channel_key) && s.status === "upcoming")) return 1;
+	return 2;
+}
+function companySortKey(c) {
+	const { org, g } = talentInfo(c);
+	return (!org ? "2" : /independent/i.test(org) ? "1" : "0") + org.toLowerCase() + "|" + (g ? g.sort : "~");
+}
+function sortChannels(list) {
+	const by = CHANNEL_SORTS[S.channelSort] ? S.channelSort : "status";
+	const nm = (a, b) => (a.name || "").localeCompare(b.name || "");
+	const cmp = by === "added" ? (a, b) => (b.added || 0) - (a.added || 0) || nm(a, b)
+		: by === "name" ? nm
+		: by === "company" ? (a, b) => { const x = companySortKey(a), y = companySortKey(b); return x < y ? -1 : x > y ? 1 : nm(a, b); }
+		: (a, b) => channelRank(a) - channelRank(b) || nm(a, b);
+	const out = list.slice().sort(cmp);
+	return S.channelSortRev ? out.reverse() : out;
+}
+function channelHead() {
+	const by = CHANNEL_SORTS[S.channelSort] ? S.channelSort : "status";
+	const col = k => {
+		const on = by === k, desc = !!CHANNEL_SORT_DESC[k] !== !!S.channelSortRev;
+		return `<button type="button" class="ch-col ch-${k} ${on ? "on" : ""}" data-action="channel-sort" data-sort="${k}" title="Sort by ${esc(CHANNEL_SORTS[k].toLowerCase())}${on ? " (click again to reverse)" : ""}">${CHANNEL_SORTS[k]}${on ? `<i class="fa fa-caret-${desc ? "down" : "up"}"></i>` : ""}</button>`;
 	};
+	return `<div class="channel-head" role="group" aria-label="Sort the talents"><span></span>${col("name")}${col("company")}${col("status")}${col("added")}<span class="ch-accs">Accounts</span><span></span></div>`;
+}
+// the groups you folded (localStorage "talentGroupsFolded": ids of company | generation)
+function talentFolded() {
+	if (!S._tgFolded) {
+		let a = [];
+		try { a = JSON.parse(localStorage.getItem("talentGroupsFolded") || "[]"); } catch (e) { /* none */ }
+		S._tgFolded = new Set(Array.isArray(a) ? a : []);
+	}
+	return S._tgFolded;
+}
+
+function renderFollowedChannels() {
 	let list = filtered(S.follows);
-	list = mergeTalents(list);     // one entry per talent
-	if (S.channelSort === "added") list = list.slice().sort((a, b) => (b.added || 0) - (a.added || 0));
-	else if (S.channelSort === "name") list = list.slice().sort((a, b) => (a.name || "").localeCompare(b.name || ""));
-	else list = list.slice().sort((a, b) => rank(a) - rank(b) || (a.name || "").localeCompare(b.name || ""));
-	const sortTitles = { status: "live first", name: "name", added: "date followed" };
-	const sortBtn = `<button type="button" class="btn btn-default" data-action="cycle-channel-sort" title="Sort by: ${sortTitles[S.channelSort]}"><i class="fa fa-sort"></i></button>`;
+	list = sortChannels(mergeTalents(list));     // one entry per talent
 	const groupBtn = `<button type="button" class="btn ${S.channelGroups ? "btn-primary active" : "btn-default"}" data-action="toggle-channel-groups" title="${S.channelGroups ? "Grouped by company and generation - click for one list" : "Group by company and generation"}"><i class="fa fa-sitemap"></i></button>`;
 	const addBtn = `<button type="button" class="btn btn-default" data-action="goto" data-route="settings" data-tab="channels" title="Add / import channels"><i class="fa fa-plus"></i></button>`;
 	return `<header><h2>Talents</h2>${headlineTotals(list.length)}
-		${quickBar(sortBtn + groupBtn + addBtn + settingsCog("channels", "Settings: channels (add, import, blocked)"))}</header>
+		${quickBar(groupBtn + addBtn + settingsCog("channels", "Settings: channels (add, import, blocked)"))}</header>
 		${filterChips()}${checkingLine()}
-		${list.length && S.channelGroups ? groupedChannels(list)
-		: list.length ? `<ul class="content-list channels">${list.map(c => channelItem(c)).join("")}</ul>`
+		${list.length ? channelHead() + (S.channelGroups ? groupedChannels(list) : `<ul class="content-list channels rows">${list.map(c => channelItem(c)).join("")}</ul>`)
 		: `<p>The returned list of followed channels is empty.</p>
 		<ul class="list-empty"><li><a data-action="goto" data-route="settings" data-tab="channels"><i class="fa fa-caret-right"></i>Import or add channels</a></li></ul>`}`;
 }
 
 // Followed Channels by company (Holodex org, else the VTuber wiki's) and group / generation (Holodex,
-// in Holodex's order); inside each section the list keeps the order of the sort button
+// in Holodex's order): one heading per company + generation (click = fold it); inside, the order of the column headers
 function groupedChannels(list) {
 	const orgs = new Map();
 	for (const c of list) {
-		const key = followKey(c);
-		const org = orgOf({ provider: c.provider, channel_id: c.id, channel_key: key }, S.wiki[key] || null) || "";
+		const { org, g } = talentInfo(c);
 		const ok = org.toLowerCase();
 		if (!orgs.has(ok)) orgs.set(ok, { name: org, groups: new Map(), n: 0 });
 		const o = orgs.get(ok);
 		if (!ORG_STYLES[o.name] && ORG_STYLES[org]) o.name = org;      // "hololive" (wiki) + "Hololive" (Holodex)
-		const g = c.provider === "youtube" ? channelGroup(c.id) : null;
 		const gk = g ? g.key : "";
 		if (!o.groups.has(gk)) o.groups.set(gk, { g, items: [] });
 		o.groups.get(gk).items.push(c);
@@ -98,12 +125,19 @@ function groupedChannels(list) {
 	}
 	const rank = name => !name ? 2 : /independent/i.test(name) ? 1 : 0;      // companies, independents, the rest
 	const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
-	return [...orgs.values()].sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name)).map(o => {
+	const flip = S.channelSort === "company" && S.channelSortRev;
+	const folded = talentFolded();
+	const sections = [...orgs.values()].sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
+	if (flip) sections.reverse();
+	return sections.map(o => {
 		const groups = [...o.groups.values()].sort((a, b) => (!a.g) - (!b.g) || (a.g && b.g ? byCode(a.g.sort, b.g.sort) : 0));
-		const heads = groups.some(x => x.g);
-		return `<section class="org-section"><h3 class="org-head">${esc(o.name || "Other channels")} <small>${o.n}</small></h3>
-			${groups.map(x => `${heads ? `<h4 class="group-head" ${x.g && x.g.label !== x.g.value ? `title="Holodex: ${esc(x.g.value)}"` : ""}>${esc(x.g ? x.g.label : "No group")} <small>${x.items.length}</small></h4>` : ""}
-			<ul class="content-list channels">${x.items.map(c => channelItem(c)).join("")}</ul>`).join("")}</section>`;
+		if (flip) groups.reverse();
+		return groups.map(x => {
+			const id = `${o.name.toLowerCase()}|${x.g ? x.g.key : ""}`, off = folded.has(id);
+			const label = (o.name || "Other channels") + (x.g ? " \u00b7 " + x.g.label : "");
+			return `<section class="org-section tg-section ${off ? "folded" : ""}"><h3 class="tg-head"><button type="button" class="tg-btn" data-action="toggle-talent-group" data-id="${esc(id)}" aria-expanded="${off ? "false" : "true"}" title="${off ? "Show" : "Fold"} ${esc(label)}${x.g && x.g.label !== x.g.value ? ` (Holodex: ${esc(x.g.value)})` : ""}"><i class="fa fa-caret-${off ? "right" : "down"}"></i><span class="tg-name">${esc(label)}</span><small>${x.items.length}</small></button></h3>
+			${off ? "" : `<ul class="content-list channels rows">${x.items.map(c => channelItem(c)).join("")}</ul>`}</section>`;
+		}).join("");
 	}).join("");
 }
 

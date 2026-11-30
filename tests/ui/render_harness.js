@@ -520,6 +520,62 @@ code += `
 		results.push(streamsAll === streamsBefore || S.filter !== "all" ? { name: "Oshi only stays on the Talents list", ok: true } : { name: "Oshi only stays on the Talents list", ok: false, err: "Streams filtered too" });
 		results.push((only.match(/class="channel-item/g) || []).length < (tl.match(/class="channel-item/g) || []).length || !key
 			? { name: "talents: Oshi only filters", ok: true } : { name: "talents: Oshi only filters", ok: false, err: "nothing filtered" });
+		// the Talents list as one line per talent: every hook's information in its column, column sort, folding, search keeps the card
+		{
+			const yt1 = "youtube:UCaaaaaaaaaaaaaaaaaaaaaa", yt2 = "youtube:UCbbbbbbbbbbbbbbbbbbbbbb";
+			const keep = { g: S.graduated, l: S.talentLogos, tm: S.talentMap, tg: S.talentGroups, ta: S.talentAccounts, cg: S.channelGroups, cs: S.channelSort, cr: S.channelSortRev, fold: S._tgFolded, on: S.oshiOnly, route: S.route, oshi: S.oshi };
+			const T = (name, cond) => results.push(cond ? { name: "talents row: " + name, ok: true } : { name: "talents row: " + name, ok: false, err: "not as expected" });
+			const names = html => [...html.matchAll(/<li class="channel-item[^>]*?data-name="([^"]*)"/g)].map(m => m[1]);
+			const redraw = () => { S.route = { name: "user.followedChannels", params: {} }; return drawPage("user.followedChannels", {}); };
+			try {
+				S.route = { name: "user.followedChannels", params: {} };
+				S.oshiOnly = false; S.channelGroups = false; S.channelSort = "status"; S.channelSortRev = false; S._tgFolded = new Set();
+				S.oshi = { [yt1]: 2 };
+				S.graduated = { [yt2]: "Graduated (2025-01-01)" };
+				S.talentLogos = { [yt1]: { src: "logo-pekora.png", light: false } };
+				S.talentGroups = { [yt1]: [yt1, "twitch:110059426"] }; S.talentMap = { [yt1]: yt1, "twitch:110059426": yt1 };
+				S.talentAccounts = { x: { [yt1]: "usadapekora" }, found: [{ provider: "kick", key: "kick:found1", from_key: yt1, handle: "found1", url: "https://kick.com/found1" }] };
+				const page = redraw();
+				const row = n => (page.split("<li ").find(x => x.includes('data-name="' + n + '"')) || "");
+				const pek = row("Pekora Ch. 兎田ぺこら"), kro = row("Kronii Ch."), vod = row("Bao The Whale VODs");
+				T("column headers (Name / Company / Status / Followed since) drive the sort", ["name", "company", "status", "added"].every(k => page.includes('data-action="channel-sort" data-sort="' + k + '"')) && !page.includes("cycle-channel-sort"));
+				T("one line with the six cells + the context-menu data", ["cr-name", "cr-co", "cr-status", "cr-since", "cr-accs", "cr-oshi"].every(c => pek.includes('class="' + c)) && pek.includes('data-context="channel"') && pek.includes('data-handle="@usadapekora"') && pek.includes('data-action="open-channel"') && pek.includes('tabindex="0"'));
+				T("company + generation in the Company column (also with grouping off)", pek.includes("Hololive") && pek.includes("JP 3rd gen"));
+				T("live: red ring, LIVE pill, uptime, title", pek.includes("live-ring") && pek.includes("cr-live") && pek.includes("cr-uptime") && pek.includes("Minecraft"));
+				T("not checked yet", vod.includes("Not checked yet"));
+				T("followed since: month + year, Imported without a date", /cr-since" title="[^"]*">[A-Za-z]{3,}\\.? \\d{4}</.test(pek) && /cr-since"[^>]*>Imported</.test(vod));
+				T("talent logo replaces the name text", /<a data-action="open-channel"><img class="talent-logo/.test(pek) && pek.includes("logo-pekora.png"));
+				T("graduated: dimmed row + Graduated in the status cell", kro.includes("is-grad") && kro.includes("grad-badge") && !pek.includes("grad-badge"));
+				T("linked channel, X account and found account as icons", pek.includes('data-action="tp-open" data-key="twitch:110059426"') && pek.includes("https://x.com/usadapekora") && pek.includes('data-action="nc-follow" data-key="kick:found1"') && !pek.includes("talent-platforms"));
+				T("oshi stars sit in the oshi cell", /class="cr-oshi"><span class="ci-oshi/.test(pek) && pek.includes('data-action="oshi-set"'));
+				// column sort: a click sorts, the same click again reverses; the arrow follows
+				const click = k => { try { ACTIONS["channel-sort"]({ dataset: { sort: k } }); } catch (e) { S.channelSort === k ? S.channelSortRev = !S.channelSortRev : (S.channelSort = k, S.channelSortRev = false); } return redraw(); };
+				const byName = click("name"), nameRev = click("name");
+				T("sort by name, again = reverse, arrow", S.channelSort === "name" && JSON.stringify(names(byName)) === JSON.stringify(names(byName).slice().sort((a, b) => a.localeCompare(b))) && JSON.stringify(names(nameRev)) === JSON.stringify(names(byName).slice().reverse()) && /ch-name on[^>]*>Name<i class="fa fa-caret-down"/.test(nameRev) && /ch-name on[^>]*>Name<i class="fa fa-caret-up"/.test(byName));
+				const byAdded = click("added");
+				T("sort by followed since: newest first, arrow down", names(byAdded).indexOf("Kronii Ch.") < names(byAdded).indexOf("Pekora Ch. 兎田ぺこら") && /ch-added on[^>]*>Followed since<i class="fa fa-caret-down"/.test(byAdded));
+				const byCo = click("company");
+				T("sort by company + status keep the same talents", S.channelSort === "company" && names(byCo).length === names(byAdded).length && names(click("status"))[0] !== undefined);
+				// folding
+				S.channelGroups = true; S.channelSort = "status"; S.channelSortRev = false;
+				const open = redraw(), rows = (open.match(/<li class="channel-item/g) || []).length;
+				const id = (open.match(/data-action="toggle-talent-group" data-id="([^"]*)"/) || [])[1];
+				T("grouped: one heading per company + generation with a count and a caret", /class="tg-btn"[^>]*aria-expanded="true"/.test(open) && open.includes("fa-caret-down") && /<small>\\d+<\\/small>/.test(open) && rows > 0 && !!id);
+				if (id) {
+					const idDec = id.replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"');
+					ACTIONS["toggle-talent-group"]({ dataset: { id: idDec } });
+					const shut = redraw(), rowsShut = (shut.match(/<li class="channel-item/g) || []).length;
+					T("fold hides that group's rows, keeps the heading + count", rowsShut < rows && /aria-expanded="false"/.test(shut) && shut.includes("fa-caret-right"));
+					T("fold is remembered in localStorage talentGroupsFolded", typeof localStorage === "undefined" || (localStorage.getItem("talentGroupsFolded") || "").includes(idDec.split("|")[0]));
+					ACTIONS["toggle-talent-group"]({ dataset: { id: idDec } });
+					T("unfold shows the rows again", (redraw().match(/<li class="channel-item/g) || []).length === rows);
+				}
+				const card = channelItem(S.follows[0], { search: true, description: "d" });
+				T("search results keep the card layout (header, Follow / Unfollow)", !card.includes("channel-row") && card.includes("<header>") && /data-action="(un)?follow"/.test(card));
+			} catch (e) { results.push({ name: "talents row checks", ok: false, err: String(e && e.stack || e).split("\\n").slice(0, 3).join(" | ") }); }
+			S.graduated = keep.g; S.talentLogos = keep.l; S.talentMap = keep.tm; S.talentGroups = keep.tg; S.talentAccounts = keep.ta; S.channelGroups = keep.cg; S.channelSort = keep.cs; S.channelSortRev = keep.cr; S._tgFolded = keep.fold; S.oshiOnly = keep.on; S.route = keep.route; S.oshi = keep.oshi;
+			try { localStorage.removeItem("talentGroupsFolded"); } catch (e) { /* none */ }
+		}
 		for (const [route, tab] of [["user.followedStreams", "appearance"], ["user.followedUpcoming", "appearance"], ["user.followedChannels", "channels"], ["tweets", "feeds"], ["myday", "notifications"]]) {
 			S.route = { name: route, params: {} };
 			let html = "";

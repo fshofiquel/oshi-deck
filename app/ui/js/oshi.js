@@ -28,7 +28,7 @@ addHook("channelItem", (html, c, opts) => {
 	if (!c || (opts && opts.search) || S.route.name !== "user.followedChannels" || !S.oshi) return html;
 	const k = talentKeyFor(followKey(c));
 	if (!k) return html;
-	return html.replace("</header>", () => `<span class="ci-oshi ${oshiTier(k) ? "" : "none"}">${oshiStarsHtml(k)}</span></header>`);
+	return fillSlot(html, "oshi", `<span class="ci-oshi ${oshiTier(k) ? "" : "none"}">${oshiStarsHtml(k)}</span>`);
 });
 addHook("providerFilterButtons", html => {
 	if (S.route.name !== "user.followedChannels" || !S.oshi) return html;
