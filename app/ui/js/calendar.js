@@ -139,23 +139,6 @@ function tlStreamRow(s) {
 		<div class="pills">${langPill(s)}${flagPills(fl)}</div></li>`;
 }
 
-function calStreamRow(s) {
-	const fl = streamFlags(s);
-	let when;
-	if (s.status === "live") when = `<span class="badge live">LIVE</span>`;
-	else if (s.status === "ended") {
-		const dur = s.ended_at && s.started_at ? Math.max(0, s.ended_at - s.started_at) : 0;
-		when = `${hhmm(s.started_at)}${dur ? `<small>${Math.floor(dur / 3600)}h ${pad2(Math.floor(dur % 3600 / 60))}m</small>` : ""}`;
-	} else when = `${hhmm(s.scheduled_at || 0)}<small>${esc(timeUntil(s.scheduled_at))}</small>`;
-	const key = s.channel_key || "";
-	return `<li class="cal-stream ${s.status}" data-key="${esc(s.key)}" data-action="cal-launch">
-		<div class="when">${when}</div>
-		${s.avatar ? `<img class="av" src="${esc(s.avatar)}" referrerpolicy="no-referrer" alt="">` : `<i class="fa ${providerIcon(s.provider)} av"></i>`}
-		<div class="what"><div class="who"><a data-action="open-profile" data-key="${esc(key)}">${esc(s.channel || s.handle || "")}</a>
-			<i class="fa ${providerIcon(s.provider)}"></i></div><div class="title" title="${esc(s.title || "")}">${esc(s.title || "")}</div></div>
-		<div class="pills">${langPill(s)}${flagPills(fl)}</div></li>`;
-}
-
 ROUTES["calendar"] = renderCalendar;
 
 Object.assign(ACTIONS, {

@@ -71,13 +71,39 @@ function homeStreams() {
 const homeMembersStream = s => !!((s.flags && s.flags.members_only) || s.members_only);
 
 /* ------------------------------------------------------------ hero */
+// the big card cycles through your live oshi: every 8 s (not while the mouse is on it, the window is hidden or
+// another page is open); the arrows / dots switch at once
+function heroGo(k) { S.home.heroKey = k; render(false); }
+function heroStep(dir) {
+	const ks = S.home.heroKeys || [];
+	if (ks.length < 2) return;
+	const i = Math.max(0, ks.indexOf(S.home.heroKey));
+	heroGo(ks[(i + dir + ks.length) % ks.length]);
+}
+ACTIONS["hero-step"] = el => heroStep(+el.dataset.dir || 1);
+ACTIONS["hero-go"] = el => heroGo(el.dataset.k);
+setInterval(() => {
+	if (S.route.name !== "myday" || document.visibilityState === "hidden" || (S.home.heroKeys || []).length < 2) return;
+	const big = document.querySelector(".hm-big");
+	if (big && big.matches && big.matches(":hover, :focus-within")) return;
+	heroStep(1);
+}, 8000);
 function homeHero(all, oshiKeys) {
 	if (!oshiKeys.length) return `<p class="md-hint"><i class="fa fa-star-o"></i> Star your oshi on their talent page (or right-click a stream &gt; Oshi) - they'll be first here.</p>`;
 	const keysOf = k => (S.talentGroups && S.talentGroups[k]) || [k];
 	const liveOf = k => all.filter(s => s.status === "live" && keysOf(k).includes(s.channel_key)).sort((a, b) => (b.viewers || 0) - (a.viewers || 0))[0];
 	const nextOf = k => all.filter(s => s.status === "upcoming" && s.scheduled_at && keysOf(k).includes(s.channel_key)).sort((a, b) => a.scheduled_at - b.scheduled_at)[0];
 	const rows = oshiKeys.map(k => ({ k, live: liveOf(k), next: nextOf(k) }));
-	const top = rows.filter(r => r.live).sort((a, b) => (S.oshi[b.k] - S.oshi[a.k]) || ((b.live.viewers || 0) - (a.live.viewers || 0)))[0];
+	// every live oshi takes a turn in the big card (most stars first); the one shown is remembered by talent, so
+	// it stays put when someone else goes live / ends
+	const liveRows = rows.filter(r => r.live).sort((a, b) => (S.oshi[b.k] - S.oshi[a.k]) || ((b.live.viewers || 0) - (a.live.viewers || 0)));
+	S.home.heroKeys = liveRows.map(r => r.k);
+	const top = liveRows.find(r => r.k === S.home.heroKey) || liveRows[0];
+	if (top) S.home.heroKey = top.k;
+	const nav = liveRows.length > 1 ? `<div class="hm-heronav">
+			<button type="button" class="hm-arrow" data-action="hero-step" data-dir="-1" title="Previous live oshi" aria-label="Previous live oshi"><i class="fa fa-chevron-left"></i></button>
+			${liveRows.map(r => `<button type="button" class="hm-dot ${r.k === top.k ? "on" : ""}" data-action="hero-go" data-k="${esc(r.k)}" title="${esc((followOf(r.k) || {}).name || r.k)}" aria-label="${esc((followOf(r.k) || {}).name || r.k)}"></button>`).join("")}
+			<button type="button" class="hm-arrow" data-action="hero-step" data-dir="1" title="Next live oshi" aria-label="Next live oshi"><i class="fa fa-chevron-right"></i></button></div>` : "";
 	let big;
 	if (top) {
 		const s = top.live, f = followOf(top.k) || {};
@@ -91,6 +117,7 @@ function homeHero(all, oshiKeys) {
 					<div><h3 class="hm-bigtitle" title="${esc(s.title || "")}">${esc(s.title || "")}</h3><div class="hm-bigsub">${esc(name)}${s.started_at ? ` &middot; started ${esc(tweetAgo(s.started_at))} ago` : ""}</div></div></div>
 				<div class="hm-acts"><button type="button" class="hm-btn pri" data-action="cal-launch" data-key="${esc(s.key)}"><i class="fa fa-play"></i> Watch</button>
 					<button type="button" class="hm-btn" data-action="home-chat" data-key="${esc(s.key)}"><i class="fa fa-comments-o"></i> Open chat</button></div>
+				${nav}
 			</div></article>`;
 	} else {
 		const nx = rows.filter(r => r.next).sort((a, b) => a.next.scheduled_at - b.next.scheduled_at)[0];

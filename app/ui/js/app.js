@@ -103,7 +103,6 @@ function updateChrome() {
 		(S.monitor.checking ? `\nChecking followed channels... ${S.monitor.percent || 0}%` : "") +
 		(S.monitor.error ? `\n${S.monitor.error}` : "") +
 		`\nNotifications: ${S.settings.notify ? "enabled" : "disabled"}`;
-	document.body.classList.toggle("show-info", S.settings.show_info === "always");
 	applyCardSize();
 	document.body.classList.toggle("show-provider", true);
 	document.body.className = document.body.className.replace(/accent-\w+/, "accent-" + (S.settings.accent || "purple"));

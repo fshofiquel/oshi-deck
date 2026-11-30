@@ -12,10 +12,6 @@
 .tag-chip.tag-group { background: color-mix(in srgb, #4ab07b 22%, var(--chip-bg)); }
 #hover-card .tag-row { margin: -.2rem 0 .55rem; }
 .channel-item > .text > .tag-row { margin: 0 0 .2rem; overflow: visible; }
-.tag-select {
-	height: 2.7rem; padding: 0 .5rem; font: inherit; font-size: .95rem;
-	color: var(--text-alt); background: var(--input-bg); border: 1px solid var(--input-border);
-}
 
 /* Activity panel (cards.js activityPanel) */
 .check-progress { margin-bottom: 1rem; padding: .6rem .8rem; background: var(--surf-2); border-left: 3px solid var(--accent); }
@@ -68,25 +64,7 @@
 .content-about .changelog ul { margin: 0; padding-left: 1.2rem; }
 .content-about .changelog li { margin: .15rem 0; line-height: 1.4; color: var(--text-hint); }
 .upd-item .upd-optional { color: var(--text-hint); font-size: max(.75rem, .85em); }
-
-/* group / generation (tags.js channelGroup, orgs.js groupSegment): inside the card's company label
- * between the logo and the oshi mark, in the hover card, and as channel-list headings */
-.stream-item .org-band > .org-badge .org-group {
-	display: inline-flex; align-items: center; height: 100%; flex-shrink: 0; cursor: pointer;
-	padding-left: .35em; margin-left: .05em; border-left: 1px solid rgba(0, 0, 0, .18);
-}
-.stream-item .org-band > .org-badge.dark .org-group,
-.stream-item .org-band > .org-badge.indie .org-group { border-left-color: rgba(255, 255, 255, .25); }
-.stream-item .org-band > .org-badge .org-group .group-name {
-	font-size: max(.75rem, .85em); font-weight: 700; white-space: nowrap; color: #1a1a1a; letter-spacing: .01em;
-}
-.stream-item .org-band > .org-badge.dark .org-group .group-name,
-.stream-item .org-band > .org-badge.indie .org-group .group-name,
-.stream-item .org-band > .org-badge.text .org-group .group-name { color: #fff; }
-.stream-item .org-band > .org-badge .org-group img.group-logo { height: 100%; width: auto; max-width: 6em; object-fit: contain; display: block; }
-.stream-item .org-band > .org-badge .org-group.dark img.group-logo { background: #111; border-radius: var(--r-sm); padding: .08em .25em; box-sizing: border-box; }
-.stream-item .org-band > .org-badge .org-group:hover { opacity: .75; }
-.stream-item .band-pills .flag-pill.lang, #hover-card .flag-pill.lang { background: var(--lang); }
+#hover-card .flag-pill.lang { background: var(--lang); }
 #hover-card .hover-langs { margin-left: auto; padding: 0 .45em; background: var(--lang); color: #fff; }
 #hover-card .hover-org { display: flex; align-items: center; gap: .35em; margin: 0 0 .45rem; font-size: .85rem; color: var(--text-alt); }
 #hover-card .hover-org i.fa { opacity: .7; }

@@ -52,6 +52,9 @@
 .tp-top .tp-h.live { color: var(--live); }
 .tp-livecard { display: block !important; }
 .tp-livecol .mv-talent { margin: 0 0 .6rem; }
+/* the live card stays a sensible size (it filled the whole width); several live accounts sit side by side */
+.tp-livecol { max-width: 760px; }
+.tp-livecol .tp-livecard { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--sp-3); }
 .tp-livecard .stream-item.sc .sc-title { font-size: 1.1rem; }
 .tp-uplist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .6rem; }
 .tp-uplist .tp-up { display: flex; gap: .9rem; align-items: center; padding: .6rem; background: var(--surf-1); border: 1px solid var(--border-1); border-radius: var(--r-lg); cursor: pointer; }

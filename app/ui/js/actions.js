@@ -121,11 +121,8 @@ const ACTIONS = {
 		render(false);
 	},
 	"launch": el => {
-		const prev = el.closest(".preview");
-		if (prev && prev.classList.contains("expanded")) { prev.classList.remove("expanded"); return; }
 		launch(streamFromEl(el));
 	},
-	"expand": el => el.closest(".preview").classList.toggle("expanded"),
 	"open-channel": el => {
 		// Twitch GUI opens the channel page inside the app; Twitch channels (monitor-only) open in the browser
 		const s = streamFromEl(el);

@@ -62,13 +62,7 @@ async function loadTwemoji() {
 	Object.assign(S.twemoji, got || {});
 	if (Object.keys(got || {}).length) render(false);
 }
-// platform colours (from each platform's own icon) and icons (ui/img/platforms)
-const PROVIDER_GRAD = {
-	youtube: "#e62117, #e62117", twitch: "#9146ff, #9146ff", event: "#f0a020, #e8603c",
-	twitcasting: "#00a0e0, #00c8b4", niconico: "#3a3a3a, #6a6a6a", bilibili: "#fb7299, #e8506f",
-	x: "#14171a, #4a4f55", web: "#4a4a4a, #7a7a7a", kick: "#53fc18, #2fbf00", soop: "#1e6bff, #19c6ff", openrec: "#6a3cf0, #ff4f6b",
-	showroom: "#f0a020, #e83f6f, #3fa9f5",
-};
+// platform icons (ui/img/platforms)
 const PLATFORM_ICONS = ["twitcasting", "niconico", "bilibili", "x", "kick", "soop", "openrec", "showroom"];
 
 // the talent's group / generation inside the label, between the company logo and the oshi mark:
@@ -87,40 +81,6 @@ function langPill(s) {
 	const p = channelLangs(channelKeyOf(s));
 	const usual = p && LANG_NAMES[p.main] ? ` - usually streams in ${LANG_NAMES[p.main]}` : "";
 	return `<span class="flag-pill lang" title="${esc(LANG_NAMES[s.lang])} stream${esc(usual)}"><i class="fa fa-language"></i><span class="long">${LANG_LABELS[s.lang]}</span></span>`;
-}
-
-// what goes on a card: strip colours + label (logo / profile picture + group + oshi mark)
-function orgFrame(s) {
-	const w = S.wiki[channelKeyOf(s)] || null;
-	const org = orgOf(s, w);
-	const mark = groupSegment(s) + (w && w.emoji ? oshiMarkHtml(w.emoji) : "");
-	const st = org && ORG_STYLES[org];
-	if (st) {                                   // company talent: company logo + oshi mark
-		return {
-			grad: `linear-gradient(90deg, ${st.grad})`,
-			badge: `<span class="org-badge ${st.dark ? "dark" : ""} ${st.square ? "square" : ""}" title="${esc(org)}"><img src="img/orgs/${st.logo}" alt="${esc(org)}">${mark}</span>`,
-		};
-	}
-	const pic = (w && w.logo) || avatarOf(s);
-	const picHtml = pic ? `<img class="${w && w.logo ? "own-logo" : "avatar"}" src="${esc(pic)}" alt="" referrerpolicy="no-referrer">` : "";
-	if (w || (org && /independent/i.test(org))) {   // VTuber without a company: own logo / picture + oshi mark
-		const grad = s.provider !== "youtube" && PROVIDER_GRAD[s.provider] ? PROVIDER_GRAD[s.provider] : "var(--accent), var(--accent)";
-		return {
-			grad: `linear-gradient(90deg, ${grad})`,
-			badge: `<span class="org-badge indie" title="${esc(org && !/independent/i.test(org) ? org : "Independent")}${w ? " - " + esc(w.page) : ""}">${picHtml || `<i class="fa fa-star"></i>`}${org && !/independent/i.test(org) ? `<b>${esc(org)}</b>` : ""}${mark}</span>`,
-		};
-	}
-	if (org) {                                  // a company there's no logo for yet
-		return {
-			grad: "linear-gradient(90deg, var(--accent), var(--accent))",
-			badge: `<span class="org-badge text" title="${esc(org)}"><i class="fa fa-building-o"></i>${esc(org)}${mark}</span>`,
-		};
-	}
-	if (!pic) return null;
-	return {                                    // not a VTuber: just their own picture
-		grad: `linear-gradient(90deg, ${PROVIDER_GRAD[s.provider] || "var(--accent), var(--accent)"})`,
-		badge: `<span class="org-badge plain" title="${esc(s.channel || "")}">${picHtml}${mark}</span>`,
-	};
 }
 
 // karaoke / big events / unarchived / members-only: computed by the app (core/monitoring/streamflags.py - the

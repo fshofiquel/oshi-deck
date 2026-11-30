@@ -4,6 +4,12 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.3.1 - 2026-11-30
+- **Home**: when several of your oshi are live, the big card takes turns showing each of them (every 8 seconds, paused while your mouse is on it) - arrows and dots to pick one.
+- Talent pages: the live stream card no longer fills the whole width; several live accounts sit side by side.
+- Settings: "Stream info" removed (the new cards always show the title under the picture).
+- Under the hood: code and styles of the old stream cards removed.
+
 ## 2.3.0 - 2026-11-30
 - **Home is now your daily briefing**: a greeting and what's new since your last visit (new posts, news, videos, outfits), your top live oshi big with Watch and chat next to your other oshi, and one **Today** feed with everything worth seeing - the day's most-liked posts from your talents (oshi first), **official hololive news** (from hololive production's own news feed) and posts of the official hololive accounts on X, **members-only** posts and streams, **new videos** your talents uploaded and new outfits - with filters (Posts / News / Members / Videos) and a dot on what's new. On the right: live & later today, collabs today, birthdays and big events.
 - Official accounts shown in the news (Settings key official_x): @hololivetv, @hololive_En, @hololive_Id, @holostars_EN - they need your X sign-in like the Posts feed, and stay out of the Posts page.

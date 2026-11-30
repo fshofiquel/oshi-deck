@@ -15,7 +15,7 @@ const SETTINGS_LAYOUT = [
 	["appearance", "Appearance", [
 		["Theme", ["Background", "Accent color"]],
 		["Stream cards", ["Card size", "Hover card", "Company frames", "Talent logos"]],
-		["Stream lists", ["Stream info", "Sort order", "Upcoming streams"]],
+		["Stream lists", ["Sort order", "Upcoming streams"]],
 	]],
 	["accounts", "Accounts & keys", [
 		["API keys", ["YouTube API key", "Holodex tags", "DeepL key"]],

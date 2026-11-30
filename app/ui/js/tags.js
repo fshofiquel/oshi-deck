@@ -160,12 +160,6 @@ function filterSource() {
 	else if (S.route.name === "user.followedChannels") source = S.follows;
 	return source;
 }
-document.addEventListener("change", e => {
-	if (e.target.matches("[data-tag-select]")) {
-		S.tagFilter = e.target.value;
-		render(false);
-	}
-});
 ACTIONS["chip-all"] = () => { S.tagFilter = ""; S.filter = "all"; render(false); };       // the chip row's "All" (cards.js filterChips)
 ACTIONS["tag-filter"] = el => {
 	S.tagFilter = S.tagFilter === el.dataset.value ? "" : el.dataset.value;

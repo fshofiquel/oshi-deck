@@ -12,24 +12,6 @@ function oshiTier(key) {
 	const main = canonicalKey(key);
 	return S.oshi[main] || S.oshi[key] || 0;
 }
-// Today: a long oshi list would push everything else down - live ones first, then who streams in the next 24 h,
-// then the rest (most stars first); only the first OSHI_SHOWN unless "Show all"
-const OSHI_SHOWN = 6;
-function oshiShown(keys, streams) {
-	const soon = Date.now() / 1000 + 86400;
-	const rank = k => {
-		const ks = (S.talentGroups && S.talentGroups[k]) || [k];
-		const mine = streams.filter(s => ks.includes(s.channel_key));
-		if (mine.some(s => s.status === "live")) return 0;
-		return mine.some(s => s.status === "upcoming" && (s.scheduled_at || 0) < soon) ? 1 : 2;
-	};
-	const sorted = keys.map((k, i) => [k, rank(k), i]).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(x => x[0]);
-	return S.myday.allOshi ? sorted : sorted.slice(0, OSHI_SHOWN);
-}
-function oshiMore(keys) {
-	if (keys.length <= OSHI_SHOWN) return "";
-	return `<button type="button" class="btn btn-default small md-more" data-action="md-all-oshi">${S.myday.allOshi ? "Show fewer" : `Show all (${keys.length})`}</button>`;
-}
 ACTIONS["md-all-oshi"] = () => { S.myday.allOshi = !S.myday.allOshi; render(false); };
 async function loadOshi() {
 	try { S.oshi = (await api().oshi()) || {}; } catch (e) { S.oshi = S.oshi || {}; }

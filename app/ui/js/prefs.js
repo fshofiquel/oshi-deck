@@ -130,8 +130,6 @@ function renderSettings(p) {
 			chk("hover_card", "Show details when hovering a stream"))}
 		</fieldset>
 		<fieldset><legend>Stream information</legend>
-			${row("fa-info-circle", "Stream info", "When to show the stream title on top of the preview images.",
-			radios("show_info", [["title", "On mouse-over"], ["always", "Always"]]))}
 			${row("fa-sort-amount-desc", "Sort order", "Sort order of the followed streams.",
 			radios("sort", [["viewers", "Viewers"], ["uptime", "Uptime"], ["name", "Channel name"]]))}
 			${row("fa-calendar", "Upcoming streams", "Show scheduled YouTube streams that start within this many hours. (Many channels keep \"free chat\" rooms scheduled years ahead; those are hidden.)",
