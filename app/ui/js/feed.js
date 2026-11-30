@@ -666,23 +666,17 @@ Object.assign(ACTIONS, {
 		url: "https://x.com/i/spaces/" + el.dataset.sid, channel: el.dataset.name || "X Space", title: "X Space" }),
 });
 
-const _evtBeforeTweets = window.__evt;
-window.__evt = (name, data) => {
-	if (name === "tweets" || name === "posts") {
-		S.tweets.loadedAt = 0;
-		if (S.route.name === "tweets") loadTweets(true);
-		return _evtBeforeTweets(name, data);           // the talent page refreshes on these too
-	}
-	if (name === "spaces") { S.spaceStates = data || {}; if (S.route.name === "tweets") render(false); return; }
-	if (name === "tweets-activity" || name === "posts-activity") {
-		if (name === "tweets-activity") S.tweets.activity = data; else S.tweets.pactivity = data;
-		const line = document.querySelector(".tw-status");
-		if (S.route.name === "tweets" && line) line.outerHTML = tweetStatus(S.tweets.activity || {});
-		return;
-	}
-	_evtBeforeTweets(name, data);
-	if (name === "x-account" && S.route.name === "tweets") render(false);
-};
+onEvt(["tweets", "posts"], () => {
+	S.tweets.loadedAt = 0;
+	if (S.route.name === "tweets") loadTweets(true);
+});
+onEvt("spaces", data => { S.spaceStates = data || {}; if (S.route.name === "tweets") render(false); });
+onEvt(["tweets-activity", "posts-activity"], (data, name) => {
+	if (name === "tweets-activity") S.tweets.activity = data; else S.tweets.pactivity = data;
+	const line = document.querySelector(".tw-status");
+	if (S.route.name === "tweets" && line) line.outerHTML = tweetStatus(S.tweets.activity || {});
+});
+onEvt("x-account", () => { if (S.route.name === "tweets") render(false); });
 
 // Like: done in the background (main.py like_tweet clicks X's own Like page in a hidden window)
 function likeBtnHtml(tid) {
@@ -709,9 +703,7 @@ ACTIONS["feed-like"] = async el => {
 	const ok = await api().like_tweet(tid).catch(() => false);
 	if (!ok) { setLike(tid, null); toast("Couldn't like it"); }
 };
-const _evtBeforeLike = window.__evt;
-window.__evt = (name, data) => {
-	if (name !== "tweet-like") return _evtBeforeLike(name, data);
+onEvt("tweet-like", data => {
 	const st = data && data.state;
 	if (st === "done" || st === "already") setLike(data.tid, true);
 	else {
@@ -719,12 +711,10 @@ window.__evt = (name, data) => {
 		toast(st === "login" ? "X wants you to sign in - finish it in the window, then like again"
 			: st === "manual" ? "Couldn't like it by itself - click Like in X's window" : "Liking failed - see Log");
 	}
-};
+});
 
 // Settings > Main > Translation: the DeepL key (official API, free plan)
-const _renderSettingsNoDeepl = ROUTES["settings"];
-ROUTES["settings"] = function (p) {
-	let html = _renderSettingsNoDeepl(p);
+settingsPart((html, p) => {
 	if ((p.tab || "main") === "main") {
 		html += `<fieldset><legend>Translation</legend>
 			${row("fa-language", "DeepL key", "Translates posts right in the Posts page with DeepL's official API. Free plan: 500,000 characters a month - sign up at deepl.com/pro-api (API Free), then copy the key from your account's API keys page. Without a key, Translate opens Google Translate in your browser.",
@@ -733,7 +723,7 @@ ROUTES["settings"] = function (p) {
 		</fieldset>`;
 	}
 	return html;
-};
+});
 
 ACTIONS["test-deepl-key"] = async () => {
 	const out = $("#deepl-key-result");

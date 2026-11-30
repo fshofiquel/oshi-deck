@@ -192,20 +192,14 @@ ROUTES["watching"] = function (p) {
 	return head + _renderWatching(p);
 };
 
-const _evtBeforeCollab = window.__evt;
-window.__evt = (name, data) => {
-	if (name === "collab") {
-		S.collabs[data.id] = data;
-		if (S.route.name === "watching") render(false);
-		return;
-	}
-	if (name === "collab-ended") {
-		delete S.collabs[data];
-		if (S.route.name === "watching") render(false);
-		return;
-	}
-	_evtBeforeCollab(name, data);
-};
+onEvt("collab", data => {
+	S.collabs[data.id] = data;
+	if (S.route.name === "watching") render(false);
+});
+onEvt("collab-ended", data => {
+	delete S.collabs[data];
+	if (S.route.name === "watching") render(false);
+});
 
 // last script: start the app
 if (window.pywebview && window.pywebview.api) boot();

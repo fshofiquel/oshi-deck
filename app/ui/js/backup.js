@@ -45,15 +45,13 @@ function backupSection() {
 	</fieldset>`;
 }
 
-const _renderSettingsNoBackup = ROUTES["settings"];
-ROUTES["settings"] = function (p) {
-	let html = _renderSettingsNoBackup(p);
+settingsPart((html, p) => {
 	if ((p.tab || "main") === "main") {
 		if (!S.backup) loadBackupStatus();
 		html += backupSection();
 	}
 	return html;
-};
+});
 
 async function loadBackupStatus() {
 	try {
@@ -99,15 +97,10 @@ Object.assign(ACTIONS, {
 	},
 });
 
-const _evtBeforeBackup = window.__evt;
-window.__evt = (name, data) => {
-	if (name === "backup") {
-		S.backup = data || S.backup;
-		if (S.route.name === "settings") render(false);
-		return;
-	}
-	_evtBeforeBackup(name, data);
-};
+onEvt("backup", data => {
+	S.backup = data || S.backup;
+	if (S.route.name === "settings") render(false);
+});
 
 /* ---------------------------------------------------------------- Restore from backup
  * core/desktop/restore.py: the chosen parts are applied at the next start (the app restarts), with a safety

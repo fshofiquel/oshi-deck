@@ -94,11 +94,7 @@ Object.assign(ACTIONS, {
 	},
 });
 
-const _evtBeforeUpdates = window.__evt;
-window.__evt = (name, data) => {
-	if (name === "updates") return applyUpdates(data);
-	_evtBeforeUpdates(name, data);
-};
+onEvt("updates", data => applyUpdates(data));
 // results from earlier today come with the app's start data: show them once the app has started
 const _bootNoUpdates = boot;
 boot = async function () {

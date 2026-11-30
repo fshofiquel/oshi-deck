@@ -232,18 +232,15 @@ async function loadTalentsAndAvatars() {
 	try { S.talentAccounts = (await api().talent_accounts()) || S.talentAccounts; } catch (e) { /* not ready */ }
 	render(false);
 }
-const _evtBeforeLink = window.__evt;
-window.__evt = (name, data) => {
-	if (name === "talents") { setTalents(data); render(false); return; }
-	if (name === "newchannels") {
-		api().talent_accounts().then(a => { S.talentAccounts = a || S.talentAccounts; if (S.route.name === "user.followedChannels") render(false); }).catch(() => {});
-	}
-	if (name === "avatars") {
-		addAvatars(data);
-		if (S.route.name === "user.followedChannels") render(false);
-		return;
-	}
-	_evtBeforeLink(name, data);
-	if (name === "monitor" && !S._talentsAsked) { S._talentsAsked = true; loadTalentsAndAvatars(); }
-	else if (name === "monitor" && Date.now() - (S._gradAt || 0) > 600000) loadGraduated();      // every 10 min
-};
+onEvt("talents", data => { setTalents(data); render(false); });
+onEvt("newchannels", () => {
+	api().talent_accounts().then(a => { S.talentAccounts = a || S.talentAccounts; if (S.route.name === "user.followedChannels") render(false); }).catch(() => {});
+});
+onEvt("avatars", data => {
+	addAvatars(data);
+	if (S.route.name === "user.followedChannels") render(false);
+});
+onEvt("monitor", () => {
+	if (!S._talentsAsked) { S._talentsAsked = true; loadTalentsAndAvatars(); }
+	else if (Date.now() - (S._gradAt || 0) > 600000) loadGraduated();      // every 10 min
+});

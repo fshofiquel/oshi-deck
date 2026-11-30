@@ -398,20 +398,14 @@ tagFilterControl = function (source) {
 };
 
 // updates from the backend + the wiki lookups in the activity panel
-const _evtBeforeOrgs = window.__evt;
-window.__evt = (name, data) => {
-	if (name === "wiki") {
-		S.wiki = data || {};
-		if (["user.followedStreams", "user.followedUpcoming"].includes(S.route.name)) render(false);
-		return;
-	}
-	if (name === "wiki-activity") {
-		S.wikiActivity = data;
-		if (typeof refreshActivity === "function") refreshActivity();
-		return;
-	}
-	_evtBeforeOrgs(name, data);
-};
+onEvt("wiki", data => {
+	S.wiki = data || {};
+	if (["user.followedStreams", "user.followedUpcoming"].includes(S.route.name)) render(false);
+});
+onEvt("wiki-activity", data => {
+	S.wikiActivity = data;
+	if (typeof refreshActivity === "function") refreshActivity();
+});
 const _holodexRowNoWiki = holodexRow;
 holodexRow = function (h) {
 	const a = S.wikiActivity;
@@ -425,9 +419,7 @@ holodexRow = function (h) {
 };
 
 // Settings > Gui: switch
-const _renderSettingsNoOrg = ROUTES["settings"];
-ROUTES["settings"] = function (p) {
-	let html = _renderSettingsNoOrg(p);
+settingsPart((html, p) => {
 	if (p.tab === "gui") {
 		html += `<fieldset><legend>Stream cards</legend>
 			${row("fa-building-o", "Company frames", "A strip along the top of each stream with a label: the company's logo and the talent's oshi mark, an indie's own logo (or picture) and oshi mark, or just the channel's picture for non-VTubers. Companies come from Holodex (needs its key in Settings &rsaquo; Main) and the Virtual YouTuber wiki, oshi marks from the wiki. Takes effect after a restart.",
@@ -435,20 +427,15 @@ ROUTES["settings"] = function (p) {
 		</fieldset>`;
 	}
 	return html;
-};
+});
 
 ACTIONS["x-login"] = () => { api().x_login(); toast("Sign in to X in the window that opened"); };
 ACTIONS["x-logout"] = async () => { await api().x_logout(); };
-const _evtBeforeX = window.__evt;
-window.__evt = (name, data) => {
-	if (name === "x-account") {
-		S.xSignedIn = !!data;
-		if (S.route.name === "settings") render(false);
-		if (data) toast("Signed in to X - Spaces can play now");
-		return;
-	}
-	_evtBeforeX(name, data);
-};
+onEvt("x-account", data => {
+	S.xSignedIn = !!data;
+	if (S.route.name === "settings") render(false);
+	if (data) toast("Signed in to X - Spaces can play now");
+});
 
 // blocking channels (right-click a card > Block channel; Settings > Channels to unblock)
 async function blockChannel(key, name) {

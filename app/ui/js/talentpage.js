@@ -339,24 +339,15 @@ Object.assign(ACTIONS, {
 });
 
 // live state / avatars / talents / accounts change while the page is open: draw it again
-const _evtBeforeTalentPage = window.__evt;
-window.__evt = (name, data) => {
-	_evtBeforeTalentPage(name, data);
+onEvt(["monitor", "talents", "avatars", "newchannels", "talent-logos", "tweets", "posts", "outfits"], (data, name) => {
 	if (S.route.name !== "talent") return;
-	if (["monitor", "talents", "avatars", "newchannels", "talent-logos", "tweets", "posts", "outfits"].includes(name)) {
-		if (name === "outfits") S.tp.key = null;
-		if (name === "talents" || name === "newchannels") S.tp.key = null;        // links / accounts changed: ask again
-		render(false);
-	}
-};
+	if (name === "outfits" || name === "talents" || name === "newchannels") S.tp.key = null;   // links / accounts / outfits changed: ask again
+	render(false);
+});
 
 // a notification about a new outfit: open that talent's page
-const _evtBeforeGotoTalent = window.__evt;
-window.__evt = (name, data) => {
-	if (name === "goto-talent") { if (data) go("talent", { key: data, tab: "about" }); return; }
-	if (name === "outfits" && S.tweets) { S.tweets.outfits = (data && data.news) || S.tweets.outfits; }
-	_evtBeforeGotoTalent(name, data);
-};
+onEvt("goto-talent", data => { if (data) go("talent", { key: data, tab: "about" }); });
+onEvt("outfits", data => { if (S.tweets) S.tweets.outfits = (data && data.news) || S.tweets.outfits; });
 
 /* Getting to the talent page (plan step 5): a followed talent's name / avatar anywhere opens it - stream cards,
  * the Talents list, the Calendar, Posts (js/feed.js) - and right-click > Open talent page. Not followed (a

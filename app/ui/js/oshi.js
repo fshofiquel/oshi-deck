@@ -141,10 +141,8 @@ function renderMyDay() {
 }
 ROUTES["myday"] = renderMyDay;
 
-const _evtBeforeOshi = window.__evt;
-window.__evt = (name, data) => {
-	if (name === "oshi") { S.oshi = data || {}; render(false); return; }
-	_evtBeforeOshi(name, data);
-	if (name === "monitor" && S.oshi === null) loadOshi();
-	if (name === "monitor" && S.route.name === "myday") render(false);
-};
+onEvt("oshi", data => { S.oshi = data || {}; render(false); });
+onEvt("monitor", () => {
+	if (S.oshi === null) loadOshi();
+	if (S.route.name === "myday") render(false);
+});

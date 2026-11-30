@@ -287,23 +287,18 @@ async function loadProfileKeys() {
 }
 
 // updates from the backend
-const _evtBeforeCalendar = window.__evt;
-window.__evt = (name, data) => {
-	if (name === "profiles") {
-		S.profileKeys = data || {};
-		// new talent dates: reload the calendar now and then (profiles arrive every few seconds at first)
-		if (S.route.name === "calendar" && Date.now() - S.cal.loadedAt > 30000) loadCalendar(true);
-		// the open profile may just have been found / refreshed
-		if (S.route.name === "profile" && S.profile.key && !S.profile.loading) loadProfile(S.profile.key);
-		return;
-	}
-	_evtBeforeCalendar(name, data);
-	if (name === "monitor") {
-		if (!Object.keys(S.profileKeys).length && !S._profileKeysAsked) { S._profileKeysAsked = true; loadProfileKeys(); }
-		if (S.route.name === "calendar") loadCalendar(false);
-		if (S.route.name === "profile") render(false);
-	}
-};
+onEvt("profiles", data => {
+	S.profileKeys = data || {};
+	// new talent dates: reload the calendar now and then (profiles arrive every few seconds at first)
+	if (S.route.name === "calendar" && Date.now() - S.cal.loadedAt > 30000) loadCalendar(true);
+	// the open profile may just have been found / refreshed
+	if (S.route.name === "profile" && S.profile.key && !S.profile.loading) loadProfile(S.profile.key);
+});
+onEvt("monitor", () => {
+	if (!Object.keys(S.profileKeys).length && !S._profileKeysAsked) { S._profileKeysAsked = true; loadProfileKeys(); }
+	if (S.route.name === "calendar") loadCalendar(false);
+	if (S.route.name === "profile") render(false);
+});
 
 /* Calendar > Export: a .ics file for Google / Outlook / Windows Calendar (core/desktop/icsexport.py) */
 function icsDialog() {

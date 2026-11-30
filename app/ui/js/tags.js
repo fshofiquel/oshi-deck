@@ -196,9 +196,7 @@ showHoverCard = function (li) {
 };
 
 // settings: Holodex key (Settings > Main) and the attribution (Settings > About)
-const _renderSettingsNoTags = ROUTES["settings"];
-ROUTES["settings"] = function (p) {
-	let html = _renderSettingsNoTags(p);
+settingsPart((html, p) => {
 	if ((p.tab || "main") === "main") {
 		const rowHtml = row("fa-tags", "Holodex tags", `Optional. With your own <b>Holodex</b> API key (log in at holodex.net, then Account Settings), channels Holodex tracks get tags: the stream's topic (e.g. Minecraft, Singing) and the channel's org/group. Only those channels are looked up, each once a month, plus one small request for the topics of live streams every 15 minutes at most - well within <a data-action="open-url" data-url="https://docs.holodex.net/">Holodex's API terms</a>. Nothing is sent without a key.`,
 			`<div class="input-group"><input type="password" data-setting="holodex_key" value="${esc(S.draft.holodex_key || "")}" placeholder="Holodex API key (leave empty for no tags)">
@@ -209,7 +207,7 @@ ROUTES["settings"] = function (p) {
 		html = html.replace("</dl>", `<dt>Tags</dt><dd>Stream topics and channel orgs from <a data-action="open-url" data-url="https://holodex.net">Holodex</a></dd></dl>`);
 	}
 	return html;
-};
+});
 ACTIONS["test-holodex-key"] = async () => {
 	const out = $("#holodex-key-result");
 	out.className = "result"; out.textContent = "Testing...";
@@ -225,13 +223,8 @@ ACTIONS["activity-toggle"] = () => {
 };
 
 // updates from the backend
-const _evtBeforeTags = window.__evt;
-window.__evt = (name, data) => {
-	if (name === "tags") {
-		S.tags = data || { channels: {}, videos: {} };
-		loadGroupLogos();                // also picks up logos added to data/group-logos since
-		if (["user.followedStreams", "user.followedUpcoming", "user.followedChannels", "browse.streams", "search", "channel"].includes(S.route.name)) render(false);
-		return;
-	}
-	_evtBeforeTags(name, data);
-};
+onEvt("tags", data => {
+	S.tags = data || { channels: {}, videos: {} };
+	loadGroupLogos();                // also picks up logos added to data/group-logos since
+	if (["user.followedStreams", "user.followedUpcoming", "user.followedChannels", "browse.streams", "search", "channel"].includes(S.route.name)) render(false);
+});

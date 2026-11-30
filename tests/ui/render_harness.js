@@ -349,6 +349,18 @@ code += `
 		S.tp = { key: yt1, data: null, loading: false, postsAsked: true };
 		window.__evt("newchannels", []);
 		results.push(S.tp.key === null ? { name: "'newchannels' event reaches the talent page", ok: true } : { name: "'newchannels' event reaches the talent page", ok: false, err: "not reloaded" });
+		// several listeners ask for a redraw: drawn once (audit C12)
+		renders = 0;
+		window.__evt("talents", S.talents || {});
+		results.push(renders === 1 ? { name: "one event = one redraw", ok: true } : { name: "one event = one redraw", ok: false, err: renders + " redraws" });
+		// a listener that fails doesn't stop the others
+		renders = 0;
+		onEvt("test-evt", () => { throw new Error("boom"); });
+		onEvt("test-evt", () => render(false));
+		const ce = console.error; console.error = () => {};
+		window.__evt("test-evt", null);
+		console.error = ce;
+		results.push(renders === 1 ? { name: "a failing listener doesn't stop the others", ok: true } : { name: "a failing listener doesn't stop the others", ok: false, err: renders + " redraws" });
 		render = realRender;
 	}
 	// pieces drawn outside the routes

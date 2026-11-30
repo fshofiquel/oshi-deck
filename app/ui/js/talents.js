@@ -122,9 +122,7 @@ ACTIONS["logo-apply"] = async () => {
 };
 
 // Settings > Gui
-const _renderSettingsNoTalent = ROUTES["settings"];
-ROUTES["settings"] = function (p) {
-	let html = _renderSettingsNoTalent(p);
+settingsPart((html, p) => {
 	if (p.tab === "gui") {
 		const r = row("fa-font", "Talent logos", "Show each talent's name logo (e.g. Pekora's) instead of their name on stream cards, in the channel list, the hover card and their profile. From the Hololive Fan Wiki and the Virtual YouTuber wiki (only for channels the wikis confirm), or your own: right-click a channel > Set logo, or put an image named after the channel (name, @handle or channel id) into data\\talent-logos.",
 			chk("talent_logos", "Show talent logos instead of names"));
@@ -133,7 +131,7 @@ ROUTES["settings"] = function (p) {
 			: html + `<fieldset><legend>Talent logos</legend>${r}</fieldset>`;
 	}
 	return html;
-};
+});
 
 async function loadTalentLogos() {
 	try {
@@ -141,13 +139,8 @@ async function loadTalentLogos() {
 		render(false);
 	} catch (e) { /* backend not ready yet */ }
 }
-const _evtBeforeTalents = window.__evt;
-window.__evt = (name, data) => {
-	if (name === "talent-logos") {          // only the new / changed ones
-		addTalentLogos(data);
-		render(false);
-		return;
-	}
-	_evtBeforeTalents(name, data);
-	if (name === "monitor" && !S._talentLogosAsked) { S._talentLogosAsked = true; loadTalentLogos(); }
-};
+onEvt("talent-logos", data => {          // only the new / changed ones
+	addTalentLogos(data);
+	render(false);
+});
+onEvt("monitor", () => { if (!S._talentLogosAsked) { S._talentLogosAsked = true; loadTalentLogos(); } });

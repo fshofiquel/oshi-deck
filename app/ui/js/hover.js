@@ -109,8 +109,4 @@ showHoverCard = function (li) {
 };
 
 // a profile that changed (refreshed in the background) is fetched again on the next hover
-const _evtBeforeHover = window.__evt;
-window.__evt = (name, data) => {
-	if (name === "profiles") S.hoverProfiles = {};
-	_evtBeforeHover(name, data);
-};
+onEvt("profiles", () => { S.hoverProfiles = {}; });

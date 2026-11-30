@@ -80,38 +80,29 @@ Object.assign(ACTIONS, {
 });
 
 // Settings > Notifications
-const _renderSettingsNoDiscover = ROUTES["settings"];
-ROUTES["settings"] = function (p) {
-	let html = _renderSettingsNoDiscover(p);
+settingsPart((html, p) => {
 	if (p.tab === "notifications") {
 		html += `<fieldset><legend>Talents</legend>${row("fa-plus-circle", "New channels", "When a talent you follow turns out to have a channel you don't follow (e.g. they started streaming on Twitch). Checked weekly from their VTuber wiki and official pages; the list is at the top of Followed &rsaquo; Talents.",
 			chk("notify_new_channels", "Notify me about new channels of talents I follow"))}</fieldset>`;
 	}
 	return html;
-};
+});
 
 async function loadNewChannels() {
 	try { S.newChannels = (await api().new_channels()) || []; } catch (e) { /* backend not ready */ }
 	if (S.route.name === "user.followedChannels") render(false);
 }
-const _evtBeforeDiscover = window.__evt;
-window.__evt = (name, data) => {
-	if (name === "newchannels") {
-		S.newChannels = data || [];
-		if (S.route.name === "user.followedChannels") render(false);
-		return _evtBeforeDiscover(name, data);         // talentlink.js / talentpage.js listen too
-	}
-	_evtBeforeDiscover(name, data);
-	if (name === "monitor" && !S._newChannelsAsked) { S._newChannelsAsked = true; loadNewChannels(); }
-};
+onEvt("newchannels", data => {
+	S.newChannels = data || [];
+	if (S.route.name === "user.followedChannels") render(false);
+});
+onEvt("monitor", () => { if (!S._newChannelsAsked) { S._newChannelsAsked = true; loadNewChannels(); } });
 
 // Settings > Notifications: community posts
-const _renderSettingsNoPosts = ROUTES["settings"];
-ROUTES["settings"] = function (p) {
-	let html = _renderSettingsNoPosts(p);
+settingsPart((html, p) => {
 	if (p.tab === "notifications") {
 		html += `<fieldset><legend>Posts</legend>${row("fa-comment", "YouTube community posts", "New posts of the channels you follow (Posts page). Members-only posts need your YouTube sign-in and a membership.",
 			chk("notify_members_posts", "Notify me about members-only posts") + chk("notify_posts", "Notify me about all new community posts (grouped)"))}</fieldset>`;
 	}
 	return html;
-};
+});

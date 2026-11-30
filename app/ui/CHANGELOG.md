@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.40.2 - 2026-11-30
+- Under the hood (code audit, step 2 of the 2.0 tidy-up): every part of the app now listens to updates in one shared list instead of passing them along a chain, so one part can no longer swallow an update meant for another (the cause of the talent-page refresh bug fixed in 1.40.1); a page that several parts want to refresh is now redrawn once instead of several times; the Settings page is put together from one list. Nothing looks different.
+
 ## 1.40.1 - 2026-11-30
 - Fixed (from the code audit): the talent page didn't refresh when new posts or newly found accounts arrived; a window update that was given up on could later mark the next one as delivered; two quick Like clicks could run two background likes at once; a failed save of your talent links was silent (now in the Log).
 

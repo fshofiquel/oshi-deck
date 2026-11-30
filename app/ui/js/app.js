@@ -119,13 +119,18 @@ function streamHeight(name) {
 }
 
 /* ----------------------------------------------------------------- routing */
+// the Settings page: each feature adds its rows with settingsPart((html, p) => html), in load order
+const SETTINGS_PARTS = [];
+function settingsPart(fn) { SETTINGS_PARTS.push(fn); }
+function renderSettingsAll(p) { return SETTINGS_PARTS.reduce((html, fn) => fn(html, p), renderSettings(p)); }
+
 const ROUTES = {
 	"user.followedStreams": renderFollowedStreams,
 	"user.followedUpcoming": renderFollowedUpcoming,
 	"user.followedChannels": renderFollowedChannels,
 	"search": renderSearch,
 	"watching": renderWatching,
-	"settings": renderSettings,
+	"settings": renderSettingsAll,
 	"about": renderAbout,
 	"log": renderLog,
 };
@@ -1418,7 +1423,27 @@ $$("[data-resize]").forEach(el => el.addEventListener("mousedown", e => {
 }));
 
 /* ------------------------------------------------------- python -> js */
+// Every feature listens with onEvt(names, (data, name) => ...): all listeners get every event (core first,
+// then in load order), and the page is redrawn once at the end however many of them asked for it.
+const EVT = {};
+function onEvt(names, fn) { for (const n of [].concat(names)) (EVT[n] = EVT[n] || []).push(fn); }
+
 window.__evt = (name, data) => {
+	const realRender = render;
+	let want = null;                          // null: no redraw asked; else whether the route changed
+	render = (routeChanged = false) => { want = !!(want || routeChanged); };
+	try {
+		for (const fn of [coreEvt, ...(EVT[name] || [])]) {
+			try { fn === coreEvt ? coreEvt(name, data) : fn(data, name); }
+			catch (e) { console.error("event " + name, e); }
+		}
+	} finally {
+		render = realRender;
+	}
+	if (want !== null) render(want);
+};
+
+function coreEvt(name, data) {
 	if (name === "monitor-progress") {
 		if (!S.monitor.checking && data.checking) S.checkPct = 0;   // a new check
 		Object.assign(S.monitor, data);
@@ -1479,7 +1504,7 @@ window.__evt = (name, data) => {
 			 <button type="button" class="btn btn-danger icon-and-text" data-action="quit-close"><i class="fa fa-times"></i>Close streams</button>
 			 <button type="button" class="btn btn-info icon-and-text" data-action="quit-keep"><i class="fa fa-sign-out"></i>Keep streams</button>`);
 	}
-};
+}
 
 /* refresh relative times every minute (Twitch GUI updates these with interval=60000) */
 setInterval(() => {
