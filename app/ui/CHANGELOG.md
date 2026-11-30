@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.3.3 - 2026-11-30
+- Settings > General > Homepage: the choices are named like the menu now - Home, Live, Live › Upcoming, Live › Big events, Talents, Posts, Calendar.
+
 ## 2.3.2 - 2026-11-30
 - **Talents is a compact list**: one line per talent - picture (red ring when live), name or logo, company and generation, what they're doing (live with the title, the next stream's time, graduated...), since when you follow them, their accounts (YouTube / Twitch / X / Kick... - a dot when that account is live; click to open, right-click for its menu) and your oshi stars. Click a column title (Name / Company / Status / Followed since) to sort, again to reverse; fold a company or generation with its arrow (remembered).
 - A focused row or tile (Tab) opens with Enter.
