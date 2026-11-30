@@ -18,8 +18,6 @@ CLIENT_VERSION = "2.20251120.01.00"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/131.0.0.0 Safari/537.36")
 
-LIVE_HUB = "UC4R8DWoMoI7CAwX8_LjQHig"
-GAMING_HUB = "UCOpNcN46UbXVtpKMrmU4Abg"
 TAB_PARAMS = {
     "videos": "EgZ2aWRlb3PyBgQKAjoA",
     "streams": "EgdzdHJlYW1z8gYECgJ6AA==",
@@ -198,18 +196,6 @@ def parse_lockup(lk):
     }
 
 
-def parse_game(g):
-    d = g.get("game", {}).get("gameDetailsRenderer") or g.get("gameDetailsRenderer") or {}
-    be = (d.get("endpoint") or {}).get("browseEndpoint") or {}
-    if not be.get("browseId"):
-        return None
-    return {
-        "type": "game", "id": be["browseId"], "title": _text(d.get("title")),
-        "box_art": _best_thumb((d.get("boxArt") or {}).get("thumbnails")),
-        "viewers": parse_count(_text(d.get("liveViewersText"))), "viewers_text": _text(d.get("liveViewersText")),
-    }
-
-
 def parse_channel_renderer(c):
     cid = c.get("channelId")
     if not cid:
@@ -343,36 +329,6 @@ class InnerTube:
             return None
         return {"name": _text(h.get("accountName")), "handle": _text(h.get("channelHandle")),
                 "avatar": _best_thumb((h.get("accountPhoto") or {}).get("thumbnails"))}
-
-    def live_hub(self):
-        j = self.browse(LIVE_HUB, auth=False)
-        sections = []
-        for sh in _find_all(j, "richShelfRenderer"):
-            items = parse_items({"x": sh.get("contents")})
-            if items:
-                sections.append({"title": _text(sh.get("title")), "items": items})
-        return sections
-
-    def games(self):
-        j = self.browse(GAMING_HUB, auth=False)
-        out, seen = [], set()
-        for g in _find_all(j, "gameCardRenderer"):
-            p = parse_game(g)
-            if p and p["id"] not in seen:
-                seen.add(p["id"])
-                out.append(p)
-        out.sort(key=lambda g: -(g["viewers"] or 0))
-        return out
-
-    def game_streams(self, game_id):
-        j = self.browse(game_id, TAB_PARAMS["live"], auth=False)
-        title = _text(_first(j, "title")) if isinstance(_first(j, "title"), dict) else ""
-        hdr = _first(j, "pageHeaderViewModel") or _first(j, "interactiveTabbedHeaderRenderer") or {}
-        title = _text(hdr.get("title")) or title
-        if isinstance(hdr.get("title"), dict) and "dynamicTextViewModel" in hdr.get("title", {}):
-            title = _text(hdr["title"]["dynamicTextViewModel"].get("text"))
-        items = [i for i in parse_items(j) if i["status"] == "live"]
-        return {"title": title, "items": items, "continuation": continuation_token(j)}
 
     def channel(self, cid, tab="streams", continuation=None):
         j = self.browse(cid, TAB_PARAMS.get(tab), continuation=continuation)

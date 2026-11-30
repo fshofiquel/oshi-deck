@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.46.1 - 2026-11-30
+- Under the hood: the YouTube browsing code left over from the removed Browse pages is gone. This completes the 2.0 tidy-up (GUI review + code audit).
+
 ## 1.46.0 - 2026-11-30
 - Fixed: two notifications at the same moment could break saving the list of what was already notified (so a stream could notify twice after a restart).
 - Safer saving: every data file is written the same safe way (a half-written file can't happen; two saves of one file wait for each other; a file briefly held by antivirus is retried).
