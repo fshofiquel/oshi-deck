@@ -8,7 +8,7 @@ const SETTINGS_LAYOUT = [
 	["general", "General", [
 		["Window", ["Homepage", "Minimize / close", "Windows startup"]],
 		["Updates", ["Components"]],
-		["Backups", ["Backups", "Backup folder", "API keys", "Google Drive"]],
+		["Backups", ["Backups", "Backup folder", "API keys"]],
 	]],
 	["appearance", "Appearance", [
 		["Theme", ["Background", "Accent color"]],
@@ -17,7 +17,7 @@ const SETTINGS_LAYOUT = [
 	]],
 	["accounts", "Accounts & keys", [
 		["API keys", ["YouTube API key", "Holodex tags", "DeepL key"]],
-		["Sign-ins", ["X sign-in", "cookies.txt"]],
+		["Sign-ins", ["YouTube sign-in", "cookies.txt", "X sign-in", "Google Drive"]],
 	]],
 	["streaming", "Streaming", [
 		["Streamlink", ["Streamlink", "Default quality", "Before launching", "Retry", "Twitch streams", "Streaming dialog"]],
@@ -49,7 +49,14 @@ SETTINGS_TABS.splice(0, SETTINGS_TABS.length, ...SETTINGS_LAYOUT.map(([id, name]
 
 // rows that only existed elsewhere
 function extraSettingsRows() {
+	const acc = S.account, viaCookies = acc && acc.via === "cookies";
 	return {
+		"YouTube sign-in": row("fa-youtube-play", "YouTube sign-in", "Signs you in to YouTube inside the app (a Google sign-in window): members-only posts and streams, importing your subscriptions. Without it the app uses the cookies.txt below, if that is signed in.",
+			acc && !viaCookies ? `<div class="bk-row"><span class="result ok"><i class="fa fa-check"></i> Signed in as ${esc(acc.name || "your account")}${acc.handle ? ` (${esc(acc.handle)})` : ""}</span>
+				<button type="button" class="btn btn-default icon-and-text small" data-action="signout"><i class="fa fa-sign-out"></i>Sign out</button></div>`
+				: viaCookies ? `<div class="bk-row"><span class="result ok"><i class="fa fa-check"></i> Through your cookies.txt as ${esc(acc.name || "your account")}</span>
+				<button type="button" class="btn btn-default icon-and-text small" data-action="signin"><i class="fa fa-sign-in"></i>Sign in here instead</button></div>`
+				: `<div class="bk-row"><button type="button" class="btn btn-primary icon-and-text small" data-action="signin" ${S.loginPending ? "disabled" : ""}><i class="fa fa-sign-in"></i>${S.loginPending ? "Waiting for sign-in" : "Sign in to YouTube"}</button></div>`),
 		"Tweet feed": row("fa-twitter", "Tweet feed", "Tweets of the talents you follow in Posts, read with your X sign-in (Accounts & keys). Their own tweets, quotes and replies to themselves.",
 			chk("tweets_enabled", "Show tweets in Posts") + chk("tweets_replies", "Also their replies to other people")),
 	};
@@ -92,14 +99,14 @@ function unplacedSettingsRows(rows, order) {
 
 function settingsBadges() {
 	const st = S.settings || {}, drive = S.backup && S.backup.drive;
-	const b = (ok, label, hint) => `<span class="set-badge ${ok ? "ok" : ""}" title="${esc(hint)}"><i class="fa ${ok ? "fa-check-circle" : "fa-circle-o"}"></i> ${esc(label)}</span>`;
+	const b = (ok, label, hint, target) => `<span class="set-badge ${ok ? "ok" : ""}" data-action="settings-jump" data-row="${esc(target || label)}" title="${esc(hint)}"><i class="fa ${ok ? "fa-check-circle" : "fa-circle-o"}"></i> ${esc(label)}</span>`;
 	return `<div class="set-badges">
 		${b((st.youtube_api_key || "").trim(), "YouTube API key", "Live checks through the official YouTube Data API")}
-		${b((st.holodex_key || "").trim(), "Holodex key", "Stream topics, companies / groups, collabs")}
+		${b((st.holodex_key || "").trim(), "Holodex key", "Stream topics, companies / groups, collabs", "Holodex tags")}
 		${b((st.deepl_key || "").trim(), "DeepL key", "Translate posts in the app")}
-		${b(S.signedIn, "YouTube sign-in", "Members-only posts, subscriptions import")}
+		${b(S.signedIn, S.account && S.account.via === "cookies" ? "YouTube (cookies.txt)" : "YouTube sign-in", "Members-only posts and streams, subscriptions import - signed in inside the app or through cookies.txt (Check button)", S.account && S.account.via === "cookies" ? "cookies.txt" : "YouTube sign-in")}
 		${b(S.xSignedIn, "X sign-in", "Tweet feed and X Spaces")}
-		${b(drive && drive.signed_in, "Google Drive", "Backups uploaded to your Drive (General > Backups)")}
+		${b(drive && drive.signed_in, "Google Drive", "Backups uploaded to your Drive")}
 	</div>`;
 }
 
@@ -166,6 +173,12 @@ document.addEventListener("input", e => {
 	$$(".content-settings .sub-menu li").forEach(li => li.classList.toggle("active", !S.settingsQuery.trim() && li.dataset.tab === tab));
 	if (typeof bindImages === "function") bindImages(bodyEl);
 });
+ACTIONS["settings-jump"] = el => {
+	const sec = $$("#settings-body section.settings-row").find(s => { const p = s.querySelector("p"); return p && p.textContent.trim() === el.dataset.row; });
+	if (!sec) return;
+	sec.scrollIntoView({ behavior: "smooth", block: "center" });
+	sec.classList.remove("set-flash"); void sec.offsetWidth; sec.classList.add("set-flash");
+};
 ACTIONS["settings-search-clear"] = () => { S.settingsQuery = ""; render(false); };
 const _settingsTabAction = ACTIONS["settings-tab"];
 ACTIONS["settings-tab"] = (el, e) => { S.settingsQuery = ""; return _settingsTabAction(el, e); };

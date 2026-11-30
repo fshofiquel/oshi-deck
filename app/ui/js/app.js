@@ -669,8 +669,8 @@ function renderSettings(p) {
 	if (tab === "main") {
 		body = `<fieldset><legend>YouTube monitoring</legend>
 			${row("fa-key", "YouTube API key", `Optional, recommended. With your own free <b>YouTube Data API v3</b> key the live checks use YouTube's official API, the same way Livestream Monitor does (about 5,000 of the free 10,000 daily units at a 2 minute interval). It also detects members-only streams reliably. Without a key a light check is used. The key is not linked to your YouTube account. <a data-action="open-url" data-url="https://console.cloud.google.com/apis/library/youtube.googleapis.com">Get a key</a>`,
-			`<div class="input-group"><input type="text" data-setting="youtube_api_key" value="${esc(S.draft.youtube_api_key || "")}" placeholder="AIza... (leave empty for the light check)">
-			<button type="button" class="btn btn-default" data-action="test-api-key" title="Test key"><i class="fa fa-check"></i></button></div><div class="result" id="api-key-result"></div>`)}
+			`<div class="input-group"><input type="password" data-setting="youtube_api_key" value="${esc(S.draft.youtube_api_key || "")}" placeholder="AIza... (leave empty for the light check)">
+			<button type="button" class="btn btn-default" data-action="toggle-secret" title="Show / hide"><i class="fa fa-eye"></i></button><button type="button" class="btn btn-default" data-action="test-api-key" title="Test key"><i class="fa fa-check"></i></button></div><div class="result" id="api-key-result"></div>`)}
 		</fieldset>
 		<fieldset><legend>Theme</legend>
 			${row("fa-adjust", "Background", "Pitch black (great on OLED screens) or the classic grey.",
@@ -711,7 +711,7 @@ function renderSettings(p) {
 			${row("fa-terminal", "yt-dlp", "Path to <code>yt-dlp.exe</code>. It runs from its own folder, so the <code>yt-dlp.conf</code> next to it is used.",
 			textInput("ytdlp_path", "yt-dlp.exe", "exe"))}
 			${row("fa-file-text-o", "cookies.txt", "Exported from a browser where you're signed in to YouTube. A throwaway copy is given to yt-dlp each time, so this file is never modified.",
-			textInput("cookies_path", "cookies.txt", "txt"))}
+			textInput("cookies_path", "cookies.txt", "txt") + `<div class="ck-row"><button type="button" class="btn btn-default icon-and-text small" data-action="check-cookies"><i class="fa fa-stethoscope"></i>Check</button><span class="result" id="cookies-result"></span></div>`)}
 		</fieldset>
 		<fieldset><legend>Stream quality</legend>
 			${row("fa-video-camera", "Default quality", "The quality streams and videos start in. If a stream doesn't have it, the next lower quality is used. You can switch to any of the stream's own qualities from the stream dialog.",
@@ -1241,6 +1241,20 @@ const ACTIONS = {
 		const out = $("#livetl-result");
 		out.className = "result " + (r.ok ? "ok" : "err");
 		out.textContent = r.ok ? "" : r.message;
+	},
+	"toggle-secret": el => {
+		const input = el.closest(".input-group") && el.closest(".input-group").querySelector("input");
+		if (!input) return;
+		const show = input.type === "password";
+		input.type = show ? "text" : "password";
+		el.innerHTML = `<i class="fa ${show ? "fa-eye-slash" : "fa-eye"}"></i>`;
+	},
+	"check-cookies": async () => {
+		const out = $("#cookies-result");
+		out.className = "result"; out.textContent = "Checking with YouTube...";
+		const r = await api().check_youtube_cookies(S.draft.cookies_path || "");
+		out.className = "result " + (r.ok ? "ok" : "err");
+		out.textContent = r.message;
 	},
 	"test-api-key": async () => {
 		const out = $("#api-key-result");

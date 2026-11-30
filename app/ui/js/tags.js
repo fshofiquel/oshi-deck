@@ -201,8 +201,8 @@ ROUTES["settings"] = function (p) {
 	let html = _renderSettingsNoTags(p);
 	if ((p.tab || "main") === "main") {
 		const rowHtml = row("fa-tags", "Holodex tags", `Optional. With your own <b>Holodex</b> API key (log in at holodex.net, then Account Settings), channels Holodex tracks get tags: the stream's topic (e.g. Minecraft, Singing) and the channel's org/group. Only those channels are looked up, each once a month, plus one small request for the topics of live streams every 15 minutes at most - well within <a data-action="open-url" data-url="https://docs.holodex.net/">Holodex's API terms</a>. Nothing is sent without a key.`,
-			`<div class="input-group"><input type="text" data-setting="holodex_key" value="${esc(S.draft.holodex_key || "")}" placeholder="Holodex API key (leave empty for no tags)">
-			<button type="button" class="btn btn-default" data-action="test-holodex-key" title="Test key"><i class="fa fa-check"></i></button></div><div class="result" id="holodex-key-result"></div>`);
+			`<div class="input-group"><input type="password" data-setting="holodex_key" value="${esc(S.draft.holodex_key || "")}" placeholder="Holodex API key (leave empty for no tags)">
+			<button type="button" class="btn btn-default" data-action="toggle-secret" title="Show / hide"><i class="fa fa-eye"></i></button><button type="button" class="btn btn-default" data-action="test-holodex-key" title="Test key"><i class="fa fa-check"></i></button></div><div class="result" id="holodex-key-result"></div>`);
 		html = html.replace(/(<fieldset><legend>YouTube monitoring<\/legend>[\s\S]*?)(<\/fieldset>)/, `$1${rowHtml}$2`);
 	}
 	if (p.tab === "about") {

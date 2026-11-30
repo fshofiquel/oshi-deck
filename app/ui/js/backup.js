@@ -24,13 +24,13 @@ function backupSection() {
 		? `<button type="button" class="btn btn-default icon-and-text small" data-action="drive-out"><i class="fa fa-sign-out"></i>Sign out</button>`
 		: `<button type="button" class="btn btn-primary icon-and-text small" data-action="drive-in"><i class="fa fa-google"></i>Sign in to Google</button>`;
 	return `<fieldset><legend>Backups</legend>
-		${row("fa-floppy-o", "Backups", "Your followed channels, talent links, graduated marks, settings, stream history, video progress and your own logos - daily, and a few minutes after you change your follows. The last 30 days are kept. Not included: caches the app downloads again, and your sign-ins.",
+		${row("fa-floppy-o", "Backups", "Your followed channels, talent links, graduated marks, settings, stream history, video progress and your own logos - daily, and a few minutes after you change your follows. The last 30 days are kept. Not included: caches the app downloads again, and your sign-ins. Each backup is also uploaded to your Google Drive once you've signed in to it (Accounts &amp; keys &rsaquo; Sign-ins).",
 			last + `<div class="bk-row">${now}</div>`)}
 		${row("fa-folder-open", "Backup folder", "Leave empty for the app's data\\backups\\full folder.", folder)}
-		${row("fa-key", "API keys", "", chk("backup_keys", "Include the API keys (YouTube, Holodex, Google Drive client secret) in the backup"))}
+		${row("fa-key", "API keys", "", chk("backup_keys", "Include the API keys (YouTube, Holodex, DeepL, Google Drive client secret) in the backup"))}
 		${row("fa-google", "Google Drive", "Uploads each backup to a \"Streamlink YouTube GUI backups\" folder in your Drive. Uses your own Google OAuth client (free, one-time setup below); the app can only see the files it creates there.",
 			`<div class="input-group"><input type="text" data-setting="gdrive_client_id" value="${esc(S.draft.gdrive_client_id || "")}" placeholder="Client ID (...apps.googleusercontent.com)"></div>
-			<div class="input-group"><input type="password" data-setting="gdrive_client_secret" value="${esc(S.draft.gdrive_client_secret || "")}" placeholder="Client secret"></div>
+			<div class="input-group"><input type="password" data-setting="gdrive_client_secret" value="${esc(S.draft.gdrive_client_secret || "")}" placeholder="Client secret"><button type="button" class="btn btn-default" data-action="toggle-secret" title="Show / hide"><i class="fa fa-eye"></i></button></div>
 			<div class="bk-row">${driveBtn} ${driveState}</div>
 			${d.error ? `<div class="bk-err"><i class="fa fa-exclamation-triangle"></i> ${esc(d.error)}</div>` : ""}
 			<details class="bk-setup"><summary>How to set it up (about 10 minutes, once)</summary><pre>${esc(S.driveSetup || "...")}</pre></details>`)}

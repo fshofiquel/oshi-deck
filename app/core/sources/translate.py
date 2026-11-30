@@ -69,3 +69,24 @@ def translate(text, key, target="EN-US"):
         while len(_CACHE) > 500:
             _CACHE.pop(next(iter(_CACHE)), None)
     return dict(res)
+
+
+def usage(key):
+    """Test a key without spending characters (DeepL's /v2/usage) -> {"used", "limit"}. Raises TranslateError."""
+    key = (key or "").strip()
+    if not key:
+        raise TranslateError("Enter a key first")
+    url = endpoint(key).replace("/v2/translate", "/v2/usage")
+    try:
+        r = _session.get(url, headers={"Authorization": f"DeepL-Auth-Key {key}"}, timeout=15)
+    except requests.RequestException as e:
+        raise TranslateError(f"Couldn't reach DeepL ({e.__class__.__name__})") from e
+    if r.status_code == 403:
+        raise TranslateError("DeepL didn't accept this key")
+    if not r.ok:
+        raise TranslateError(f"DeepL answered {r.status_code}")
+    try:
+        d = r.json()
+        return {"used": int(d.get("character_count") or 0), "limit": int(d.get("character_limit") or 0)}
+    except (ValueError, TypeError, AttributeError) as e:
+        raise TranslateError("Unexpected answer from DeepL") from e

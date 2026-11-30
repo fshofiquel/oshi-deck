@@ -61,6 +61,42 @@ class SettingsApi:
             return {"ok": False, "message": str(e)}
 
 
+    def test_deepl_key(self, key):
+        from core.sources import translate
+        try:
+            u = translate.usage(key)
+        except translate.TranslateError as e:
+            return {"ok": False, "message": str(e)}
+        left = f" - {u['used']:,} of {u['limit']:,} characters used this month" if u["limit"] else ""
+        return {"ok": True, "message": f"Key works{left}. Click Apply to start using it."}
+
+
+    def check_youtube_cookies(self, path=None):
+        """Settings > Accounts & keys > cookies.txt > Check: the file, then YouTube itself (which account)."""
+        import time
+        from core.desktop import cookiecheck
+        from core.sources.innertube import InnerTube
+        path = (path or self._app.settings.get("cookies_path") or "").strip()
+        st = cookiecheck.file_status(path)
+        if not st["ok"]:
+            return {"ok": False, "message": st["message"]}
+        try:
+            acc = InnerTube(lambda: path).account()
+        except Exception as e:
+            return {"ok": False, "message": f"Couldn't ask YouTube right now ({e.__class__.__name__}) - try again."}
+        if not acc:
+            return {"ok": False, "message": "YouTube says these cookies aren't signed in any more (signed out or rotated). " + cookiecheck.EXPORT_TIP}
+        until = f" Cookies valid until {time.strftime('%Y-%m-%d', time.localtime(st['expires']))}." if st["expires"] else ""
+        who = acc.get("name") or "your account"
+        if acc.get("handle"):
+            who += f" ({acc['handle']})"
+        # the app uses the same file when you aren't signed in inside it: refresh the account badge
+        if not self._app.account:
+            import threading
+            threading.Thread(target=self._app.load_account, daemon=True).start()
+        return {"ok": True, "message": f"Works - signed in to YouTube as {who}.{until}"}
+
+
     def test_notification(self):
         system.notify("Streamlink YouTube GUI", "Notifications are working.", system.ICON_PNG,
                       f"{system.PROTOCOL}://show")

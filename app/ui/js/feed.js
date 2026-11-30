@@ -626,9 +626,17 @@ ROUTES["settings"] = function (p) {
 	if ((p.tab || "main") === "main") {
 		html += `<fieldset><legend>Translation</legend>
 			${row("fa-language", "DeepL key", "Translates posts right in the Posts page with DeepL's official API. Free plan: 500,000 characters a month - sign up at deepl.com/pro-api (API Free), then copy the key from your account's API keys page. Without a key, Translate opens Google Translate in your browser.",
-				`<div class="input-group"><input type="password" data-setting="deepl_key" value="${esc(S.draft.deepl_key || "")}" placeholder="DeepL API key (ends in :fx on the free plan)"></div>
+				`<div class="input-group"><input type="password" data-setting="deepl_key" value="${esc(S.draft.deepl_key || "")}" placeholder="DeepL API key (ends in :fx on the free plan)"><button type="button" class="btn btn-default" data-action="toggle-secret" title="Show / hide"><i class="fa fa-eye"></i></button><button type="button" class="btn btn-default" data-action="test-deepl-key" title="Test key"><i class="fa fa-check"></i></button></div><div class="result" id="deepl-key-result"></div>
 				<div><a data-action="open-url" data-url="https://www.deepl.com/pro-api">Get a free DeepL API key</a></div>`)}
 		</fieldset>`;
 	}
 	return html;
+};
+
+ACTIONS["test-deepl-key"] = async () => {
+	const out = $("#deepl-key-result");
+	out.className = "result"; out.textContent = "Testing...";
+	const r = await api().test_deepl_key(S.draft.deepl_key || "");
+	out.className = "result " + (r.ok ? "ok" : "err");
+	out.textContent = r.message;
 };

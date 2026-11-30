@@ -77,6 +77,24 @@ try:
     s.next = Resp(200, answer)
     translate.translate("x" * 9000, "k:fx")
     check(len(s.calls[-1][1]["text"][0]) == translate.MAX_CHARS, "long posts: only the first 5000 characters are sent")
+    # testing a key: /v2/usage, nothing spent
+    class USession:
+        def __init__(self, resp):
+            self.resp, self.url = resp, None
+
+        def get(self, url, headers=None, timeout=None):
+            self.url = url
+            return self.resp
+    us = USession(Resp(200, {"character_count": 12345, "character_limit": 500000}))
+    translate._session = us
+    check(translate.usage("k:fx") == {"used": 12345, "limit": 500000} and us.url == "https://api-free.deepl.com/v2/usage",
+          "key test: usage endpoint, counts read")
+    us.resp = Resp(403)
+    try:
+        translate.usage("bad:fx")
+        check(False, "bad key reported")
+    except translate.TranslateError as e:
+        check("accept" in str(e), "bad key reported")
 finally:
     translate._session = real
 

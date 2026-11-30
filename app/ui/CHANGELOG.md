@@ -4,6 +4,14 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.30.1 - 2026-11-30
+- Accounts & keys: every key is hidden as dots with a show / hide eye, and all key boxes look the same (the DeepL one was white).
+- DeepL key: a test button like the other keys - it also shows how many of your monthly characters are used (testing spends none).
+- cookies.txt: a Check button - tells you whether the file is still signed in to YouTube and as which account, or what's wrong (expired, signed out, rotated) and how to export a working one.
+- The YouTube badge counts a working cookies.txt too ("YouTube (cookies.txt)"), and YouTube sign-in has its own row (sign in / out inside the app).
+- Google Drive's sign-in moved to Accounts & keys > Sign-ins, next to the other sign-ins (Backups keeps the folder and schedule).
+- Clicking a badge jumps to its setting.
+
 ## 1.30.0 - 2026-11-29
 - Settings reorganised by topic: General (window, updates, backups) / Appearance (theme, cards, lists) / Accounts & keys (all API keys and sign-ins, with status badges) / Streaming / Player / Chat / Feeds (tweet feed on/off) / Notifications (everything you can be notified about) / Channels / About.
 - Search box at the top of Settings: type e.g. "key" or "tweet" and only the matching settings show, across all tabs.

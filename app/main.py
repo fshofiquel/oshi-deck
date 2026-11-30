@@ -174,6 +174,9 @@ class App:
     def load_account(self):
         try:
             self.account = self.innertube.account()
+            if self.account:
+                # which way it's signed in: the app's own sign-in, or the cookies.txt you set
+                self.account["via"] = "app" if self.cookies_path() == ACCOUNT_COOKIES else "cookies"
         except Exception as e:
             self.log("account", "warning", f"Could not read account info: {e}")
             self.account = None

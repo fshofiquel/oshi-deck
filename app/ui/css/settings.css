@@ -11,3 +11,9 @@
 .set-tab-head { margin: 1.4rem 0 .4rem; font-size: 1rem; font-weight: 500; color: var(--text-alt); }
 .set-tab-head:first-child { margin-top: 0; }
 .set-none { color: var(--text-hint); }
+.ck-row { display: flex; align-items: center; gap: .6rem; margin-top: .4rem; flex-wrap: wrap; }
+.ck-row .result { flex: 1; min-width: 200px; }
+.set-badge { cursor: pointer; }
+.set-badge:hover { border-color: var(--accent); }
+@keyframes set-flash { 0%, 60% { background: rgba(255, 255, 255, .06); } 100% { background: transparent; } }
+.set-flash { animation: set-flash 1.6s ease-out; border-radius: 6px; }
