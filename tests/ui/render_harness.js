@@ -162,6 +162,21 @@ code += `
 		expect("talent page streams: past streams, escaped", streams.includes("old &lt;b&gt;stream") && !streams.includes("old <b>stream"));
 		expect("talent page Now: live card + last streamed hidden while live", streams.includes("Live now"));
 		expect("graduated: the graduation shown, no 'Next stream' countdown", grad.includes("Graduated (2025-01-01)") && !grad.includes("Next stream"));
+		// About > Outfits: tiles, New badge, 3D folded, the About-tab dot; a new-outfit card in Posts
+		const withOutfits = Object.assign({}, full, { outfits: { page: "Usada Pekora", source: "Hololive Fan Wiki", page_url: "https://hololive.wiki/wiki/Usada_Pekora",
+			outfits: [{ file: "a.png", name: "Main full body", artist: "Yuuki Hagure", model3d: false, url: "https://img/a.png", thumb: "https://thumb/a.png", first_seen: now - 86400 * 400 },
+				{ file: "b.png", name: "Fifth <b>full</b> body", artist: "", model3d: false, url: "https://img/b.png", thumb: "https://thumb/b.png", first_seen: now - 3600 },
+				{ file: "c.png", name: "Main 3D Model", artist: "", model3d: true, url: "https://img/c.png", thumb: "", first_seen: now - 86400 * 400 }] } });
+		localStorage.setItem("outfitsSeen", "[]");
+		const ab = view(withOutfits, "about"), st2 = view(withOutfits, "streams");
+		expect("about: outfits shown, escaped, the new one badged, 3D folded", ab.includes("Outfits") && ab.includes("Fifth &lt;b&gt;full&lt;/b&gt; body")
+			&& (ab.match(/tp-new/g) || []).length === 1 && ab.includes("3D model (1)") && ab.includes("Hololive Fan Wiki"));
+		expect("a dot on the About tab while there's an unseen new outfit", st2.includes("tp-dot"));
+		S.tweets.outfits = [{ page: "Usada Pekora", key: yt1, talent: "Pekora", file: "b.png", name: "Fifth full body", artist: "Yuuki", thumb: "https://thumb/b.png", url: "https://img/b.png", time: now - 60 }];
+		S.route = { name: "tweets", params: {} };
+		const feedOut = ROUTES.tweets({});
+		expect("Posts: a new-outfit card that opens the talent page", feedOut.includes("New outfit") && feedOut.includes('data-action="open-talent"') && feedOut.includes("https://thumb/b.png"));
+		S.tweets.outfits = [];
 		// Streams tab: account chips, filter, 30 at a time, summary, day headers
 		const many = Object.assign({}, full, { history: Array.from({ length: 45 }, (_, i) => ({ key: "youtube:h" + i, provider: i % 3 ? "youtube" : "twitch",
 			video_id: "h" + i, channel_key: i % 3 ? yt1 : "twitch:110059426", channel: "Pekora", title: "stream " + i, status: "ended",

@@ -104,6 +104,9 @@ class App:
         # talents' name logos (Hololive Fan Wiki) for the cards, channel list and profiles
         self.talentlogos = TalentLogos(self.log, self._emit_talent_logos, self.vtwiki)
         self._logos_sent = {}         # key -> logo already sent to the UI (only new ones are sent)
+        from core.sources.outfits import Outfits
+        # talents' outfits (About > Outfits on the talent page), new ones checked daily
+        self.outfits = Outfits(self.log, self._on_new_outfits, self.vtwiki, follows_fn=self.active_follows)
         self._logos_lock = threading.Lock()
         from core.sources.avatars import Avatars
         # local copies of followed channels' avatars (the image servers rate-limit a page full of them)
@@ -843,10 +846,27 @@ class App:
             xh, found = {}, []
         now = time.time()
         history, last = talentpage.history_for(self.history.range(now - 365 * 86400, now), keys, now)
-        return {"main": t["main"], "keys": keys, "followed": bool(follows), "follows": follows,
+        try:
+            outfits = self.outfits.page_for(keys)
+        except Exception:
+            outfits = None
+        return {"main": t["main"], "keys": keys, "followed": bool(follows), "follows": follows, "outfits": outfits,
                 "profile": profile, "profile_keys": profile_keys, "graduated": graduated,
                 "accounts": {"x": next((xh[k] for k in keys if xh.get(k)), None), "found": found},
                 "history": self.flagged(history), "last_streamed": last}
+
+    def _on_new_outfits(self, news):
+        """New outfits found (core/sources/outfits.py): a notification (Settings > Notifications), the UI updates."""
+        self.emit("outfits", {"news": self.outfits.news()})
+        if not (self.settings.get("notify") and self.settings.get("notify_outfits", True)):
+            return
+        for n in news[:3]:
+            key = n.get("key") or ""
+            system.notify(f"New outfit: {n.get('talent') or ''}", n.get("name") or "", None,
+                          f"{system.PROTOCOL}://open/talent/{quote(key, safe='')}")
+        if len(news) > 3:
+            system.notify(f"{len(news)} new outfits", ", ".join(sorted({n.get('talent') or '' for n in news}))[:180], None,
+                          f"{system.PROTOCOL}://open/tweets")
 
     def talent_dates(self, start, end):
         """[{key, name, kind: birthday|anniversary|debut, date: "YYYY-MM-DD", years}] in [start, end)."""
@@ -1051,6 +1071,8 @@ class App:
             self.show_window()
             if route in ("user.followedStreams", "user.followedUpcoming", "user.followedChannels", "calendar", "tweets"):
                 self.emit("goto", route)
+            elif route.startswith("talent/"):
+                self.emit("goto-talent", unquote(route.split("/", 1)[1]))
         else:
             self.show_window()
 
@@ -1463,6 +1485,7 @@ def main():
             app.vtwiki.start(app.follows.all, lambda: app.monitor.state()["streams"])
         app.profiles.start(app.active_follows, lambda: app.monitor.state()["streams"])
         app.talentlogos.start(app.active_follows)
+        app.outfits.start()
         app.avatars.start(app.follows.all)
         app.newchannels.start(app.follows.all)
         app.tweets.start()

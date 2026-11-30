@@ -28,6 +28,11 @@ class VTuberApi:
         return self._app.profiles_index()
 
 
+    def outfits_news(self):
+        """New outfits of the last 30 days (cards in Posts)."""
+        return self._app.outfits.news()
+
+
     def talent_page(self, key):
         """The talent page's data (main.py App.talent_page)."""
         return self._app.talent_page(key)

@@ -177,7 +177,40 @@ function tpAbout(main, keys, d) {
 	} else {
 		html += `<p class="cal-empty">No profile found yet - it's looked up from their official site or the Virtual YouTuber wiki in the background.</p>`;
 	}
-	return html + tpAccounts(main, keys, d);
+	return html + tpOutfits(main, d) + tpAccounts(main, keys, d);
+}
+
+// About > Outfits (core/sources/outfits.py): outfits first, 3D-model shots folded; "New" until you've seen it
+const OUTFIT_NEW_DAYS = 14;
+function outfitSeen() { try { return new Set(JSON.parse(localStorage.getItem("outfitsSeen") || "[]")); } catch (e) { return new Set(); } }
+function outfitIsNew(o, seen) { return o.first_seen && Date.now() / 1000 - o.first_seen < OUTFIT_NEW_DAYS * 86400 && !seen.has(o.file); }
+function tpOutfitsNew(d) {
+	const of = d && d.outfits, seen = outfitSeen();
+	return of && (of.outfits || []).some(o => !o.model3d && outfitIsNew(o, seen));
+}
+function tpOutfits(main, d) {
+	const of = d && d.outfits;
+	if (!of || !(of.outfits || []).length) return "";
+	const seen = outfitSeen(), all = of.outfits;
+	const pid = "outfits:" + main;
+	// the in-app viewer (js/feed.js) shows these like a post's images
+	S.feedById = S.feedById || {};
+	S.feedById[pid] = { id: pid, kind: "outfit", url: of.page_url || "", media: all.map(o => ({ type: "photo", url: o.url, thumb: o.thumb, alt: o.name, w: 0, h: 0, poster: "", duration: 0 })) };
+	const tile = (o, i) => `<figure class="tp-outfit ${outfitIsNew(o, seen) ? "new" : ""}" data-action="feed-view" data-id="${esc(pid)}" data-i="${i}" title="${esc(o.name + (o.artist ? " - by " + o.artist : ""))}">
+		<img src="${esc(o.thumb || o.url)}" alt="" loading="lazy" referrerpolicy="no-referrer">${outfitIsNew(o, seen) ? `<span class="tp-new">New</span>` : ""}
+		<figcaption>${esc(o.name)}${o.artist ? `<small>${esc(o.artist)}</small>` : ""}</figcaption></figure>`;
+	const main3 = all.map((o, i) => [o, i]).filter(([o]) => !o.model3d), models = all.map((o, i) => [o, i]).filter(([o]) => o.model3d);
+	return `<h3 class="tp-h">Outfits <small>${main3.length}</small></h3>
+		<div class="tp-outfits">${main3.map(([o, i]) => tile(o, i)).join("")}</div>
+		${models.length ? `<details class="tp-3d"><summary>3D model (${models.length})</summary><div class="tp-outfits">${models.map(([o, i]) => tile(o, i)).join("")}</div></details>` : ""}
+		<p class="profile-src">From the <a data-action="open-url" data-url="${esc(of.page_url || "")}">${esc(of.source || "wiki")}</a>; checked daily for new outfits.</p>`;
+}
+function tpMarkOutfitsSeen(d) {
+	const of = d && d.outfits;
+	if (!of) return;
+	const seen = outfitSeen();
+	(of.outfits || []).forEach(o => seen.add(o.file));
+	try { localStorage.setItem("outfitsSeen", JSON.stringify([...seen].slice(-3000))); } catch (e) { /* storage blocked */ }
 }
 
 const TP_TABS = [["streams", "Streams"], ["about", "About"]];
@@ -196,8 +229,10 @@ function renderTalent(p) {
 	const name = (d && d.profile && d.profile.name) || f.name || key;
 	const tab = TP_TABS.some(t => t[0] === p.tab) ? p.tab : "streams";
 	const notFollowed = d && !d.followed;
-	const tabs = `<ul class="sub-menu tp-tabs">${TP_TABS.map(([id, label]) => `<li class="${id === tab ? "active" : ""}" data-action="tp-tab" data-tab="${id}">${esc(label)}</li>`).join("")}</ul>`;
+	const dot = id => id === "about" && tab !== "about" && tpOutfitsNew(d) ? ` <span class="tp-dot" title="New outfit"></span>` : "";
+	const tabs = `<ul class="sub-menu tp-tabs">${TP_TABS.map(([id, label]) => `<li class="${id === tab ? "active" : ""}" data-action="tp-tab" data-tab="${id}">${esc(label)}${dot(id)}</li>`).join("")}</ul>`;
 	const body = tab === "about" ? tpAbout(main, keys, d) : tpStreams(keys, d);
+	if (tab === "about" && d) setTimeout(() => tpMarkOutfitsSeen(d), 3000);      // seen once About was open a moment
 	return `<div class="talent-page">${tpHeader(main, keys, d, name, f)}
 		${notFollowed ? `<p class="tp-notfollowed"><i class="fa fa-info-circle"></i> You don't follow ${esc(name)} (any more).</p>` : ""}
 		${tpNow(keys, d)}${tabs}<div class="tp-body">${body}</div></div>`;
@@ -226,8 +261,17 @@ const _evtBeforeTalentPage = window.__evt;
 window.__evt = (name, data) => {
 	_evtBeforeTalentPage(name, data);
 	if (S.route.name !== "talent") return;
-	if (["monitor", "talents", "avatars", "newchannels", "talent-logos", "tweets", "posts"].includes(name)) {
+	if (["monitor", "talents", "avatars", "newchannels", "talent-logos", "tweets", "posts", "outfits"].includes(name)) {
+		if (name === "outfits") S.tp.key = null;
 		if (name === "talents" || name === "newchannels") S.tp.key = null;        // links / accounts changed: ask again
 		render(false);
 	}
+};
+
+// a notification about a new outfit: open that talent's page
+const _evtBeforeGotoTalent = window.__evt;
+window.__evt = (name, data) => {
+	if (name === "goto-talent") { if (data) go("talent", { key: data, tab: "about" }); return; }
+	if (name === "outfits" && S.tweets) { S.tweets.outfits = (data && data.news) || S.tweets.outfits; }
+	_evtBeforeGotoTalent(name, data);
 };

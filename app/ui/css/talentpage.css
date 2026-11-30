@@ -38,3 +38,14 @@
 .tp-list li.tp-day:first-child { margin-top: 0; }
 .tp-sum { color: var(--text-hint); font-size: .88rem; margin: -.2rem 0 .5rem; }
 .tp-more { margin: .6rem 0 0; }
+.tp-outfits { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .7rem; margin: .3rem 0 .6rem; }
+.tp-outfit { position: relative; margin: 0; cursor: zoom-in; background: var(--surf-1); border: 1px solid var(--border-1); border-radius: 8px; overflow: hidden; }
+.tp-outfit img { display: block; width: 100%; height: 220px; object-fit: contain; background: var(--surf-2); }
+.tp-outfit figcaption { padding: .35rem .5rem; font-size: .82rem; color: var(--text-alt); line-height: 1.3; }
+.tp-outfit figcaption small { display: block; color: var(--text-hint); }
+.tp-outfit:hover { border-color: var(--accent); }
+.tp-outfit.new { border-color: var(--accent); }
+.tp-new { position: absolute; top: 6px; left: 6px; background: var(--accent); color: #fff; font-size: .7rem; font-weight: 600; padding: 1px 7px; border-radius: 9px; }
+.tp-3d summary { cursor: pointer; color: var(--text-hint); margin: .2rem 0; }
+.tp-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); vertical-align: middle; margin-left: .3rem; }
+.fd-src.outfit { color: #d48cff; font-size: .8rem; }

@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.36.0 - 2026-11-30
+- **Outfits** on the talent page (About): every outfit's full-body art with its name and artist - from the Hololive Fan Wiki's costume gallery, or the model versions on the Virtual YouTuber wiki for other talents. 3D-model shots are folded away; click any outfit to see it large in the viewer.
+- **New outfits are checked daily**: a new one gets a notification (Settings > Notifications > New outfits; clicking it opens their talent page), a "New" badge on the outfit (and a dot on the About tab) until you've seen it, and a "New outfit" card in Posts.
+
 ## 1.35.1 - 2026-11-30
 - Talent page, Streams tab: grouped by day, a summary ("14 streams in the last 60 days - 38 h live"), past streams 30 at a time (Show more), and for talents with several channels a filter per account (e.g. only their Twitch, only their VODs channel).
 

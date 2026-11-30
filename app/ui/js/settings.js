@@ -37,7 +37,7 @@ const SETTINGS_LAYOUT = [
 	]],
 	["notifications", "Notifications", [
 		["Notifications", ["Notifications", "Click action", "Interval", "Test"]],
-		["What to notify about", ["New channels", "YouTube community posts"]],
+		["What to notify about", ["New channels", "YouTube community posts", "New outfits"]],
 		["Full screen", ["While in full screen"]],
 	]],
 ];
@@ -65,6 +65,8 @@ function extraSettingsRows() {
 			radios("notify_fullscreen", [["hold", "Hold them", "Shown when you leave full screen - several as one summary"], ["skip", "Don't show them"], ["show", "Show them anyway"]])),
 		"Background jobs": row("fa-heartbeat", "Background jobs", "What the app does in the background. A job that stops making progress is noted in the Log, with the details saved to a file in data\\logs (send it along when reporting a problem).",
 			healthList() + `<div class="bk-row"><button type="button" class="btn btn-default icon-and-text small" data-action="open-logs"><i class="fa fa-folder-open"></i>Open the logs folder</button></div>`),
+		"New outfits": row("fa-magic", "New outfits", "When a talent you follow gets a new outfit on the wiki (checked daily). It also shows in Posts and with a New badge on their talent page.",
+			chk("notify_outfits", "Notify me about new outfits")),
 		"Tweet feed": row("fa-twitter", "Tweet feed", "Tweets of the talents you follow in Posts, read with your X sign-in (Accounts & keys). Their own tweets, quotes and replies to themselves.",
 			chk("tweets_enabled", "Show tweets in Posts") + chk("tweets_replies", "Also their replies to other people")),
 	};

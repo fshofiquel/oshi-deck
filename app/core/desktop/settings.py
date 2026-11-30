@@ -114,6 +114,7 @@ def _defaults():
         "notify_upcoming": False,     # notify shortly before scheduled streams start
         "notify_soon_minutes": 10,    # ...this many minutes before
         "notify_max_age_days": 1,     # no "is live" notification for streams live longer than this
+        "notify_outfits": True,       # a followed talent got a new outfit (core/sources/outfits.py)
         "notify_dates": True,         # birthdays / debut anniversaries of followed talents (once a day each)
         "notify_new_channels": True,  # a followed talent has a channel you don't follow (e.g. a new Twitch)
         "tweets_enabled": False,      # tweet feed through your X sign-in (Tweets page; off until switched on)

@@ -112,7 +112,8 @@ function imgSize(url, name) {
 // media: new objects, or the plain image URL strings of tweets saved earlier
 function normMedia(list) {
 	return (list || []).map(m => typeof m === "string" ? { type: "photo", url: m, w: 0, h: 0, alt: "", poster: "", duration: 0 }
-		: { type: m.type || "photo", url: m.url || "", w: m.w || 0, h: m.h || 0, alt: m.alt || "", poster: m.poster || "", duration: m.duration || 0 }).filter(m => m.url);
+		: { type: m.type || "photo", url: m.url || "", w: m.w || 0, h: m.h || 0, alt: m.alt || "", poster: m.poster || "", duration: m.duration || 0,
+			thumb: m.thumb || "" }).filter(m => m.url);
 }
 
 /* ------------------------------------------------------------ media grid */
@@ -134,7 +135,7 @@ function mediaCell(p, m, i, n, more) {
 			<span class="fd-badge fd-gifb">GIF</span>${alt}</div>`;
 	}
 	return `<div class="fd-m${nat}" data-action="feed-view" ${at}${style}>
-		<img src="${esc(imgSize(m.url, "small"))}" alt="" loading="lazy" referrerpolicy="no-referrer">${more || ""}${alt}</div>`;
+		<img src="${esc(m.thumb || imgSize(m.url, "small"))}" alt="" loading="lazy" referrerpolicy="no-referrer">${more || ""}${alt}</div>`;
 }
 function mediaGrid(p) {
 	const all = p.media, list = all.slice(0, 4);
@@ -189,9 +190,11 @@ function postHtml(p, o = {}) {
 	const name = p.name || f.name || p.handle || "";
 	const logo = typeof talentLogoImg === "function" ? talentLogoImg(p.key || "", name, "fd-logo") : "";
 	const src = p.kind === "x" ? `<span class="fd-src x" title="A tweet on X"><i class="fa fa-twitter"></i></span>`
+		: p.kind === "outfit" ? `<span class="fd-src outfit" title="A new outfit (from the wiki)"><i class="fa fa-magic"></i> New outfit</span>`
 		: `<span class="fd-src yt" title="A YouTube community post"><i class="fa fa-youtube-play"></i></span>`;
 	const reply = p.reply && p.reply !== (p.handle || "").toLowerCase() ? `<div class="fd-reply"><i class="fa fa-reply"></i> Replying to @${esc(p.reply)}</div>` : "";
-	return `<div class="fd-post ${o.next ? "has-next" : ""} ${o.cont ? "cont" : ""} ${p.members ? "members" : ""}" data-id="${esc(p.id)}" data-action="feed-open" data-url="${esc(p.url)}">
+	if (p.kind === "outfit") o = Object.assign({}, o, { talent: true });
+	return `<div class="fd-post ${o.next ? "has-next" : ""} ${o.cont ? "cont" : ""} ${p.members ? "members" : ""}" data-id="${esc(p.id)}" data-action="${o.talent ? "open-talent" : "feed-open"}" data-key="${esc(p.key || "")}" data-url="${esc(p.url)}">
 		<div class="fd-left">${av ? `<img class="fd-av" src="${esc(av)}" alt="" referrerpolicy="no-referrer">` : `<div class="fd-av"></div>`}</div>
 		<div class="fd-main">
 			<div class="fd-head"><b class="fd-name">${esc(name)}</b>${logo}
@@ -218,7 +221,11 @@ function feedPosts() {
 		lang: t.lang || "", counts: t.counts || null, conv: t.conv ? String(t.conv) : "", note: t.note || "" }));
 	const posts = (S.tweets.posts || []).map(p => ({ kind: "yt", key: p.key, name: p.channel, date: p.date || 0, id: "y" + p.id,
 		text: p.text, url: p.url, media: normMedia((p.images || []).map(u => ({ type: "photo", url: u }))), poll: p.poll, video: p.video, members: !!p.members_only, counts: null, note: "" }));
-	const all = tweets.concat(posts).sort((a, b) => b.date - a.date || String(b.id).localeCompare(String(a.id)));
+	// new outfits (core/sources/outfits.py): a card each, clicking opens the talent page
+	const outfits = (S.tweets.outfits || []).map(n => ({ kind: "outfit", key: n.key, name: n.talent, date: n.time || 0,
+		id: "o" + (n.page || "") + "|" + (n.file || ""), text: (n.name || "New outfit") + (n.artist ? " - by " + n.artist : ""),
+		url: n.page_url || "", media: normMedia([{ type: "photo", url: n.url, thumb: n.thumb }]), counts: null, note: "" }));
+	const all = tweets.concat(posts, outfits).sort((a, b) => b.date - a.date || String(b.id).localeCompare(String(a.id)));
 	S.feedById = Object.fromEntries(all.map(p => [p.id, p]));
 	return all;
 }
@@ -258,7 +265,9 @@ async function loadTweets(force) {
 	S.tweets.loadedAt = Date.now();
 	let d = null;
 	try {
-		const [list, posts, activity, pactivity, spaces] = await Promise.all([api().tweets(null), api().posts(), api().tweets_activity(), api().posts_activity(), api().space_states()]);
+		const [list, posts, activity, pactivity, spaces, outfits] = await Promise.all([api().tweets(null), api().posts(), api().tweets_activity(), api().posts_activity(), api().space_states(),
+			api().outfits_news().catch(() => [])]);
+		S.tweets.outfits = outfits || [];
 		S.spaceStates = spaces || {};
 		d = { list: list || [], posts: posts || [], activity, pactivity, n: 0 };
 	} catch (e) { S.tweets.list = S.tweets.list || []; S.tweets.posts = S.tweets.posts || []; }
