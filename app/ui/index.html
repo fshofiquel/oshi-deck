@@ -7,15 +7,24 @@
 <script>
 // load the app's files with a version stamp so WebView2 never runs stale cached copies after an update
 window.__v = (location.search.match(/[?&]v=(\w+)/) || [, String(Date.now())])[1];
-for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css", "css/collab.css", "css/tags.css", "css/cards.css", "css/calendar.css", "css/settings.css", "css/talentpage.css", "css/feed.css"]) {
+for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css", "css/collab.css", "css/tags.css", "css/cards.css", "css/calendar.css", "css/settings.css", "css/talentpage.css", "css/feed.css", "css/rail.css"]) {
 	document.write('<link rel="stylesheet" href="' + href + '?v=' + window.__v + '">');
 }
 </script>
 </head>
 <body class="accent-purple theme-black">
 <div id="app">
-	<header class="title-bar" id="titlebar">
-		<h1>Oshi Deck</h1>
+	<nav class="rail" id="rail" aria-label="Quick navigation">
+		<button type="button" class="rail-btn" data-route="myday" title="Home" aria-label="Home"><i class="fa fa-home"></i></button>
+		<button type="button" class="rail-btn rail-live-ico" data-route="user.followedStreams" title="Live" aria-label="Live"><i class="fa fa-circle"></i></button>
+		<button type="button" class="rail-btn" data-route="calendar" title="Calendar" aria-label="Calendar"><i class="fa fa-calendar"></i></button>
+		<div class="rail-sep"></div>
+		<div class="rail-oshi" id="rail-oshi"></div>
+		<button type="button" class="rail-btn rail-add" data-route="user.followedChannels" title="Talents: add or manage" aria-label="Add talents"><i class="fa fa-plus"></i></button>
+		<div class="rail-spacer"></div>
+		<button type="button" class="rail-btn" data-route="settings" title="Settings" aria-label="Settings"><i class="fa fa-cog"></i></button>
+	</nav>
+	<nav class="main-menu" id="main-menu" aria-label="Navigation">
 		<div class="logo" data-action="home" title="Home">
 			<svg viewBox="0 0 280 92" xmlns="http://www.w3.org/2000/svg" aria-label="Oshi Deck">
 				<!-- the app icon (card deck + play, as core/desktop/system.make_icon draws it) + the name -->
@@ -30,48 +39,51 @@ for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css
 			</svg>
 		</div>
 		<div class="search-bar" id="searchbar">
-			<button type="button" class="btn-nav fa fa-chevron-left" data-action="back" title="Back"></button>
-			<button type="button" class="btn-nav fa fa-chevron-right" data-action="forward" title="Forward"></button>
-			<button type="button" class="btn-nav fa fa-refresh" data-action="refresh" title="Refresh"></button>
-			<input type="search" id="search-input" placeholder="Search" required spellcheck="false" autocomplete="off">
-			<button type="button" class="btn-small btn-context-valid fa fa-times" data-action="search-clear"></button>
-			<button type="button" class="btn-small btn-context-valid fa fa-search" data-action="search-submit"></button>
-			<button type="button" class="btn-small btn-dropdown fa fa-chevron-down" data-action="search-dropdown"></button>
+			<button type="button" class="search-ico fa fa-search" data-action="search-submit" title="Search"></button>
+			<input type="search" id="search-input" placeholder="Search talents, streams" required spellcheck="false" autocomplete="off">
+			<button type="button" class="btn-small btn-context-valid fa fa-times" data-action="search-clear" title="Clear"></button>
+			<button type="button" class="btn-small btn-dropdown fa fa-chevron-down" data-action="search-dropdown" title="Recent searches"></button>
 			<div class="searchbar-dropdown hidden" id="search-dropdown"></div>
 		</div>
-		<nav class="buttons buttons-main">
-			<button type="button" class="btn-user btn-no-user btn-indicator fa fa-user" id="btn-user" data-action="goto" data-route="settings" data-tab="accounts">
-				<span class="indicator fa fa-bullhorn" id="user-indicator"></span>
-			</button>
-			<button type="button" class="btn-updates btn-indicator btn-hidden fa fa-arrow-circle-up" id="btn-updates" data-action="updates-open" title="Updates available">
-				<span class="indicator" id="updates-count">0</span>
-			</button>
-			<button type="button" class="btn-settings fa fa-cog" data-action="goto" data-route="settings" title="Settings"></button>
-		</nav>
-		<nav class="buttons buttons-window" id="window-buttons">
-			<div style="display:flex">
-				<button type="button" class="btn-min fa fa-minus" data-action="win-min"></button>
-				<button type="button" class="btn-max fa fa-plus" data-action="win-max"></button>
-				<button type="button" class="btn-close fa fa-times" data-action="win-close"></button>
-			</div>
-		</nav>
-	</header>
-	<div class="wrapper horizontal">
-		<nav class="main-menu" id="main-menu">
-			<h3>Followed</h3>
-			<ul>
-				<li><a data-route="myday">Live<span class="count" id="count-live"></span></a></li>
-				<li><a data-route="user.followedChannels">Talents<span class="count" id="count-channels"></span></a></li>
-				<li><a data-route="tweets">Posts</a></li>
-				<li><a data-route="calendar">Calendar</a></li>
-			</ul>
-			<h3>Misc</h3>
-			<ul>
-				<li><a data-route="settings">Settings</a></li>
-			</ul>
-		</nav>
-		<main class="content" id="content"></main>
-		<div id="now-playing" class="hidden"></div>
+		<ul class="nav-list">
+			<li><button type="button" class="nav-item" data-route="myday"><i class="fa fa-home"></i><span class="nav-name">Home</span></button></li>
+			<li><button type="button" class="nav-item" data-route="user.followedStreams"><i class="fa fa-circle"></i><span class="nav-name">Live</span><span class="count" id="count-live"></span></button></li>
+			<li><button type="button" class="nav-item" data-route="user.followedUpcoming"><i class="fa fa-clock-o"></i><span class="nav-name">Upcoming</span></button></li>
+			<li><button type="button" class="nav-item" data-route="tweets"><i class="fa fa-newspaper-o"></i><span class="nav-name">Posts</span></button></li>
+			<li><button type="button" class="nav-item" data-route="calendar"><i class="fa fa-calendar"></i><span class="nav-name">Calendar</span></button></li>
+			<li><button type="button" class="nav-item" data-route="user.followedChannels"><i class="fa fa-users"></i><span class="nav-name">Talents</span><span class="count" id="count-channels"></span></button></li>
+		</ul>
+		<h3 class="nav-head">Followed<span id="followed-count"></span></h3>
+		<div class="followed-list" id="followed-list"></div>
+	</nav>
+	<div class="stage">
+		<header class="title-bar" id="titlebar">
+			<nav class="buttons buttons-nav">
+				<button type="button" class="btn-nav fa fa-chevron-left" data-action="back" title="Back"></button>
+				<button type="button" class="btn-nav fa fa-chevron-right" data-action="forward" title="Forward"></button>
+				<button type="button" class="btn-nav fa fa-refresh" data-action="refresh" title="Refresh"></button>
+			</nav>
+			<div class="strip-gap"></div>
+			<nav class="buttons buttons-main">
+				<button type="button" class="btn-user btn-no-user btn-indicator fa fa-user" id="btn-user" data-action="goto" data-route="settings" data-tab="accounts">
+					<span class="indicator fa fa-bullhorn" id="user-indicator"></span>
+				</button>
+				<button type="button" class="btn-updates btn-indicator btn-hidden fa fa-arrow-circle-up" id="btn-updates" data-action="updates-open" title="Updates available">
+					<span class="indicator" id="updates-count">0</span>
+				</button>
+			</nav>
+			<nav class="buttons buttons-window" id="window-buttons">
+				<div style="display:flex">
+					<button type="button" class="btn-min fa fa-minus" data-action="win-min"></button>
+					<button type="button" class="btn-max fa fa-plus" data-action="win-max"></button>
+					<button type="button" class="btn-close fa fa-times" data-action="win-close"></button>
+				</div>
+			</nav>
+		</header>
+		<div class="wrapper horizontal">
+			<main class="content" id="content"></main>
+			<div id="now-playing" class="hidden"></div>
+		</div>
 	</div>
 	<div class="modal-service" id="modal-service"></div>
 </div>
@@ -84,7 +96,7 @@ for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css
 <div class="resize bottomleft" data-resize="bottomleft"></div>
 <div class="resize bottomright" data-resize="bottomright"></div>
 <script>
-for (const src of ["js/util.js", "js/cards.js", "js/pages.js", "js/prefs.js", "js/modal.js", "js/app.js", "js/actions.js", "js/frontend.js", "js/tags.js", "js/orgs.js", "js/accounts.js", "js/updates.js", "js/collab.js", "js/calendar.js", "js/talents.js", "js/talentlink.js", "js/talentpage.js", "js/discover.js", "js/feedpost.js", "js/viewer.js", "js/feed.js", "js/oshi.js", "js/multiview.js", "js/backup.js", "js/hover.js", "js/settings.js", "js/wizard.js"]) {
+for (const src of ["js/util.js", "js/cards.js", "js/pages.js", "js/prefs.js", "js/modal.js", "js/app.js", "js/actions.js", "js/frontend.js", "js/tags.js", "js/orgs.js", "js/accounts.js", "js/updates.js", "js/collab.js", "js/calendar.js", "js/talents.js", "js/talentlink.js", "js/talentpage.js", "js/discover.js", "js/feedpost.js", "js/viewer.js", "js/feed.js", "js/oshi.js", "js/multiview.js", "js/backup.js", "js/hover.js", "js/settings.js", "js/wizard.js", "js/rail.js"]) {
 	document.write('<script src="' + src + '?v=' + window.__v + '"><\/script>');
 }
 </script>

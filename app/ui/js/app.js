@@ -88,7 +88,6 @@ function renderRoute(routeChanged) {
 }
 
 function updateChrome() {
-	$$("#main-menu a").forEach(a => a.classList.toggle("active", a.dataset.route === S.route.name || (a.dataset.route === "myday" && LIVE_TABS.some(t => t[0] === S.route.name))));
 	const live = S.monitor.streams.filter(s => s.status === "live").length;
 	$("#count-live").textContent = live ? live : "";
 	$("#count-channels").textContent = S.follows.length ? S.follows.length : "";
@@ -110,7 +109,8 @@ function updateChrome() {
 	document.body.className = document.body.className.replace(/accent-\w+/, "accent-" + (S.settings.accent || "purple"));
 	document.body.classList.toggle("theme-black", (S.settings.theme || "black") === "black");
 	document.body.classList.toggle("theme-grey", S.settings.theme === "grey");
-	$("#search-input").placeholder = "Search";
+	$("#search-input").placeholder = "Search talents, streams";
+	runHooks("chrome", null);   // the rail + Followed list + active nav item (js/rail.js)
 }
 
 function bindImages(root) {
@@ -146,7 +146,7 @@ document.addEventListener("click", e => {
 		ACTIONS[el.dataset.action](el, e);
 		return;
 	}
-	const nav = e.target.closest("#main-menu a[data-route]");
+	const nav = e.target.closest("#rail [data-route], #main-menu [data-route]");
 	if (nav) go(nav.dataset.route);
 	if (e.target === $("#modal-service") && S.modalSession) closeModal();
 });
@@ -237,11 +237,11 @@ document.addEventListener("mouseup", e => {
 
 /* frameless window: drag by the title bar, resize by the edges (native, keeps Aero Snap) */
 $("#titlebar").addEventListener("mousedown", e => {
-	if (e.button !== 0 || e.target.closest("button, input, .search-bar, .logo")) return;
+	if (e.button !== 0 || e.target.closest("button, input")) return;
 	api().win_drag("caption");
 });
 $("#titlebar").addEventListener("dblclick", e => {
-	if (e.target.closest("button, input, .search-bar, .logo")) return;
+	if (e.target.closest("button, input")) return;
 	api().win_maximize();
 });
 $$("[data-resize]").forEach(el => el.addEventListener("mousedown", e => {

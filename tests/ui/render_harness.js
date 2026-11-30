@@ -501,6 +501,27 @@ code += `
 		ok("Settings > About: What's new button", drawPage("settings", { tab: "about" }).includes('data-action="wn-open"'));
 		S.settings = saveSet; S.fresh = saveFr; S.modalOther = saveM2; S.draft = saveDr;
 	}
+	// the frame (2.1.0): oshi avatars on the rail, the Followed list, the active states
+	{
+		const saveO = S.oshi, saveR = S.route;
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const k0 = canonicalKey(followKey(S.follows[0])), k1 = canonicalKey(followKey(S.follows[1]));
+		S.oshi = {}; S.oshi[k0] = 3; S.oshi[k1] = 1;
+		S.route = { name: "talent", params: { key: k0 } };
+		const ts = railTalents();
+		ok("rail: one entry per talent", ts.length === mergeTalents(S.follows).length && ts.every(t => t.key && t.name));
+		let rh = "", fh = "";
+		draw("rail: oshi avatars", () => (rh = railOshiHtml(ts)));
+		draw("followed list", () => (fh = followedListHtml(ts)));
+		ok("rail: oshi only, most stars first, live ring on the live one", (rh.match(/rail-av/g) || []).length === 2 && rh.indexOf(esc(k0)) < rh.indexOf(esc(k1)) && rh.includes("rail-av live") && rh.includes("rail-dot"));
+		ok("rail: tooltip name + click opens the talent page", rh.includes('title="') && rh.includes('data-action="open-talent"') && rh.includes("active"));
+		ok("followed: a live talent says Playing and comes first", fh.includes("fl-st live") && fh.indexOf("fl-st live") < fh.indexOf('<span class="fl-st">Offline'));
+		ok("followed: offline ones say Offline, one entry per talent", fh.includes("Offline") && (fh.match(/class="fl-item/g) || []).length === ts.length);
+		S.oshi = {};
+		ok("rail: no oshi, no avatars", railOshiHtml() === "");
+		S.oshi = saveO; S.route = saveR;
+		ok("frame: updateRail runs on the stand-in DOM", (() => { try { updateRail(); updateChrome(); return true; } catch (e) { return false; } })());
+	}
 	// pieces drawn outside the routes
 	for (const s of S.monitor.streams) draw("stream card " + s.key, () => streamItem(s));
 	if (typeof hoverTalentHtml === "function") draw("hover talent", () => hoverTalentHtml("youtube:UCaaaaaaaaaaaaaaaaaaaaaa", S.profiles && S.profiles["youtube:UCaaaaaaaaaaaaaaaaaaaaaa"]));

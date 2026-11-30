@@ -86,7 +86,7 @@
 	--border-hover: #4a4a4a;
 
 	--app-padding: 30px;
-	--menu-width: 200px;
+	--menu-width: 250px;
 	--scrollbar: 16px;
 	--titlebar-size: 28px;
 	--button-size: 2.25em;
@@ -218,102 +218,7 @@ main.content::-webkit-scrollbar-thumb:vertical { border-top-width: 0; }
 .resize.bottomright { right: 0; bottom: 0; width: 8px; height: 8px; cursor: se-resize; }
 body.maximized .resize { display: none; }
 
-/* ---------- title bar (title-bar/styles.less) ---------- */
-.title-bar {
-	position: relative;
-	display: flex;
-	flex-shrink: 0;
-	width: 100%;
-	height: calc(2 * var(--app-padding) + var(--titlebar-size));
-	padding: var(--app-padding) calc(var(--app-padding) - 4px) var(--app-padding) var(--menu-width);
-	animation: animFadeInTop .333s ease-out;
-}
-.title-bar > h1 {
-	position: absolute; left: 0; right: 0; top: 0; height: 0; margin: 0; overflow: visible;
-	font: normal normal 15px/26px var(--font);
-	text-align: center;
-	color: var(--text-hint);
-	pointer-events: none;
-}
-.title-bar > .logo {
-	position: absolute;
-	left: calc(var(--app-padding) - 3px);
-	top: calc(var(--app-padding) - 9px);
-	width: 140px; height: 46px;
-	cursor: pointer;
-}
-.title-bar > .logo svg { width: 100%; height: 100%; display: block; }
-.title-bar > .buttons { position: relative; display: flex; flex-shrink: 0; height: var(--titlebar-size); margin: 0; }
-.title-bar > .buttons:not(.buttons-main) { padding-left: 7px; margin-left: 7px; }
-.title-bar > .buttons:not(.buttons-main)::before {
-	content: ""; display: block; position: absolute; left: 0; width: 1px;
-	top: calc(-1 * var(--app-padding)); bottom: -4px;
-	background: var(--divider-vert);
-}
-.title-bar button {
-	flex-shrink: 0;
-	width: calc(var(--titlebar-size) + 6px);
-	height: var(--titlebar-size);
-	padding: 0; border: 0;
-	font-size: 20px;
-	line-height: calc(var(--titlebar-size) - 2px);
-	color: var(--titlebtn);
-	background: var(--bg);
-	transition: width .333s ease-in;
-	cursor: default;
-}
-.title-bar button::before { display: block; text-align: center; }
-.title-bar button:hover { color: var(--titlebtn-hover); background: var(--titlebtn-bg-hover); }
-.title-bar button:hover:active { color: var(--bg); background: var(--titlebtn); }
-.title-bar button.btn-max, .title-bar button.btn-min { line-height: calc(var(--titlebar-size) + 2px); }
-.title-bar button.btn-close:hover { color: #fff; background: var(--accent); }
-.title-bar button.btn-close:hover:active { background: #3c2763; }
-.title-bar button.btn-hidden { width: 0; overflow: hidden; }
-.title-bar button.btn-indicator { position: relative; overflow: hidden; }
-.title-bar button.btn-indicator > .indicator {
-	display: block; position: absolute; right: .2em; bottom: .2em;
-	padding: 0 .2em; border-radius: var(--r-sm);
-	font: bold .55em/1.2 var(--font);
-	color: #fff; background: var(--accent);
-	z-index: 1;
-}
-.title-bar button.btn-indicator > .indicator.fa { font-family: FontAwesome; font-weight: normal; }
-.title-bar button.btn-indicator > .indicator.indicator-error { background: var(--c-danger); }
-.title-bar button.btn-indicator > .indicator.indicator-busy { background: var(--c-hint); }
-
 /* ---------- search bar (search-bar/styles.less) ---------- */
-.search-bar {
-	position: relative;
-	display: flex;
-	flex: 1;
-	height: var(--titlebar-size);
-	margin-right: 3rem;
-	border: 1px solid var(--searchbar-border);
-	background: var(--input-bg);
-}
-.search-bar > button {
-	flex-shrink: 0;
-	width: var(--titlebar-size); height: 100%;
-	padding: 0; border: 0;
-	font-size: 1rem;
-	color: #6f6f6f; background: transparent;
-}
-.search-bar > button:hover { color: #9a9a9a; background: transparent; }
-.search-bar > button:hover:active { color: #c3c3c3; background: transparent; }
-.search-bar > button.btn-nav { border-right: 1px solid var(--searchbar-border); }
-.search-bar > button.btn-small { font-size: .8rem; color: #575757; }
-.search-bar > button.btn-small:hover { color: #9a9a9a; }
-.search-bar > input {
-	flex: 1; min-width: 0; height: 100%;
-	padding: 0 .333rem;
-	border: 0;
-	font: inherit; font-size: 1.15rem;
-	color: var(--input-color);
-	background: transparent;
-	user-select: text;
-}
-.search-bar > input::placeholder { font-style: italic; color: var(--input-placeholder); }
-.search-bar > input:placeholder-shown ~ .btn-context-valid { display: none; }
 .searchbar-dropdown {
 	position: absolute; left: -1px; right: -1px; top: calc(100% + 1px); z-index: 1000;
 	border: 1px solid var(--searchbar-border);
@@ -336,48 +241,11 @@ body.maximized .resize { display: none; }
 .searchbar-dropdown .recent li .query { flex: 1; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .searchbar-dropdown .recent li .date { flex-shrink: 0; margin-left: .5rem; }
 
-/* ---------- main menu (main-menu/styles.less) ---------- */
-.main-menu {
-	flex-shrink: 0;
-	width: var(--menu-width);
-	overflow-y: auto;
-	overflow-x: hidden;
-	animation: animFadeInLeft .333s ease-out;
-}
-.main-menu::-webkit-scrollbar { width: 0; }
-.main-menu h3 {
-	margin: 0 0 .2em var(--app-padding);
-	font: 300 1.75em var(--font);
-	letter-spacing: -.025em;
-	color: var(--text-alt);
-}
-.main-menu h3:not(:first-of-type) { margin-top: .5em; }
-.main-menu ul { margin: 0; padding: 0; list-style: none; }
-.main-menu li { position: relative; margin: .15em 0; }
-.main-menu li > a {
-	display: inline-block;
-	margin-left: var(--app-padding);
-	text-decoration: none;
-	font-weight: 300;
-	font-size: 1.1rem;
-	color: var(--text);
-}
-.main-menu li > a:hover, .main-menu li > a.active { color: var(--accent); }
-.main-menu li > a.active { font-weight: 400; }
-.main-menu li > a.active::before {
-	content: ""; display: block; position: absolute; left: 0; top: 50%;
-	width: 0; height: 0; margin-top: -.5em;
-	border-width: .5em 0 .5em .5em; border-style: solid; border-color: transparent;
-	border-left-color: var(--accent);
-}
-.main-menu li > a .count { margin-left: .35em; font-size: max(.75rem, .8em); color: var(--text-hint); }
-.main-menu li > a.active .count, .main-menu li > a:hover .count { color: inherit; opacity: .7; }
-
 /* ---------- content (content.less) ---------- */
 main.content {
 	flex: 1;
 	min-width: 0;
-	padding-right: calc(var(--app-padding) - var(--scrollbar));
+	padding: 4px calc(var(--app-padding) - var(--scrollbar)) 0 1.75rem;
 	overflow-y: scroll;
 	overflow-x: hidden;
 	animation: animFadeInRight .333s ease-out;
@@ -897,7 +765,7 @@ body.cards-large .stream-item, body.cards-xlarge .stream-item { font-size: 1.08r
 #hover-card .badge.premiere { background: var(--c-hint); }
 
 /* ---------- Now playing bar: along the bottom of the content area, only while something plays ---------- */
-#now-playing { position: absolute; left: var(--menu-width); right: 0; bottom: 0; z-index: 50; }
+#now-playing { position: absolute; left: 0; right: 0; bottom: 0; z-index: 50; }
 .np-bar {
 	display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--app-padding);
 	background: var(--surf-3); border-top: 1px solid var(--border-7); box-shadow: 0 -4px 14px rgba(0, 0, 0, .35);
