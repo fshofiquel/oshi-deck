@@ -249,7 +249,7 @@ function stepIcon(state) {
 }
 function holodexRow(h) {
 	if (!h || !h.enabled) return `<li><i class="fa fa-minus act-wait"></i><div><b>Holodex tags</b><span class="act-count">off</span>
-		<p>No Holodex API key (Settings &rsaquo; Main), so no tags are looked up.</p></div></li>`;
+		<p>No Holodex API key (Settings &rsaquo; Accounts &amp; keys), so no tags are looked up.</p></div></li>`;
 	const fmtT = t => t ? new Date(t * 1000).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "";
 	const lines = [];
 	if (h.busy) lines.push(`Looking up which of your YouTube channels Holodex tracks (org / group) - one every ${h.spacing} s to go easy on Holodex, live channels first. Done once, then once a month.`);

@@ -443,7 +443,7 @@ class Session:
             cmd += ["--cookies", tmp_cookies]
         elif provider == "x":
             self._set("error", {"kind": "unable-to-open",
-                                "message": "X Spaces need you to be signed in to X: Settings > Streaming > X (Spaces) > Sign in."})
+                                "message": "X Spaces need you to be signed in to X: Settings > Accounts & keys > X sign-in."})
             return None
         cmd.append(self.stream["url"])
         self._log(f"yt-dlp: getting the {platforms.name(provider)} stream URL...")
@@ -477,7 +477,7 @@ class Session:
                 return None
             msg = errline.replace("ERROR: ", "") or f"yt-dlp could not open this {platforms.name(provider)} stream."
             if provider == "x" and any(w in msg.lower() for w in ("login", "log in", "auth", "cookies", "401", "403")):
-                msg += "\n\nYour X sign-in may have expired: Settings > Streaming > X (Spaces) > Sign in."
+                msg += "\n\nYour X sign-in may have expired: Settings > Accounts & keys > X sign-in."
             self._set("error", {"kind": "unable-to-open", "message": msg})
             return None
         if len(lines) > 1 and not lines[1].startswith("https://") and not self.stream.get("title"):

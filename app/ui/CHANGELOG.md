@@ -4,6 +4,11 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.30.0 - 2026-11-29
+- Settings reorganised by topic: General (window, updates, backups) / Appearance (theme, cards, lists) / Accounts & keys (all API keys and sign-ins, with status badges) / Streaming / Player / Chat / Feeds (tweet feed on/off) / Notifications (everything you can be notified about) / Channels / About.
+- Search box at the top of Settings: type e.g. "key" or "tweet" and only the matching settings show, across all tabs.
+- Hints in the app point to the new places (e.g. the X sign-in is under Accounts & keys).
+
 ## 1.29.0 - 2026-11-29
 - Translate now only uses official services: with a DeepL key (Settings > Main > Translation; DeepL's API Free plan, 500,000 characters a month) posts are translated right in the Posts page "by DeepL"; without one, Translate opens the post in Google Translate in your browser. The unofficial Google endpoints are gone.
 - Like is back to X's own Like window where you click Like yourself (no automated clicking on X).

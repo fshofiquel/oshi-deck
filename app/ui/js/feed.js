@@ -56,7 +56,7 @@ function translateBox(p) {
 	const gt = "https://translate.google.com/?sl=auto&tl=en&op=translate&text=" + encodeURIComponent(p.text.slice(0, 4000));
 	// no DeepL key: the post opens in Google Translate in the browser (nothing is sent from the app)
 	if (!(S.settings.deepl_key || "").trim()) {
-		return `<div class="fd-tr-link"><a data-action="open-url" data-url="${esc(gt)}" title="Opens Google Translate in your browser - add a free DeepL key in Settings > Main to translate right here"><i class="fa fa-language"></i> Translate <i class="fa fa-external-link"></i></a></div>`;
+		return `<div class="fd-tr-link"><a data-action="open-url" data-url="${esc(gt)}" title="Opens Google Translate in your browser - add a free DeepL key in Settings > Accounts & keys to translate right here"><i class="fa fa-language"></i> Translate <i class="fa fa-external-link"></i></a></div>`;
 	}
 	if (t === "busy") return `<div class="fd-tr-link busy"><i class="fa fa-spinner fa-spin"></i> Translating...</div>`;
 	const err = t && t.error ? `<span class="fd-tr-err">${esc(t.error)} - <a data-action="open-url" data-url="${esc(gt)}">open in Google Translate</a></span>` : "";

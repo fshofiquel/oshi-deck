@@ -38,7 +38,7 @@ def translate(text, key, target="EN-US"):
     """-> {"text": translation, "source": language code, "by": "DeepL"}. Raises TranslateError."""
     key = (key or "").strip()
     if not key:
-        raise TranslateError("No DeepL key set (Settings > Main > Translation)")
+        raise TranslateError("No DeepL key set (Settings > Accounts & keys)")
     text = (text or "").strip()[:MAX_CHARS]
     if not text:
         raise TranslateError("Nothing to translate")
@@ -52,7 +52,7 @@ def translate(text, key, target="EN-US"):
     except requests.RequestException as e:
         raise TranslateError(f"Couldn't reach DeepL ({e.__class__.__name__})") from e
     if r.status_code == 403:
-        raise TranslateError("DeepL didn't accept the key - check it in Settings > Main > Translation")
+        raise TranslateError("DeepL didn't accept the key - check it in Settings > Accounts & keys")
     if r.status_code == 456:
         raise TranslateError("This month's DeepL quota is used up")
     if r.status_code == 429:

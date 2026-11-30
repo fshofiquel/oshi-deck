@@ -1,0 +1,171 @@
+/* Settings, organised by topic. The rows themselves are still drawn where each feature lives (app.js and
+ * the feature files, on the old tabs); this file only decides WHERE each row shows: SETTINGS_LAYOUT maps
+ * tab -> sections -> row titles. A row that isn't listed lands in General > Other, so a new setting never
+ * disappears. Also: a search box over all tabs, and status badges on Accounts & keys. Loaded last. */
+"use strict";
+
+const SETTINGS_LAYOUT = [
+	["general", "General", [
+		["Window", ["Homepage", "Minimize / close", "Windows startup"]],
+		["Updates", ["Components"]],
+		["Backups", ["Backups", "Backup folder", "API keys", "Google Drive"]],
+	]],
+	["appearance", "Appearance", [
+		["Theme", ["Background", "Accent color"]],
+		["Stream cards", ["Card size", "Hover card", "Company frames", "Talent logos"]],
+		["Stream lists", ["Stream info", "Sort order", "Upcoming streams"]],
+	]],
+	["accounts", "Accounts & keys", [
+		["API keys", ["YouTube API key", "Holodex tags", "DeepL key"]],
+		["Sign-ins", ["X sign-in", "cookies.txt"]],
+	]],
+	["streaming", "Streaming", [
+		["Streamlink", ["Streamlink", "Default quality", "Before launching", "Retry", "Twitch streams", "Streaming dialog"]],
+		["yt-dlp (members-only streams, other sites)", ["yt-dlp handover", "yt-dlp"]],
+		["Advanced", ["Player input", "Player behaviour", "Advanced parameters"]],
+	]],
+	["player", "Player", [
+		["Videos and past streams", ["Ad blocking", "mpv"]],
+		["Player", ["Player executable", "Player parameters"]],
+	]],
+	["chat", "Chat", [
+		["Chat", ["Open chat", "Dock to the player", "Chat window", "LiveTL", "Launching"]],
+	]],
+	["feeds", "Feeds", [
+		["Posts", ["Tweet feed"]],
+	]],
+	["notifications", "Notifications", [
+		["Notifications", ["Notifications", "Click action", "Interval", "Test"]],
+		["What to notify about", ["New channels", "YouTube community posts"]],
+	]],
+];
+const SETTINGS_PASS = { channels: "Channels", about: "About" };        // drawn as they are
+const OLD_SETTINGS_TABS = ["main", "gui", "streaming", "player", "streams", "chat", "notifications"];
+const OLD_TO_NEW_TAB = { main: "general", gui: "appearance", streams: "appearance" };
+
+// the tab bar shows the new tabs (app.js draws it from this list)
+SETTINGS_TABS.splice(0, SETTINGS_TABS.length, ...SETTINGS_LAYOUT.map(([id, name]) => [id, name]),
+	["channels", "Channels"], ["about", "About"]);
+
+// rows that only existed elsewhere
+function extraSettingsRows() {
+	return {
+		"Tweet feed": row("fa-twitter", "Tweet feed", "Tweets of the talents you follow in Posts, read with your X sign-in (Accounts & keys). Their own tweets, quotes and replies to themselves.",
+			chk("tweets_enabled", "Show tweets in Posts") + chk("tweets_replies", "Also their replies to other people")),
+	};
+}
+
+const _renderSettingsBeforeLayout = ROUTES["settings"];
+
+// every row of the old tabs, by title (each feature still draws its own)
+function collectSettingsRows() {
+	const rows = {}, order = [];
+	const tpl = document.createElement("template");
+	for (const tab of OLD_SETTINGS_TABS) {
+		tpl.innerHTML = _renderSettingsBeforeLayout({ tab });
+		tpl.content.querySelectorAll("section.settings-row").forEach(sec => {
+			const p = sec.querySelector("p");
+			const title = p ? p.textContent.trim() : "";
+			if (title && !(title in rows)) { rows[title] = sec.outerHTML; order.push(title); }
+		});
+	}
+	const extra = extraSettingsRows();
+	for (const t of Object.keys(extra)) if (!(t in rows)) { rows[t] = extra[t]; order.push(t); }
+	return { rows, order };
+}
+
+function settingsTabBody(tabId, rows, query) {
+	const tab = SETTINGS_LAYOUT.find(t => t[0] === tabId);
+	if (!tab) return "";
+	const q = (query || "").trim().toLowerCase();
+	const match = html => !q || html.replace(/<[^>]+>/g, " ").toLowerCase().includes(q);
+	return tab[2].map(([legend, titles]) => {
+		const inner = titles.filter(t => rows[t] && match(rows[t])).map(t => rows[t]).join("");
+		return inner ? `<fieldset><legend>${esc(legend)}</legend>${inner}</fieldset>` : "";
+	}).join("");
+}
+
+function unplacedSettingsRows(rows, order) {
+	const placed = new Set(SETTINGS_LAYOUT.flatMap(t => t[2].flatMap(s => s[1])));
+	return order.filter(t => !placed.has(t));
+}
+
+function settingsBadges() {
+	const st = S.settings || {}, drive = S.backup && S.backup.drive;
+	const b = (ok, label, hint) => `<span class="set-badge ${ok ? "ok" : ""}" title="${esc(hint)}"><i class="fa ${ok ? "fa-check-circle" : "fa-circle-o"}"></i> ${esc(label)}</span>`;
+	return `<div class="set-badges">
+		${b((st.youtube_api_key || "").trim(), "YouTube API key", "Live checks through the official YouTube Data API")}
+		${b((st.holodex_key || "").trim(), "Holodex key", "Stream topics, companies / groups, collabs")}
+		${b((st.deepl_key || "").trim(), "DeepL key", "Translate posts in the app")}
+		${b(S.signedIn, "YouTube sign-in", "Members-only posts, subscriptions import")}
+		${b(S.xSignedIn, "X sign-in", "Tweet feed and X Spaces")}
+		${b(drive && drive.signed_in, "Google Drive", "Backups uploaded to your Drive (General > Backups)")}
+	</div>`;
+}
+
+function settingsSearchResults(rows, order, query) {
+	let html = SETTINGS_LAYOUT.map(([id, name]) => {
+		const body = settingsTabBody(id, rows, query);
+		return body ? `<h3 class="set-tab-head">${esc(name)}</h3>${body}` : "";
+	}).join("");
+	const q = query.trim().toLowerCase();
+	const other = unplacedSettingsRows(rows, order).filter(t => rows[t].replace(/<[^>]+>/g, " ").toLowerCase().includes(q));
+	if (other.length) html += `<h3 class="set-tab-head">Other</h3><fieldset>${other.map(t => rows[t]).join("")}</fieldset>`;
+	return html || `<p class="set-none">No setting matches "${esc(query)}".</p>`;
+}
+
+ROUTES["settings"] = function (p) {
+	let tab = p.tab || "general";
+	tab = OLD_TO_NEW_TAB[tab] || tab;                   // old links (e.g. "main") still land somewhere sensible
+	if (SETTINGS_PASS[tab]) return settingsSearchBox(_renderSettingsBeforeLayout({ tab }));
+	S.draft = S.draft || deepCopy(S.settings);
+	const { rows, order } = collectSettingsRows();
+	const query = S.settingsQuery || "";
+	let body;
+	if (query.trim()) body = settingsSearchResults(rows, order, query);
+	else {
+		body = (tab === "accounts" ? settingsBadges() : "") + settingsTabBody(tab, rows, "");
+		if (tab === "general") {
+			const other = unplacedSettingsRows(rows, order);
+			if (other.length) body += `<fieldset><legend>Other</legend>${other.map(t => rows[t]).join("")}</fieldset>`;
+		}
+	}
+	const dirty = JSON.stringify(S.draft) !== JSON.stringify(S.settings);
+	return settingsSearchBox(`<div class="content-settings"><h2>Settings</h2>
+		<header><ul class="sub-menu">${SETTINGS_TABS.map(([id, name]) => `<li class="${id === tab && !query.trim() ? "active" : ""}" data-action="settings-tab" data-tab="${id}">${esc(name)}</li>`).join("")}</ul></header>
+		<div id="settings-body">${body}</div>
+		<div class="settings-submit ${dirty ? "" : "faded"}" id="settings-submit">
+			<button type="button" class="btn btn-success icon-and-text" data-action="settings-apply"><i class="fa fa-check"></i>Apply</button>
+			<button type="button" class="btn btn-danger icon-and-text" data-action="settings-discard"><i class="fa fa-trash-o"></i>Discard</button>
+		</div></div>`);
+};
+
+// the search box goes right under the "Settings" heading
+function settingsSearchBox(html) {
+	const box = `<div class="set-search"><i class="fa fa-search"></i><input type="text" id="settings-search" placeholder="Search settings (e.g. key, tweet, quality)" value="${esc(S.settingsQuery || "")}">${S.settingsQuery ? `<i class="fa fa-times" data-action="settings-search-clear" title="Clear"></i>` : ""}</div>`;
+	return html.replace("<h2>Settings</h2>", "<h2>Settings</h2>" + box);
+}
+
+// typing filters in place (render() leaves the page alone while an input has focus)
+document.addEventListener("input", e => {
+	if (e.target.id !== "settings-search") return;
+	S.settingsQuery = e.target.value;
+	const bodyEl = $("#settings-body");
+	if (!bodyEl) {
+		// Channels / About keep their own page: show the results on the topic view instead
+		S.route.params = { tab: "general" };
+		render(true);
+		const i = $("#settings-search");
+		if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+		return;
+	}
+	const { rows, order } = collectSettingsRows();
+	const tab = OLD_TO_NEW_TAB[S.route.params && S.route.params.tab] || (S.route.params && S.route.params.tab) || "general";
+	bodyEl.innerHTML = S.settingsQuery.trim() ? settingsSearchResults(rows, order, S.settingsQuery)
+		: (tab === "accounts" ? settingsBadges() : "") + settingsTabBody(tab, rows, "");
+	$$(".content-settings .sub-menu li").forEach(li => li.classList.toggle("active", !S.settingsQuery.trim() && li.dataset.tab === tab));
+	if (typeof bindImages === "function") bindImages(bodyEl);
+});
+ACTIONS["settings-search-clear"] = () => { S.settingsQuery = ""; render(false); };
+const _settingsTabAction = ACTIONS["settings-tab"];
+ACTIONS["settings-tab"] = (el, e) => { S.settingsQuery = ""; return _settingsTabAction(el, e); };
