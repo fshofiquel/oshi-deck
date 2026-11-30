@@ -1,6 +1,6 @@
 /* Streamlink YouTube GUI - front end.
  * Pages/components mirror Streamlink Twitch GUI's routes and templates:
- *   user.followedStreams / user.followedChannels / search / watching / settings.* / about
+ *   user.followedStreams / user.followedChannels / search / settings.* / about
  *   stream-item, channel-item, stream-presentation, modal-streaming, search-bar, quick-bar, settings-row
  */
 "use strict";
@@ -27,7 +27,6 @@ const ROUTES = {
 	"user.followedUpcoming": renderFollowedUpcoming,
 	"user.followedChannels": renderFollowedChannels,
 	"search": renderSearch,
-	"watching": renderWatching,
 	"settings": renderSettingsAll,
 	"about": renderAbout,
 	"log": renderLog,
@@ -93,9 +92,7 @@ function updateChrome() {
 	const live = S.monitor.streams.filter(s => s.status === "live").length;
 	$("#count-live").textContent = live ? live : "";
 	$("#count-channels").textContent = S.follows.length ? S.follows.length : "";
-	const active = Object.values(S.sessions).filter(s => ["preparing", "choosing", "launching", "watching"].includes(s.state)).length;
-	$("#btn-watching").classList.toggle("btn-hidden", !Object.keys(S.sessions).length);
-	$("#watching-count").textContent = active || Object.keys(S.sessions).length;
+	updateNowPlaying();
 	const ind = $("#user-indicator");
 	ind.classList.toggle("hidden", !S.settings.notify && !S.monitor.checking);
 	ind.classList.toggle("indicator-error", !!S.monitor.error);
@@ -141,6 +138,7 @@ document.addEventListener("click", e => {
 	if (!e.target.closest(".context-menu")) hideContextMenu();
 	if (!e.target.closest(".search-bar")) $("#search-dropdown").classList.add("hidden");
 	if (!e.target.closest(".drop-down")) $$(".drop-down.expanded").forEach(d => d.classList.remove("expanded"));
+	if (S.npGroup && !e.target.closest("#now-playing")) closeNowPanel();   // click outside the multi-stream panel
 	const el = e.target.closest("[data-action]");
 	if (el && ACTIONS[el.dataset.action]) {
 		e.preventDefault();
@@ -219,9 +217,10 @@ document.addEventListener("keydown", e => {
 	} else if (e.key === "Enter" && S.modalSession && S.sessions[S.modalSession] && S.sessions[S.modalSession].state === "choosing") {
 		e.preventDefault();
 		ACTIONS["confirm-launch"]();
-	} else if (e.key === "Escape") {
-		hideContextMenu();
-		if (S.modalSession || S.modalOther) closeModal();
+	} else if (e.key === "Escape") {                 // closes the top-most thing only
+		if ($$(".context-menu").length) hideContextMenu();
+		else if (S.modalSession || S.modalOther) closeModal();
+		else if (S.npGroup) closeNowPanel();
 	} else if (e.key === "F5") {
 		e.preventDefault();
 		ACTIONS.refresh();
@@ -292,8 +291,7 @@ function coreEvt(name, data) {
 			S.progress[data.stream.video_id] = Math.round(100 * data.pos / data.duration);
 		}
 		if (S.modalSession === data.id) renderModal();
-		if (S.route.name === "watching" && !$("#content .drop-down.expanded") && !S.draggingVolume) render(false);
-		else updateChrome();
+		updateChrome();   // also updates the bottom bar in place
 	} else if (name === "open-session") {
 		S.sessions[data.id] = data;
 		openSessionModal(data.id);
@@ -332,7 +330,7 @@ function coreEvt(name, data) {
 
 /* refresh relative times every minute (Twitch GUI updates these with interval=60000) */
 setInterval(() => {
-	if (["myday", "live.big", "user.followedStreams", "user.followedUpcoming", "user.followedChannels", "watching"].includes(S.route.name)) render(false);
+	if (["myday", "live.big", "user.followedStreams", "user.followedUpcoming", "user.followedChannels"].includes(S.route.name)) render(false);
 }, 60000);
 
 async function boot() {

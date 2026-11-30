@@ -1,4 +1,4 @@
-/* Multi-stream ("collab" in the code): picking streams, bottom bar, dialog, Watching page header.
+/* Multi-stream ("collab" in the code): picking streams, bottom bar, dialog, panel header.
  * Also the always-visible page toolbar. */
 
 /* picking streams */
@@ -35,7 +35,7 @@
 .collab-list li.audio i.fa { color: var(--c-success); }
 .launch-label { margin: .8rem 0 .35rem; font-size: max(.75rem, .85em); text-transform: uppercase; letter-spacing: .05em; color: var(--text-hint); }
 
-/* Watching page: one header per multi-stream group */
+/* the multi-stream panel: one header per group */
 .collab-head {
 	display: flex; align-items: center; flex-wrap: wrap; gap: .8rem; margin-bottom: 1rem; padding: .6rem .8rem;
 	background: var(--surf-2); border-left: 3px solid var(--accent);

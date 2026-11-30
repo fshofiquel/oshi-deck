@@ -1,6 +1,6 @@
 /* YouTube frontend pages, in Streamlink Twitch GUI's style:
  *   YouTube > Home / Subscriptions / History (signed in)
- *   channel page (Live / Videos tabs, follow button)   ~ Twitch GUI "channel"
+ *   (the old channel page is the talent page's Videos tab now - js/talentpage.js)
  */
 "use strict";
 
@@ -25,42 +25,12 @@ function itemToStream(i) {
 	};
 }
 
-function fetchMoreButton(page, fetching) {
+function fetchMoreButton(page, fetching, action = "fetch-more") {
 	// Twitch GUI's infinite-scroll component
-	return `<div class="infinite-scroll"><button type="button" class="btn btn-default icon-and-text" data-action="fetch-more" data-page="${esc(page)}" ${fetching ? "disabled" : ""}>
+	return `<div class="infinite-scroll"><button type="button" class="btn btn-default icon-and-text" data-action="${esc(action)}" data-page="${esc(page)}" ${fetching ? "disabled" : ""}>
 		<i class="fa ${fetching ? "fa-spinner fa-spin" : "fa-chevron-down"}"></i>${fetching ? "Loading" : "Fetch more"}</button></div>`;
 }
 
-/* ---------------------------------------------------------- page loader */
-function pageKey() { return S.route.name + ":" + JSON.stringify(S.route.params || {}); }
-
-function usePage(loader) {
-	const key = pageKey();
-	let p = S.pages[key];
-	if (!p) {
-		p = S.pages[key] = { loading: true };
-		loader().then(r => {
-			Object.assign(p, r || {}, { loading: false });
-			if (pageKey() === key) render(false);
-		}).catch(e => {
-			Object.assign(p, { loading: false, ok: false, message: String(e) });
-			if (pageKey() === key) render(false);
-		});
-	}
-	return p;
-}
-function reloadPage() { delete S.pages[pageKey()]; render(false); }
-
-function loadingOrError(p) {
-	if (p.loading) return `<div class="loading-big"><span class="spinner"></span></div>`;
-	if (p.signin) return signInPrompt();
-	if (p.ok === false) return `<p><i class="fa fa-exclamation-triangle"></i> ${esc(p.message || "Something went wrong")}</p>
-		<ul class="list-empty"><li><a data-action="reload-page"><i class="fa fa-caret-right"></i>Try again</a></li></ul>`;
-	return null;
-}
-function refreshQuickBar(extra = "") {
-	return quickBar(extra + `<button type="button" class="btn btn-default" data-action="reload-page" title="Refresh"><i class="fa fa-refresh"></i></button>`);
-}
 function streamsList(items) {
 	let list = items.map(itemToStream);
 	if (list.length && list.every(s => s.status === "upcoming")) {
@@ -68,71 +38,18 @@ function streamsList(items) {
 	}
 	return `<ul class="content-list streams">${list.map(streamItem).join("")}</ul>`;
 }
-function signInPrompt() {
-	return `<p>Sign in to your YouTube account to see this page.</p>
-		<p><button type="button" class="btn btn-primary icon-and-text" data-action="signin"><i class="fa fa-sign-in"></i>Sign in to YouTube</button></p>`;
-}
 
 /* ---------------------------------------------------------- channel page */
+// the old channel page is the talent page's Videos tab: every old link ("channel", id) lands there
 ROUTES["channel"] = params => {
-	const tab = params.tab || "streams";
-	const infoKey = "channel-info:" + params.id;
-	const p = usePage(() => api().channel_page(params.id, tab, null));
-	if (p.info && p.info.name) S.pages[infoKey] = p.info;
-	const info = S.pages[infoKey] || {};
-	const following = S.follows.some(f => f.provider === "youtube" && f.id === params.id);
-	const live = S.monitor.streams.find(s => s.channel_key === `youtube:${params.id}` && s.status === "live");
-	const header = `<section class="channel-header">
-		<div class="logo">${info.avatar ? `<img src="${esc(info.avatar)}" data-fallback="logo" data-icon="fa-youtube-play">` : `<div class="previewError"><i class="fa fa-youtube-play"></i></div>`}${live ? `<div class="live-ring"></div>` : ""}</div>
-		<div class="text">
-			<h2>${esc(info.name || "Channel")}</h2>
-			<div class="stats">${info.handle ? `<span>${esc(info.handle)}</span>` : ""}${info.subscribers ? `<span><i class="fa fa-users"></i> ${esc(info.subscribers)}</span>` : ""}${info.videos_count ? `<span><i class="fa fa-film"></i> ${esc(info.videos_count)}</span>` : ""}</div>
-			<div class="status" title="${esc(info.description || "")}">${esc((info.description || "").split("\n")[0])}</div>
-		</div>
-		<div class="button-list-horizontal">
-			${live ? `<button type="button" class="btn btn-success" data-action="channel-launch-live" title="Launch live stream"><i class="fa fa-play"></i></button>` : ""}
-			<button type="button" class="btn ${following ? "btn-danger" : "btn-primary"}" data-action="channel-follow" data-id="${esc(params.id)}"
-				data-name="${esc(info.name || "")}" data-handle="${esc(info.handle || "")}" data-avatar="${esc(info.avatar || "")}"
-				title="${following ? "Unfollow" : "Follow"} ${esc(info.name || "")}"><i class="fa ${following ? "fa-heart" : "fa-heart-o"}"></i></button>
-			<button type="button" class="btn btn-info" data-action="open-url" data-url="https://www.youtube.com/channel/${esc(params.id)}" title="Open in browser"><i class="fa fa-external-link"></i></button>
-		</div>
-	</section>
-	<ul class="sub-menu">${[["streams", "Live"], ["videos", "Videos"]].map(([id, n]) =>
-		`<li class="${id === tab ? "active" : ""}" data-action="channel-tab" data-tab="${id}">${n}</li>`).join("")}</ul>`;
-	const wait = loadingOrError(p);
-	if (wait) return header + wait;
-	let body;
-	if (tab === "streams") {
-		const lv = p.items.filter(i => i.status === "live"), up = p.items.filter(i => i.status === "upcoming"), past = p.items.filter(i => i.status === "video");
-		body = (lv.length ? `<h3>Live now</h3>${streamsList(lv)}` : "") + (up.length ? `<h3>Upcoming</h3>${streamsList(up)}` : "") +
-			(past.length ? `<h3>Past streams</h3>${streamsList(past)}` : "");
-	} else {
-		body = streamsList(p.items);
-	}
-	if (!p.items.length) body = `<p>Nothing to show.</p>`;
-	return header + body + (p.continuation ? fetchMoreButton("page", p.fetching) : "");
+	// old links asked for the channel's streams by default: open those, not the uploads
+	S.tpVideos.mode = params.tab === "videos" ? "videos" : "streams";
+	S.route = { name: "talent", params: { key: "youtube:" + params.id, tab: "videos" } };
+	return drawPage("talent", S.route.params);           // with the talent page's own hooks
 };
 
 /* ---------------------------------------------------------------- actions */
 Object.assign(ACTIONS, {
-	"reload-page": () => reloadPage(),
-	"channel-tab": el => go("channel", { id: S.route.params.id, tab: el.dataset.tab }),
-	"channel-follow": async el => {
-		const id = el.dataset.id;
-		const following = S.follows.some(f => f.provider === "youtube" && f.id === id);
-		if (following) {
-			S.follows = await api().unfollow("youtube", id);
-			toast("Unfollowed " + (el.dataset.name || id));
-		} else {
-			S.follows = await api().follow({ provider: "youtube", id, name: el.dataset.name, handle: el.dataset.handle, avatar: el.dataset.avatar });
-			toast("Following " + (el.dataset.name || id));
-		}
-		render(false);
-	},
-	"channel-launch-live": () => {
-		const live = S.monitor.streams.find(s => s.channel_key === `youtube:${S.route.params.id}` && s.status === "live");
-		if (live) launch(live);
-	},
 	"fetch-more": async el => {
 		if (el.dataset.page === "search") {
 			const r = S.search;
@@ -145,19 +62,6 @@ Object.assign(ACTIONS, {
 			render(false);
 			return;
 		}
-		const p = S.pages[pageKey()];
-		if (!p || !p.continuation || p.fetching) return;
-		p.fetching = true; render(false);
-		const rn = S.route.name, prm = S.route.params;
-		let more;
-		if (rn === "channel") more = await api().channel_page(prm.id, prm.tab || "streams", p.continuation);
-		p.fetching = false;
-		if (more && more.ok) {
-			const seen = new Set(p.items.map(i => i.video_id));
-			p.items = p.items.concat(more.items.filter(i => !seen.has(i.video_id)));
-			p.continuation = more.continuation;
-		} else p.continuation = null;
-		render(false);
 	},
 	"signin": () => {
 		S.loginPending = true;

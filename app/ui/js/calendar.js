@@ -1,4 +1,4 @@
-/* Calendar (month grid + day list) and talent profile pages.
+/* Calendar (month grid + day list); profileParts() draws a profile for the talent page.
  * Backend: App.calendar / talent_dates (main.py), core/monitoring/history.py (past streams), core/monitoring/monitor.py
  * calendar_streams (live + upcoming, also beyond the Upcoming window), core/sources/profiles.py (official
  * site, else VTuber wiki). */
@@ -7,7 +7,6 @@
 S.cal = { y: null, m: null, sel: null, data: null, range: "", loadedAt: 0, loading: false,
 	show: { streams: true, past: true, dates: true } };
 S.profileKeys = {};          // "provider:id" -> true: has a profile (name clicks open it)
-S.profile = { key: null, data: null, past: null, loading: false };
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -166,7 +165,7 @@ Object.assign(ACTIONS, {
 	},
 	"open-profile": el => {
 		const key = canonicalKey(el.dataset.key);
-		if (key && S.profileKeys[key]) { S.profile.key = null; return go("profile", { key }); }      // fresh data
+		if (key && S.profileKeys[key]) return go("profile", { key });
 		const [provider, id] = splitKey(key);
 		if (provider === "youtube" && id) return go("channel", { id, tab: "streams" });
 		// no profile, not YouTube (Twitch...): the channel / stream in the browser
@@ -174,24 +173,10 @@ Object.assign(ACTIONS, {
 		if (f) api().open_url(channelUrl(f.provider, f.id, f.handle));
 		else if (s && s.url) api().open_url(s.url);
 	},
-	"profile-channel": el => go("channel", { id: el.dataset.id, tab: "streams" }),
 });
 try { Object.assign(S.cal.show, lsGet("cal-show", {})); } catch (e) { /* defaults */ }
 
 /* ------------------------------------------------------------- profile page */
-async function loadProfile(key) {
-	const same = S.profile.key === key;      // a refresh: keep showing what's there meanwhile
-	S.profile = { key, data: same ? S.profile.data : null, past: same ? S.profile.past : null, loading: true };
-	try {
-		const [data, past] = await Promise.all([api().profile(key), api().channel_history(key)]);
-		if (S.profile.key !== key) return;
-		S.profile.data = data;
-		S.profile.past = past || [];
-	} catch (e) { /* stays empty */ }
-	S.profile.loading = false;
-	if (S.route.name === "profile") render(false);
-}
-
 function nextDate(month, day, from) {
 	let d = new Date(from.getFullYear(), month - 1, day);
 	if (d < new Date(from.getFullYear(), from.getMonth(), from.getDate())) d = new Date(from.getFullYear() + 1, month - 1, day);
@@ -234,41 +219,6 @@ function profileParts(d, key) {
 	return { facts, tags, links, srcs };
 }
 
-function renderProfile(p) {
-	const key = p.key;
-	if (S.profile.key !== key) loadProfile(key);
-	const f = followOf(key) || {};
-	const d = S.profile.data;
-	if (!d) {
-		return `<header><h2>${esc(f.name || key)}</h2></header>` + (S.profile.loading ? `<div class="loading-big"><span class="spinner"></span></div>`
-			: `<p>No profile found for this channel yet (it's looked up from the official site or the VTuber wiki in the background).</p>`);
-	}
-	const { facts, tags, links, srcs } = profileParts(d, key);
-	// this channel's streams: live / upcoming now, past from the history
-	const nowList = S.monitor.streams.filter(s => s.channel_key === key);
-	nowList.forEach(s => { S.itemIndex[s.key] = s; });
-	(S.profile.past || []).forEach(s => { S.itemIndex[s.key] = s; });
-	const streamsHtml = nowList.length || (S.profile.past || []).length
-		? `<ul class="cal-streams">${nowList.map(calStreamRow).join("")}${(S.profile.past || []).map(calStreamRow).join("")}</ul>`
-		: `<p class="cal-empty">No streams recorded yet (the history starts with version 1.17).</p>`;
-	const [provider, id] = splitKey(key);
-	return `<header data-context="channel" data-provider="${esc(provider)}" data-id="${esc(id)}" data-name="${esc(d.name || f.name || "")}" data-handle="${esc(f.handle || "")}"><h2>${esc(d.name || f.name || key)}${d.name_native ? ` <small>${esc(d.name_native)}</small>` : ""}</h2>
-		${quickBar((provider === "youtube" ? `<button type="button" class="btn btn-default icon-and-text" data-action="profile-channel" data-id="${esc(id)}"><i class="fa fa-youtube-play"></i>Channel videos</button>` : ""))}</header>
-		<div class="profile">
-			${d.image ? `<div class="profile-art"><img src="${esc(d.image)}" alt="" referrerpolicy="no-referrer"></div>` : ""}
-			<div class="profile-main">
-				${d.catch ? `<p class="catch">${esc(d.catch)}</p>` : ""}
-				${d.intro ? `<p class="intro">${esc(d.intro).replace(/\n/g, "<br>")}</p>` : ""}
-				${tags ? `<div class="hashtags">${tags}</div>` : ""}
-				<table class="profile-facts">${facts.join("")}</table>
-				${links ? `<div class="profile-links">${links}</div>` : ""}
-				<h3>Streams</h3>${streamsHtml}
-				${srcs ? `<p class="profile-src">From the ${srcs}.</p>` : ""}
-			</div>
-		</div>`;
-}
-ROUTES["profile"] = renderProfile;
-
 // a click on a talent's name opens their profile when they have one
 const _openChannelNoProfile = ACTIONS["open-channel"];
 ACTIONS["open-channel"] = el => {
@@ -276,7 +226,7 @@ ACTIONS["open-channel"] = el => {
 	const c = s ? null : channelFromEl(el);
 	const raw = s ? channelKeyOf(s) : c ? `${c.provider}:${c.id}` : null;
 	const key = canonicalKey(raw);      // Twitch -> the talent's main channel
-	if (key && S.profileKeys[key]) { S.profile.key = null; return go("profile", { key }); }
+	if (key && S.profileKeys[key]) return go("profile", { key });
 	return _openChannelNoProfile(el);
 };
 
@@ -289,13 +239,10 @@ onEvt("profiles", data => {
 	S.profileKeys = data || {};
 	// new talent dates: reload the calendar now and then (profiles arrive every few seconds at first)
 	if (S.route.name === "calendar" && Date.now() - S.cal.loadedAt > 30000) loadCalendar(true);
-	// the open profile may just have been found / refreshed
-	if (S.route.name === "profile" && S.profile.key && !S.profile.loading) loadProfile(S.profile.key);
 });
 onEvt("monitor", () => {
 	if (!Object.keys(S.profileKeys).length && !S._profileKeysAsked) { S._profileKeysAsked = true; loadProfileKeys(); }
 	if (S.route.name === "calendar") loadCalendar(false);
-	if (S.route.name === "profile") render(false);
 });
 
 /* Calendar > Export: a .ics file for Google / Outlook / Windows Calendar (core/desktop/icsexport.py) */

@@ -115,11 +115,13 @@ Object.assign(ACTIONS, {
 		if (g) S.collabs[g.id] = g;
 		resetCollabSel();
 		closeModal();
-		go("watching");
+		S.npGroup = g ? g.id : null;   // open the new group's panel above the bar
+		updateNowPlaying();
 	},
 	"collab-add": el => {
 		// add streams to a collab (or turn a playing stream into one): pick them on the stream page
 		resetCollabSel();
+		S.npGroup = null;
 		S.collabSel = { active: true, keys: [], addTo: el.dataset.target };
 		go("user.followedStreams");
 		renderCollabBar();
@@ -139,13 +141,14 @@ Object.assign(ACTIONS, {
 	},
 	"collab-set-layout": el => api().collab_set_layout(el.dataset.group, el.dataset.value),
 	"collab-close": el => api().collab_close(el.dataset.group),
+	"np-group": el => { S.npGroup = S.npGroup === el.dataset.group ? null : el.dataset.group; updateNowPlaying(); },
 });
 
-// volume sliders on the Watching page
+// volume sliders in the multi-stream panel
 document.addEventListener("change", e => {
 	if (e.target.matches(".collab-volume")) api().collab_set_volume(e.target.dataset.group, e.target.dataset.session, Number(e.target.value));
 });
-// don't re-render the Watching page while a volume slider is being dragged
+// don't redraw the panel while a volume slider is being dragged
 document.addEventListener("pointerdown", e => { if (e.target.matches(".collab-volume")) S.draggingVolume = true; });
 document.addEventListener("pointerup", () => { S.draggingVolume = false; });
 
@@ -162,7 +165,7 @@ ACTIONS.launch = el => {
 	renderCollabBar();
 };
 
-// Watching page: a sound button on collab streams, a "Collab" button on normal ones, and a header per collab
+// bottom bar: a sound button on collab streams and a "Collab" button on normal ones
 addHook("sessionPresentation", (html, sess) => {
 	const g = sess.collab && S.collabs[sess.collab];
 	let extra = "";
@@ -175,26 +178,25 @@ addHook("sessionPresentation", (html, sess) => {
 	return html.replace('<button type="button" class="btn btn-hint" data-action="session-chat"',
 		extra + '<button type="button" class="btn btn-hint" data-action="session-chat"');
 });
-addHook("page:watching", html => {
-	const groups = Object.values(S.collabs).filter(g => g.sessions.some(sid => S.sessions[sid]));
-	const head = groups.map(g => `<section class="collab-head">
+// the head of a multi-stream group (shown at the top of its panel)
+function collabHead(g) {
+	return `<section class="collab-head">
 		<span><i class="fa fa-object-group"></i> Multi-stream · ${g.sessions.filter(sid => S.sessions[sid]).length} streams</span>
 		<div class="check-box ${g.glued !== false ? "checked" : ""}" data-action="collab-set-glued" data-group="${g.id}" title="Moving, resizing or minimizing one window does the same to all"><i></i><div><div>Windows together</div></div></div>
 		<div class="check-box ${g.follow_click ? "checked" : ""}" data-action="collab-set-follow" data-group="${g.id}"><i></i><div><div>Sound follows clicked window</div></div></div>
 		<div class="radio-buttons horizontal">${COLLAB_LAYOUTS.map(([id, label, icon]) => `<button type="button" class="btn ${g.layout === id ? "checked" : ""}" data-action="collab-set-layout" data-group="${g.id}" data-value="${id}" title="${label}"><i class="fa ${icon}"></i></button>`).join("")}</div>
 		<button type="button" class="btn btn-primary icon-and-text small" data-action="collab-add" data-target="${g.id}"><i class="fa fa-plus"></i>Add stream</button>
 		<button type="button" class="btn btn-danger icon-and-text small" data-action="collab-close" data-group="${g.id}"><i class="fa fa-times"></i>Close all</button>
-	</section>`).join("");
-	return head + html;
-});
+	</section>`;
+}
 
 onEvt("collab", data => {
 	S.collabs[data.id] = data;
-	if (S.route.name === "watching") render(false);
+	updateNowPlaying();
 });
 onEvt("collab-ended", data => {
 	delete S.collabs[data];
-	if (S.route.name === "watching") render(false);
+	updateNowPlaying();   // closes the panel when its group ended
 });
 
 // last script: start the app

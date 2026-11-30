@@ -75,7 +75,7 @@ function tpHeader(main, keys, d, name, f) {
 		</div>
 		${prof && prof.image ? `<img class="tp-art" src="${esc(prof.image)}" alt="" referrerpolicy="no-referrer" data-action="tp-tab" data-tab="about" title="Their art - About">` : ""}
 		<div class="tp-actions">${open}
-			${yt ? `<button type="button" class="btn btn-default icon-and-text small" data-action="profile-channel" data-id="${esc(yt.id)}"><i class="fa fa-youtube-play"></i>Videos</button>` : ""}
+			${yt ? `<button type="button" class="btn btn-default icon-and-text small" data-action="tp-tab" data-tab="videos"><i class="fa fa-youtube-play"></i>Videos</button>` : ""}
 			${follows.length ? `<button type="button" class="btn btn-default icon-and-text small" data-action="tp-unfollow"><i class="fa fa-heart"></i>Unfollow</button>` : ""}
 		</div>
 	</header>`;
@@ -286,7 +286,57 @@ function tpMarkOutfitsSeen(d) {
 	try { localStorage.setItem("outfitsSeen", JSON.stringify([...seen].slice(-3000))); } catch (e) { /* storage blocked */ }
 }
 
-const TP_TABS = [["streams", "Streams"], ["posts", "Posts"], ["clips", "Clips & songs"], ["about", "About"]];
+// Videos tab (the old YouTube channel page): their uploads straight from YouTube - Videos / Streams chips, one chip
+// per YouTube account, "Fetch more" paging. Asked when the tab opens and kept while the app runs; Refresh asks again.
+S.tpVideos = { acc: "", mode: "videos", cache: {}, info: {} };
+function tpYtIds(keys) { return keys.filter(k => k.startsWith("youtube:")).map(k => k.slice(8)); }
+function tpVideosEntry(id, mode, force) {
+	const V = S.tpVideos, ck = id + "|" + mode;
+	if (V.cache[ck] && !force) return V.cache[ck];
+	const e = V.cache[ck] = { loading: true, ok: true, items: [], continuation: null };
+	const fail = msg => { if (V.cache[ck] === e) { Object.assign(e, { loading: false, ok: false, message: msg }); if (S.route.name === "talent") render(false); } };
+	try {
+		Promise.resolve(api().channel_page(id, mode, null)).then(r => {
+			if (V.cache[ck] !== e) return;
+			if (!r || r.ok === false) return fail((r && r.message) || "Couldn't load the videos");
+			if (r.info && r.info.name) V.info[id] = r.info;
+			Object.assign(e, { loading: false, items: r.items || [], continuation: r.continuation || null });
+			if (S.route.name === "talent") render(false);
+		}).catch(err => fail(String(err)));
+	} catch (err) { fail(String(err)); }
+	return e;
+}
+function tpVideosCurrent() {
+	const V = S.tpVideos, ids = tpYtIds(tpKeys(S.route.params.key || "", S.tp.data));
+	const id = ids.includes(V.acc) ? V.acc : ids[0];
+	return id ? V.cache[id + "|" + V.mode] : null;
+}
+function tpVideos(keys, d) {
+	const V = S.tpVideos, ids = tpYtIds(keys);
+	if (!ids.length) return `<p class="cal-empty">No YouTube channel linked to them.</p>`;
+	const id = ids.includes(V.acc) ? V.acc : ids[0];
+	const e = tpVideosEntry(id, V.mode, false);
+	const chip = (on, act, attrs, label) => `<button type="button" class="tw-chip ${on ? "on" : ""}" data-action="${act}" ${attrs}>${label}</button>`;
+	const nameOf = i => (V.info[i] && V.info[i].name) || (followOf("youtube:" + i) || {}).name || i;
+	const modes = [["videos", "Videos"], ["streams", "Streams"]].map(([m, l]) => chip(V.mode === m, "tp-vmode", `data-mode="${m}"`, l)).join("");
+	const accs = ids.length > 1 ? ids.map(i => chip(i === id, "tp-vacc", `data-id="${esc(i)}"`, `<i class="fa fa-youtube-play"></i> ${esc(nameOf(i))}`)).join("") : "";
+	const info = V.info[id] || {}, following = !!followOf("youtube:" + id);
+	const follow = following ? "" : `<button type="button" class="btn btn-primary icon-and-text small" data-action="tp-follow" data-id="${esc(id)}"
+		data-name="${esc(info.name || "")}" data-handle="${esc(info.handle || "")}" data-avatar="${esc(info.avatar || "")}"><i class="fa fa-heart-o"></i>Follow</button>`;
+	const bar = `<div class="tw-chips tp-chips tp-vbar">${modes}${accs ? `<span class="tp-vsep"></span>${accs}` : ""}
+		<span class="tp-vspace"></span>${follow}<button type="button" class="btn btn-default icon-and-text small" data-action="tp-vrefresh"><i class="fa fa-refresh"></i>Refresh</button></div>`;
+	if (e.loading) return bar + `<div class="loading-big"><span class="spinner"></span></div>`;
+	if (!e.ok) return bar + `<p class="bk-err"><i class="fa fa-exclamation-triangle"></i> ${esc(e.message || "Something went wrong")}</p>`;
+	let body;
+	if (!e.items.length) body = `<p class="cal-empty">Nothing to show.</p>`;
+	else if (V.mode === "streams") {
+		const by = st => e.items.filter(i => i.status === st);
+		body = [["live", "Live now"], ["upcoming", "Upcoming"], ["video", "Past streams"]].map(([st, l]) => by(st).length ? `<h3 class="tp-h">${l}</h3>${streamsList(by(st))}` : "").join("");
+	} else body = streamsList(e.items);
+	return bar + body + (e.continuation ? fetchMoreButton("videos", e.fetching, "tp-vmore") : "");
+}
+
+const TP_TABS = [["streams", "Streams"], ["videos", "Videos"], ["posts", "Posts"], ["clips", "Clips & songs"], ["about", "About"]];
 
 function renderTalent(p) {
 	const key = p.key || "";
@@ -298,13 +348,18 @@ function renderTalent(p) {
 	const d = S.tp.key === key ? S.tp.data : null;
 	const keys = tpKeys(key, d);
 	const main = (d && d.main) || (canonicalKey(key));
-	const f = followOf(main) || followOf(key) || ((d && d.follows && d.follows[0]) || {});
+	let f = followOf(main) || followOf(key) || ((d && d.follows && d.follows[0]) || {});
+	// a YouTube channel you don't follow (search results, collab guests): name / avatar come from its page
+	const gi = !f.id && S.tpVideos.info[tpYtIds(keys)[0]];
+	if (gi) f = { provider: "youtube", id: tpYtIds(keys)[0], name: gi.name, handle: gi.handle, avatar: gi.avatar };
 	const name = (d && d.profile && d.profile.name) || f.name || key;
-	const tab = TP_TABS.some(t => t[0] === p.tab) ? p.tab : "streams";
+	const hasYt = tpYtIds(keys).length > 0;
+	const tabs0 = TP_TABS.filter(t => t[0] !== "videos" || hasYt);           // Videos only with a YouTube account
+	const tab = tabs0.some(t => t[0] === p.tab) ? p.tab : "streams";
 	const notFollowed = d && !d.followed;
 	const dot = id => id === "about" && tab !== "about" && tpOutfitsNew(d) ? ` <span class="tp-dot" title="New outfit"></span>` : "";
-	const tabs = `<ul class="sub-menu tp-tabs">${TP_TABS.map(([id, label]) => `<li class="${id === tab ? "active" : ""}" data-action="tp-tab" data-tab="${id}">${esc(label)}${dot(id)}</li>`).join("")}</ul>`;
-	const body = tab === "about" ? tpAbout(main, keys, d) : tab === "posts" ? tpPosts(keys) : tab === "clips" ? tpMedia(main) : tpStreams(keys, d);
+	const tabs = `<ul class="sub-menu tp-tabs">${tabs0.map(([id, label]) => `<li class="${id === tab ? "active" : ""}" data-action="tp-tab" data-tab="${id}">${esc(label)}${dot(id)}</li>`).join("")}</ul>`;
+	const body = tab === "about" ? tpAbout(main, keys, d) : tab === "posts" ? tpPosts(keys) : tab === "clips" ? tpMedia(main) : tab === "videos" ? tpVideos(keys, d) : tpStreams(keys, d);
 	if (tab === "about" && d) setTimeout(() => tpMarkOutfitsSeen(d), 3000);      // seen once About was open a moment
 	return `<div class="talent-page">${tpHeader(main, keys, d, name, f)}
 		${notFollowed ? `<p class="tp-notfollowed"><i class="fa fa-info-circle"></i> You don't follow ${esc(name)} (any more).</p>` : ""}
@@ -331,6 +386,34 @@ Object.assign(ACTIONS, {
 	"tp-pmore": () => { const st = S.tp.posts || { src: "", shown: TP_POSTS_PAGE }; st.shown += TP_POSTS_PAGE; S.tp.posts = st; render(false); },
 	"tp-sf": el => { S.tp.streams = { only: el.dataset.key || "", shown: TP_PAGE }; render(false); },
 	"tp-more": () => { const st = S.tp.streams || { only: "", shown: TP_PAGE }; st.shown += TP_PAGE; S.tp.streams = st; render(false); },
+	"tp-vmode": el => { S.tpVideos.mode = el.dataset.mode; render(false); },
+	"tp-vacc": el => { S.tpVideos.acc = el.dataset.id; render(false); },
+	"tp-vrefresh": () => {
+		const V = S.tpVideos, ids = tpYtIds(tpKeys(S.route.params.key || "", S.tp.data)), id = ids.includes(V.acc) ? V.acc : ids[0];
+		if (id) { tpVideosEntry(id, V.mode, true); render(false); }
+	},
+	"tp-vmore": async () => {
+		const e = tpVideosCurrent(), V = S.tpVideos;
+		if (!e || !e.continuation || e.fetching) return;
+		const ids = tpYtIds(tpKeys(S.route.params.key || "", S.tp.data)), id = ids.includes(V.acc) ? V.acc : ids[0], mode = V.mode;
+		e.fetching = true; render(false);
+		let more = null;
+		try { more = await api().channel_page(id, mode, e.continuation); } catch (err) { more = null; }
+		e.fetching = false;
+		if (more && more.ok) {
+			const seen = new Set(e.items.map(i => i.video_id));
+			e.items = e.items.concat((more.items || []).filter(i => !seen.has(i.video_id)));
+			e.continuation = more.continuation;
+		} else e.continuation = null;
+		if (S.route.name === "talent") render(false);
+	},
+	"tp-follow": async el => {
+		const id = el.dataset.id;
+		S.follows = await api().follow({ provider: "youtube", id, name: el.dataset.name, handle: el.dataset.handle, avatar: el.dataset.avatar });
+		toast("Following " + (el.dataset.name || id));
+		S.tp.key = null;                                      // ask the talent page again (it is followed now)
+		render(false);
+	},
 	"tp-tab": el => { S.route.params = Object.assign({}, S.route.params, { tab: el.dataset.tab }); render(false); },
 	"tp-unfollow": () => {
 		const d = S.tp.data, f = (d && d.follows && d.follows[0]) || followOf(S.route.params.key);

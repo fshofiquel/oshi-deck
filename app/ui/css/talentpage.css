@@ -102,3 +102,8 @@
 .tp-setlist li:hover { background: var(--hover-bg); }
 .tp-setlist li small { color: var(--text-hint); }
 .tp-at { font-family: monospace; color: var(--text-hint); margin-right: .3rem; }
+
+/* Videos tab: mode + account chips on the left, Follow / Refresh on the right */
+.tp-vbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.tp-vsep { width: 1px; height: 1.4rem; background: var(--border-5); margin: 0 var(--sp-1); }
+.tp-vspace { flex: 1; }

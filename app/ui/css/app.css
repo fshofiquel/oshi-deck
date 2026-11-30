@@ -204,7 +204,7 @@ main.content::-webkit-scrollbar-thumb:vertical { border-top-width: 0; }
 
 /* ---------- layout ---------- */
 #app { display: flex; flex-flow: column nowrap; width: 100%; height: 100%; }
-.wrapper.horizontal { flex: 1; display: flex; flex-flow: row nowrap; overflow: hidden; min-height: 0; }
+.wrapper.horizontal { flex: 1; display: flex; flex-flow: row nowrap; overflow: hidden; min-height: 0; position: relative; }
 
 /* window resize handles (frameless window) */
 .resize { position: fixed; z-index: 20000; }
@@ -717,8 +717,7 @@ input[type="number"] { width: 6em; }
 .stats-row > span { white-space: nowrap; }
 .stats-row > span > i.fa { margin-right: .333em; }
 
-/* ---------- watching (watching/styles.less + stream-presentation) ---------- */
-.watching-list { margin: 0; padding: 0; list-style: none; }
+/* ---------- stream-presentation (a session with its controls, shown in the multi-stream panel) ---------- */
 .stream-presentation { display: flex; flex-flow: row nowrap; justify-content: space-between; margin-bottom: 2rem; animation: animFadeInBottom .333s ease-out both; }
 .stream-presentation > .image { position: relative; width: 59%; }
 .stream-presentation > .info { width: 38.5%; display: flex; flex-flow: column nowrap; justify-content: space-between; }
@@ -853,17 +852,6 @@ legend {
 .infinite-scroll { display: flex; justify-content: center; margin: .5rem 0 2rem; }
 
 /* channel page header (routes/channel) */
-.channel-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; animation: animFadeInRight .333s ease-out; }
-.channel-header > .logo { position: relative; flex-shrink: 0; width: 6.5em; height: 6.5em; overflow: hidden; background: var(--accent); }
-.channel-header > .logo > img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.channel-header > .logo > .previewError { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 3em; }
-.channel-header > .logo > .previewError i.fa { color: #fff; }
-.channel-header > .logo .live-ring { position: absolute; inset: 0; border: 3px solid var(--live); }
-.channel-header > .text { flex: 1; min-width: 0; }
-.channel-header > .text > h2 { margin: 0 0 .2em; font-size: 2rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.channel-header > .text > .stats { display: flex; gap: 1em; color: var(--text-alt); margin-bottom: .2em; }
-.channel-header > .text > .status { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--text-hint); }
-.channel-header > .button-list-horizontal { flex-shrink: 0; align-self: flex-start; }
 
 main.content p.hint, main.content .hint { color: var(--text-hint); }
 main.content code { font-family: Consolas, monospace; font-size: max(.75rem, .95em); }
@@ -907,3 +895,34 @@ body.cards-large .stream-item, body.cards-xlarge .stream-item { font-size: 1.08r
 #hover-card .badge.live { background: var(--live); }
 #hover-card .badge.upcoming { background: var(--c-info); }
 #hover-card .badge.premiere { background: var(--c-hint); }
+
+/* ---------- Now playing bar: along the bottom of the content area, only while something plays ---------- */
+#now-playing { position: absolute; left: var(--menu-width); right: 0; bottom: 0; z-index: 50; }
+.np-bar {
+	display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); padding: var(--sp-2) var(--app-padding);
+	background: var(--surf-3); border-top: 1px solid var(--border-7); box-shadow: 0 -4px 14px rgba(0, 0, 0, .35);
+}
+.np-chip {
+	display: inline-flex; align-items: center; gap: var(--sp-2); min-width: 0; max-width: 24rem; height: 2.6rem; padding: 0 var(--sp-1) 0 var(--sp-3);
+	font-size: var(--fs-sm); cursor: pointer; background: var(--surf-1); border: 1px solid var(--border-5); border-radius: var(--r-pill); color: var(--text-alt);
+}
+.np-chip:hover, .np-chip.open { border-color: var(--accent); }
+.np-chip > b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.np-chip > span { flex-shrink: 0; color: var(--text-hint); }
+.np-chip.np-group { padding-right: var(--sp-3); }
+.np-chip.np-group > span { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-chip > i.fa { flex-shrink: 0; }
+.np-chip.watching > i.fa { color: var(--c-success); }
+.np-chip.error > i.fa { color: var(--c-danger); }
+.np-chip > .btn { flex-shrink: 0; height: 2rem; min-width: 2rem; padding: 0 var(--sp-2); border-radius: var(--r-pill); }
+.np-panel {
+	max-height: 65vh; overflow-y: auto; padding: var(--sp-3) var(--app-padding) var(--sp-1);
+	background: var(--surf-2); border-top: 1px solid var(--border-7); box-shadow: 0 -6px 20px rgba(0, 0, 0, .45);
+}
+.np-list { margin: 0; padding: 0; list-style: none; }
+.np-panel:has(.drop-down.expanded) { overflow: visible; }      /* an open quality list isn't cut off by the scroll area */
+.np-panel .stream-presentation { margin-bottom: var(--sp-3); }
+/* compact rows in the panel: a small thumbnail, the controls next to it */
+.np-panel .stream-presentation > .image { width: 14rem; flex-shrink: 0; }
+.np-panel .stream-presentation > .info { width: auto; flex: 1; min-width: 0; margin-left: var(--sp-3); }
+body.np-on main.content { padding-bottom: 4.5rem; }

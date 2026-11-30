@@ -103,6 +103,28 @@ code += `
 		if (name === "settings" || name === "channel" || name === "profile" || name === "talent") continue;
 		route(name);
 	}
+	// the bottom Now playing bar: a chip per single session, one group chip for a multi-stream, and the group panel
+	{
+		const saveS = S.sessions, saveC = S.collabs, saveG = S.npGroup;
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const st = S.monitor.streams[0];
+		const mk = (id, extra) => Object.assign({ id, state: "watching", quality: "best", stream: st, vod: false, started: 1 }, extra || {});
+		S.collabs = {}; S.npGroup = null;
+		S.sessions = { s1: mk("s1"), s2: mk("s2", { state: "launching" }) };
+		let h = "";
+		draw("now playing bar: two single sessions", () => (h = nowPlayingBarHtml()));
+		ok("bar: one chip per session, with chat + stop", (h.match(/class="np-chip /g) || []).length === 2 && h.includes('data-action="session-chat"') && h.includes('data-action="close-session"'));
+		S.sessions = { s1: mk("s1"), s3: mk("s3", { collab: "g1" }), s4: mk("s4", { collab: "g1", muted: true }) };
+		S.collabs = { g1: { id: "g1", sessions: ["s3", "s4"], layout: "side", glued: true, follow_click: false } };
+		draw("now playing bar: a multi-stream and a single", () => (h = nowPlayingBarHtml()));
+		ok("bar: one group chip + one single chip", (h.match(/class="np-chip /g) || []).length === 2 && h.includes("Multi-stream 2") && h.includes('data-action="np-group"'));
+		draw("now playing panel: multi-stream group", () => nowPlayingPanelHtml(S.collabs.g1));
+		const panel = nowPlayingPanelHtml(S.collabs.g1);
+		ok("panel: group head + both members with sound controls", panel.includes("collab-head") && panel.includes('data-action="collab-close"') && (panel.match(/class="stream-presentation"/g) || []).length === 2 && panel.includes("collab-volume"));
+		S.sessions = {}; S.collabs = {};
+		ok("bar: empty with no sessions", nowPlayingBarHtml() === "");
+		S.sessions = saveS; S.collabs = saveC; S.npGroup = saveG;
+	}
 	for (const [id] of SETTINGS_TABS) {
 		route("settings", { tab: id });
 		const out = (() => { try { S.route = { name: "settings", params: { tab: id } }; return drawPage("settings", { tab: id }); } catch (e) { return ""; } })();
@@ -206,7 +228,8 @@ code += `
 		expect("stream card name (followed talent) -> talent page", S.route.name === "talent" && S.route.params.key === yt1);
 		S.route = { name: "user.followedStreams", params: {} };
 		ACTIONS["open-channel"](fakeEl("youtube:guest1"));
-		expect("stream card name (not followed, a guest) -> their channel page as before", S.route.name === "channel");
+		expect("stream card name (not followed, a guest) -> their talent page, Videos tab", S.route.name === "talent" && S.route.params.key === "youtube:UCguestguestguestguestgu" && S.route.params.tab === "videos");
+		draw("talent page, Videos tab (old channel page link)", () => drawPage("talent", S.route.params));
 		S.monitor.streams.pop();
 		const menu = talentMenuItems(yt1, "Pekora");
 		expect("right-click: 'Open talent page' for a followed talent", menu.some(m => m && m.label === "Open talent page"));

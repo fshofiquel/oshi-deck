@@ -1,4 +1,4 @@
-/* The core pages: Followed streams / upcoming / channels (grouped by company), Search, Watching,
+/* The core pages: Followed streams / upcoming / channels (grouped by company), Search, the Now playing bar,
  * About (with "What's new") and Log. */
 "use strict";
 
@@ -126,17 +126,63 @@ function renderSearch(p) {
 	return `<h2>${esc(titles[p.filter] || titles.all)}<span>${esc(p.q)}</span></h2>${body}`;
 }
 
-function renderWatching() {
-	const list = Object.values(S.sessions).sort((a, b) => b.started - a.started);
-	if (!list.length) {
-		return `<h2>All streams have been closed</h2>
-		<p>What to do next?</p>
-		<ul class="list-empty">
-			<li><a data-action="goto" data-route="user.followedStreams"><i class="fa fa-caret-right"></i>Watch your followed streams</a></li>
-			<li><a data-action="focus-search"><i class="fa fa-caret-right"></i>Search YouTube for live streams</a></li>
-		</ul>`;
+/* ---- the bottom "Now playing" bar (replaces the old Watching page) ---- */
+// the groups that still have a session
+function npGroups() { return Object.values(S.collabs || {}).filter(g => g.sessions.some(sid => S.sessions[sid])); }
+function npShort(name) { name = String(name || ""); return name.length > 10 ? name.slice(0, 9) + "..." : name; }
+function npIcon(sess) {
+	return sess.state === "watching" ? "fa-play" : sess.state === "error" ? "fa-exclamation-triangle" : sess.state === "ended" ? "fa-stop" : "fa-spinner fa-spin";
+}
+// one chip per single session, one chip per multi-stream group
+function nowPlayingBarHtml() {
+	const groups = npGroups();
+	const inGroup = new Set([].concat(...groups.map(g => g.sessions)));
+	const singles = Object.values(S.sessions).filter(x => !inGroup.has(x.id)).sort((a, b) => a.started - b.started);
+	const chips = singles.map(sess => {
+		const s = sess.stream || {};
+		return `<div class="np-chip ${sess.state}" data-session="${sess.id}" data-action="open-dialog" title="Open the stream dialog">
+			<i class="fa ${npIcon(sess)}"></i><b>${esc(s.channel || s.handle || s.url || "")}</b><span>${esc(qualityLabel(sess.playing || sess.quality))}</span>
+			<button type="button" class="btn btn-hint" data-action="session-chat" title="Open chat"><i class="fa fa-comments"></i></button>
+			<button type="button" class="btn btn-danger" data-action="close-session" title="Close stream"><i class="fa fa-times"></i></button>
+		</div>`;
+	});
+	const gchips = groups.map(g => {
+		const live = g.sessions.map(sid => S.sessions[sid]).filter(Boolean);
+		const names = live.map(x => npShort(x.stream && (x.stream.channel || x.stream.handle)));
+		return `<div class="np-chip np-group ${S.npGroup === g.id ? "open" : ""}" data-action="np-group" data-group="${g.id}" title="Open the multi-stream controls">
+			<i class="fa fa-object-group"></i><b>Multi-stream ${live.length}</b><span>${esc(names.slice(0, 3).join(", ") + (names.length > 3 ? ".." : ""))}</span>
+		</div>`;
+	});
+	return gchips.concat(chips).join("");
+}
+// what the panel above the bar holds for one group: its head + each member session
+function nowPlayingPanelHtml(g) {
+	const members = g.sessions.map(sid => S.sessions[sid]).filter(Boolean);
+	return collabHead(g) + `<ul class="np-list">${members.map(sessionPresentation).join("")}</ul>`;
+}
+function closeNowPanel() { S.npGroup = null; updateNowPlaying(); }
+// redraw the bar (and the open panel) in place; skips what would break a drag or an open drop-down
+function updateNowPlaying() {
+	const box = typeof document !== "undefined" && document.getElementById("now-playing");
+	if (!box) return;
+	const groups = npGroups();
+	if (S.npGroup && !groups.some(g => g.id === S.npGroup)) S.npGroup = null;     // the group ended
+	const bar = nowPlayingBarHtml();
+	box.classList.toggle("hidden", !bar);
+	document.body.classList.toggle("np-on", !!bar);
+	let barEl = box.querySelector(".np-bar"), panelEl = box.querySelector(".np-panel");
+	if (!barEl) {
+		box.innerHTML = '<div class="np-panel hidden"></div><div class="np-bar"></div>';
+		barEl = box.querySelector(".np-bar"); panelEl = box.querySelector(".np-panel");
 	}
-	return `<h2>You're watching</h2><ul class="watching-list">${list.map(sessionPresentation).join("")}</ul>`;
+	if (!barEl || !panelEl) return;   // no real page (test stub)
+	if (barEl._html !== bar) { barEl.innerHTML = bar; barEl._html = bar; }
+	const g = S.npGroup && groups.find(x => x.id === S.npGroup);
+	panelEl.classList.toggle("hidden", !g);
+	if (!g) { panelEl.innerHTML = ""; panelEl._html = ""; return; }
+	if (S.draggingVolume || panelEl.querySelector(".drop-down.expanded")) return;
+	const html = nowPlayingPanelHtml(g);
+	if (panelEl._html !== html) { panelEl.innerHTML = html; panelEl._html = html; bindImages(panelEl); }
 }
 
 function sessionPresentation(sess) { return runHooks("sessionPresentation", sessionPresentationBase(sess), sess); }

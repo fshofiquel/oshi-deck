@@ -4,6 +4,11 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.45.0 - 2026-11-30
+- **Now playing bar** instead of the Watching page: while something plays, a slim bar along the bottom shows each stream (quality, chat, stop - click it for all controls); a multi-stream is one entry that opens its layout / sound controls and its streams. The title-bar screen button is gone.
+- The old **channel page** is now a **Videos** tab on the talent page: their uploads or streams, for each of their YouTube channels, with Load more. Channel links you used before open it (also for channels you don't follow, with a Follow button).
+- Escape now closes only the top-most thing (menu, then dialog, then the multi-stream panel).
+
 ## 1.44.0 - 2026-11-30
 - **One Live page with tabs**: **Today** (what was My day: your oshi at a glance, later today, birthdays and anniversaries this week), **Live**, **Upcoming** and **Big events** (karaoke, 3D, anniversaries... live or coming up, as normal cards - replaces the strip on top of Upcoming). Each tab shows its count. The menu has one Live entry.
 - New installs start on Live > Today. Your own Homepage setting is kept - pick "Live - Today" in Settings > General to start there.

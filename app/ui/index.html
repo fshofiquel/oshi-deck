@@ -37,9 +37,6 @@ for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css
 			<button type="button" class="btn-user btn-no-user btn-indicator fa fa-user" id="btn-user" data-action="goto" data-route="settings" data-tab="accounts">
 				<span class="indicator fa fa-bullhorn" id="user-indicator"></span>
 			</button>
-			<button type="button" class="btn-watching btn-indicator btn-hidden fa fa-desktop" id="btn-watching" data-action="goto" data-route="watching" title="You're watching">
-				<span class="indicator" id="watching-count">0</span>
-			</button>
 			<button type="button" class="btn-updates btn-indicator btn-hidden fa fa-arrow-circle-up" id="btn-updates" data-action="updates-open" title="Updates available">
 				<span class="indicator" id="updates-count">0</span>
 			</button>
@@ -68,6 +65,7 @@ for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css
 			</ul>
 		</nav>
 		<main class="content" id="content"></main>
+		<div id="now-playing" class="hidden"></div>
 	</div>
 	<div class="modal-service" id="modal-service"></div>
 </div>
