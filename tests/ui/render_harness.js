@@ -278,6 +278,37 @@ code += `
 		S.tagFilter = "flag:oshi";
 		expectO("stream filter: '★ Oshi' keeps only oshi streams", filtered(S.monitor.streams).every(s => [yt1, yt2].includes(s.channel_key)));
 		S.tagFilter = "";
+		// multi-stream shortcuts (js/multiview.js)
+		if (typeof openMultiview === "function") {
+			S.settings.twitch_click = "streamlink";
+			S.oshi = { [yt1]: 1, "twitch:110059426": 3 };
+			S.route = { name: "user.followedStreams", params: {} };
+			expectO("Followed streams: 'Watch my live oshi (2)'", collabButton().includes("Watch my live oshi (2)"));
+			S.modalOther = null; S.collabDlg = null;
+			ACTIONS["mv-oshi"]();
+			expectO("live oshi together: the dialog opens with both, sound on the most-starred", (S.modalOther || "").includes("Watch together")
+				&& S.collabSel.keys.length === 2 && S.collabDlg.sound[0] === "twitch:bao");
+			localStorage.setItem("multiviewSetup", JSON.stringify({ 2: { layout: "grid", quality: "720p", chat: "none", follow: true, glued: false } }));
+			S.collabDlg = null; ACTIONS["mv-oshi"]();
+			expectO("remembered setup for 2 streams is the default", S.collabDlg.layout === "grid" && S.collabDlg.quality === "720p" && S.collabDlg.glued === false);
+			S.collabDlg.layout = "main_stack";
+			ACTIONS["collab-go"]();
+			expectO("starting it remembers the setup", (JSON.parse(localStorage.getItem("multiviewSetup") || "{}")[2] || {}).layout === "main_stack");
+			localStorage.removeItem("multiviewSetup");
+			// a collab: two live POVs that mention each other -> right-click 'Watch all POVs together'
+			const pov2 = Object.assign({}, S.monitor.streams[0], { key: "youtube:vidK", video_id: "vidK", channel_key: yt2, channel_id: "UCbbbbbbbbbbbbbbbbbbbbbb", channel: "Kronii Ch.", scheduled_at: S.monitor.streams[0].scheduled_at });
+			S.monitor.streams.push(pov2);
+			S.tags.mentions = Object.assign({}, S.tags.mentions, { vid1: [["UCbbbbbbbbbbbbbbbbbbbbbb", "Kronii", ""]], vidK: [["UCaaaaaaaaaaaaaaaaaaaaaa", "Pekora", ""]] });
+			if (typeof _collabGroups !== "undefined") _collabGroups.at = 0;
+			const povMenu = talentMenuItems(yt1, "Pekora");
+			expectO("right-click a collab POV: 'Watch all POVs together (2)'", povMenu.some(m => m && (m.label || "").includes("Watch all POVs together (2)")));
+			S.monitor.streams.pop();
+			S.tp = { key: yt1, data: null, loading: true, postsAsked: true };
+			S.route = { name: "talent", params: { key: yt1 } };
+			const tpg = ROUTES.talent({ key: yt1 });
+			expectO("live talent page: 'Watch with...'", tpg.includes('data-action="mv-with"'));
+			resetCollabSel(); S.modalOther = null;
+		}
 		S.oshi = {};
 	}
 	// pieces drawn outside the routes

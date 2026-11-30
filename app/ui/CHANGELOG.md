@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.38.0 - 2026-11-30
+- Multi-stream shortcuts: right-click any live POV of a collab > **Watch all POVs together**; **Watch my live oshi** (on My day and next to Multi-stream when 2+ of your oshi are live - sound on the most-starred one); on a live talent's page **Watch with...** (pick the others) and **Add to the multi-stream** (to one that's playing).
+- Multi-stream remembers your setup: the layout, quality, chat and sound choices you used last are the defaults next time - separately for 2, 3, 4... streams.
+
 ## 1.37.0 - 2026-11-30
 - **Oshi**: give a talent 1-3 stars - on their talent page (the stars next to their name) or right-click > Oshi. 1 star: a star on their stream cards, pinned first in Followed streams, and "Oshi" filters (the stream filter, a chip in Posts). 2 stars: their notifications always come (even with YouTube / Twitch notifications off) with their own sound. 3 stars: their "is live" notification stays on screen until you act on it (with a Watch button) and comes through even in full screen.
 - **My day** (top of the menu; can be your homepage): your oshi at a glance (live / next stream), who's live now (oshi first), what's on later today, and this week's birthdays and anniversaries.

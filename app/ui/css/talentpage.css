@@ -76,3 +76,5 @@
 .md-date.today { color: #fff; }
 .md-date span { color: var(--text-hint); }
 .md-quiet, .md-hint { color: var(--text-hint); }
+.mv-talent { display: flex; gap: .4rem; margin: .2rem 0 .5rem; }
+.myday h3 .btn { margin-left: .6rem; vertical-align: middle; }
