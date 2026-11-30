@@ -82,6 +82,35 @@ class StreamsApi:
         return self._app.streams.all()
 
 
+    # ---- the bottom bar's player controls (mpv IPC; False when the session has no pipe / another player)
+    def player_pause(self, sid, paused):
+        return self._app.streams.player_command(sid, "set_property", "pause", bool(paused))
+
+
+    def player_volume(self, sid, volume):
+        try:
+            v = max(0, min(130, int(volume)))
+        except (TypeError, ValueError):
+            return False
+        return self._app.streams.player_command(sid, "set_property", "volume", v)
+
+
+    def player_mute(self, sid, muted):
+        return self._app.streams.player_command(sid, "set_property", "mute", bool(muted))
+
+
+    def player_seek(self, sid, seconds):
+        """Absolute position in seconds (VODs only)."""
+        sess = self._app.streams.sessions.get(sid)
+        if sess is None or not getattr(sess, "vod", False):
+            return False
+        try:
+            t = max(0.0, float(seconds))
+        except (TypeError, ValueError):
+            return False
+        return self._app.streams.player_command(sid, "seek", t, "absolute")
+
+
     def open_chat(self, stream):
         self._app.open_chat(stream)
         return True

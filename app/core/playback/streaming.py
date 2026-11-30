@@ -24,6 +24,7 @@ import time
 import uuid
 
 from core.desktop.settings import TMP_DIR
+from core.playback.controls import PATCH_KEYS, PlayerObserver, apply_props, plain_ipc_ok, player_is_mpv, send, with_ipc_arg
 
 CREATE_NO_WINDOW = 0x08000000
 _PRINT_FIELDS = ("%(.{id,title,channel,channel_id,uploader_id,live_status,manifest_url,"
@@ -127,7 +128,7 @@ def config_player_args():
     return ""
 
 
-def build_command(settings, url, quality_id, extra_player_args=None):
+def build_command(settings, url, quality_id, extra_player_args=None, strip_minimized=True):
     """extra_player_args: added to the player arguments (collab: mute / IPC / not minimized)."""
     s = settings.data
     cmd = [s.get("streamlink_path") or "streamlink"]
@@ -137,7 +138,8 @@ def build_command(settings, url, quality_id, extra_player_args=None):
         cmd += ["--player", s["player_path"]]
     if extra_player_args:
         base = s.get("player_args") or config_player_args()
-        base = re.sub(r"\s*--window-minimized(=\S+)?", "", base)      # collab windows must be visible
+        if strip_minimized:
+            base = re.sub(r"\s*--window-minimized(=\S+)?", "", base)      # collab windows must be visible
         cmd += ["--player-args", f"{base} {extra_player_args}".strip()]
     elif s.get("player_args"):
         cmd += ["--player-args", s["player_args"]]
@@ -197,6 +199,13 @@ class Session:
         self.chat_docked = None        # collab: chat docked (True), separate window (False)
         self.muted = False             # collab: sound off
         self.volume = 100              # collab: player volume
+        self.vod = False
+        self.pos = None                # player controls (mpv IPC): position, length (VODs), pause
+        self.duration = None
+        self.paused = False
+        self.controls = False          # True once mpv's IPC answered: the bar shows the controls
+        self.ipc = False               # this session's player was started with an IPC pipe
+        self._observer = None
 
     @property
     def ipc_name(self):
@@ -212,7 +221,8 @@ class Session:
         return {"id": self.id, "stream": self.stream, "quality": self.quality, "state": self.state,
                 "error": self.error, "warning": self.warning, "log": self.log[-300:], "started": self.started,
                 "available": self.available, "playing": self.playing, "collab": self.collab,
-                "muted": self.muted, "volume": self.volume}
+                "muted": self.muted, "volume": self.volume, "ipc": self.ipc, "controls": self.controls,
+                "paused": self.paused, "pos": self.pos, "duration": self.duration}
 
     def _log(self, line, level="info"):
         line = line.rstrip()
@@ -241,7 +251,23 @@ class Session:
     def abort(self):
         self._aborted = True
         self._choice.set()
-        _kill_tree(self._proc)
+        _kill_tree(self._proc)          # the player first: its pipe closes and the observer's read ends by itself
+        self._stop_observer()
+
+    def _observe(self):
+        """Follow mpv's pause / volume / mute / position over its IPC pipe (mpv players only)."""
+        self._stop_observer()
+        if self.ipc:
+            self._observer = PlayerObserver(self.ipc_pipe, self._on_props).start()
+
+    def _stop_observer(self):
+        obs, self._observer = self._observer, None
+        if obs:
+            obs.stop()
+
+    def _on_props(self, props):
+        if apply_props(self, props):
+            self.manager.player_changed(self)
 
     def change_quality(self, quality):
         """Twitch GUI behaviour: changing the quality restarts streamlink with the new quality."""
@@ -491,7 +517,13 @@ class Session:
             self._set("error", {"kind": "provider",
                                 "message": "Streamlink could not be found. Set its path in Settings > Streaming."})
             return
-        cmd = build_command(s, target, self.quality, self.extra_player_args)
+        extra, strip = self.extra_player_args, True
+        # a multi-stream window passes its args already; a plain stream only when its player args are known for sure
+        self.ipc = player_is_mpv(s) and (bool(extra) or plain_ipc_ok(s))
+        if self.ipc:
+            strip = bool(extra)               # collab windows must be visible; a plain stream keeps the user's args
+            extra = with_ipc_arg(extra, self.ipc_name)
+        cmd = build_command(s, target, self.quality, extra, strip)
         if target.startswith("hls://"):
             # generic HLS has no metadata, so {author}/{title} from your config would be empty
             title = " - ".join(x for x in (self.stream.get("channel"), self.stream.get("title")) if x)
@@ -531,6 +563,7 @@ class Session:
             self._log(line, "error" if is_err else "info")
             if self.state == "launching" and _RE_PLAYER_STARTED.match(line):
                 self._set("watching")
+                self._observe()
                 threading.Thread(target=self._watch_player, args=(self._proc,), daemon=True).start()
                 want_chat = s.get("chat_on_launch") if self.open_chat is None else self.open_chat
                 if want_chat and not self._chat_opened:
@@ -540,6 +573,7 @@ class Session:
                     else:
                         self.manager.open_chat(self.stream, docked=self.chat_docked)
         self._proc.wait()
+        self._stop_observer()
         t.join(timeout=2)
 
         if self._restart_quality and not self._aborted:
@@ -585,6 +619,20 @@ class StreamManager:
             self._on_change(session.to_dict())
         except Exception:
             pass
+
+    def player_changed(self, session):
+        """A light update (no log) for the bar's controls."""
+        try:
+            self._on_change({"id": session.id, "patch": {k: getattr(session, k, None) for k in PATCH_KEYS}})
+        except Exception:
+            pass
+
+    def player_command(self, sid, *command):
+        """One mpv command for a session; False when it has no IPC pipe (other player) or mpv doesn't answer."""
+        sess = self.sessions.get(sid)
+        if sess is None or not sess.ipc:
+            return False
+        return send(sess.ipc_pipe, *command)
 
     def find(self, key):
         for sess in self.sessions.values():

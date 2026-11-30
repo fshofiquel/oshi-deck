@@ -793,4 +793,31 @@ body.cards-large .stream-item, body.cards-xlarge .stream-item { font-size: 1.08r
 /* compact rows in the panel: a small thumbnail, the controls next to it */
 .np-panel .stream-presentation > .image { width: 14rem; flex-shrink: 0; }
 .np-panel .stream-presentation > .info { width: auto; flex: 1; min-width: 0; margin-left: var(--sp-3); }
+/* the focused stream with its player controls (mpv IPC), then the other streams as chips */
+.np-main { display: flex; align-items: center; gap: var(--sp-3); flex: 1 1 28rem; min-width: 0; }
+.np-av { flex: 0 0 auto; width: 2.6rem; height: 2.6rem; border-radius: 50%; overflow: hidden; display: inline-flex; align-items: center; justify-content: center; background: var(--surf-1); color: var(--text-hint); }
+.np-av img { width: 100%; height: 100%; object-fit: cover; }
+.np-meta { display: flex; flex-direction: column; min-width: 0; flex: 0 1 16rem; }
+.np-title, .np-sub { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.np-title { font-size: var(--fs-sm); font-weight: 500; color: var(--text-alt); }
+.np-sub { font-size: max(.75rem, var(--fs-xs)); color: var(--text-hint); }
+.np-main.watching .np-sub > i.fa { color: var(--c-success); }
+.np-main.error .np-sub > i.fa { color: var(--c-danger); }
+.np-btn {
+	flex: 0 0 auto; width: 2.4rem; height: 2.4rem; display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+	font: inherit; color: var(--text-alt); background: transparent; border: 1px solid transparent; border-radius: 50%;
+}
+.np-btn:hover { background: var(--surf-1); border-color: var(--border-5); }
+.np-btn.np-play { background: var(--accent); color: #fff; }
+.np-btn.np-stop:hover { border-color: var(--c-danger); }
+.np-time, .np-dur { flex: 0 0 auto; font-size: max(.75rem, var(--fs-xs)); color: var(--text-hint); font-variant-numeric: tabular-nums; min-width: 2.6rem; }
+.np-time { text-align: right; }
+.np-seek, .np-volume { accent-color: var(--accent); }
+.np-seek { flex: 1 1 8rem; min-width: 5rem; }
+.np-volume { flex: 0 0 6rem; width: 6rem; }
+.np-livemark { flex: 0 0 auto; padding: 0 .5em; font-size: max(.75rem, var(--fs-xs)); font-weight: 700; letter-spacing: .05em; color: #fff; background: var(--live); border-radius: var(--r-sm); }
+.np-end { display: inline-flex; margin-left: auto; gap: var(--sp-1); flex: 0 0 auto; }
+.np-bar input[type=range]:focus-visible, .np-chip:focus-visible { outline: 2px solid var(--accent-light) !important; outline-offset: 2px; }
+.np-others { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.np-more { font-size: max(.75rem, var(--fs-xs)); color: var(--text-hint); white-space: nowrap; }
 body.np-on main.content { padding-bottom: 4.5rem; }

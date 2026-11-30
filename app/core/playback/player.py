@@ -152,11 +152,26 @@ class VodSession:
         self.start_at = start_at
         self.pos = None
         self.duration = None
+        self.paused = False
+        self.volume = 100
+        self.muted = False
+        self.vod = True
+        self.ipc = True
+        self.controls = False
+
+    @property
+    def ipc_name(self):
+        return f"ytslgui-{self.id}"
+
+    @property
+    def ipc_pipe(self):
+        return rf"\\.\pipe\{self.ipc_name}"
 
     def to_dict(self):
         return {"id": self.id, "stream": self.stream, "quality": self.quality, "state": self.state,
                 "error": self.error, "warning": self.warning, "log": self.log[-300:], "started": self.started,
-                "vod": True, "pos": self.pos, "duration": self.duration, "available": [], "playing": None}
+                "vod": True, "pos": self.pos, "duration": self.duration, "available": [], "playing": None,
+                "paused": self.paused, "volume": self.volume, "muted": self.muted, "ipc": True, "controls": self.controls}
 
     def _log(self, line, level="info"):
         line = (line or "").rstrip()
@@ -216,7 +231,7 @@ class VodSession:
         if start is None and prog.get("pos") and prog.get("duration") and prog["pos"] < prog["duration"] * 0.95:
             start = max(0, prog["pos"] - 3)
         self.start_at = None
-        pipe = rf"\\.\pipe\ytslgui-{self.id}"
+        pipe = self.ipc_pipe
         title = " - ".join(x for x in (self.stream.get("channel"), self.stream.get("title")) if x)
         cmd = [mpv, self.stream["url"], "--force-window=immediate", f"--input-ipc-server={pipe}",
                f"--ytdl-format={vod_format(self.quality)}"]
@@ -288,8 +303,9 @@ class VodSession:
         if not f:
             return
         f.write(b'{"command":["observe_property",1,"time-pos"]}\n{"command":["observe_property",2,"duration"]}\n'
-                b'{"command":["observe_property",3,"pause"]}\n')
-        last_save = last_report = time.time()
+                b'{"command":["observe_property",3,"pause"]}\n{"command":["observe_property",4,"volume"]}\n'
+                b'{"command":["observe_property",5,"mute"]}\n')
+        last_save = last_report = last_push = time.time()
         paused = False
         buf = b""
         while True:
@@ -317,11 +333,24 @@ class VodSession:
                         self.pos = float(data)
                     elif name == "duration" and data:
                         self.duration = float(data)
+                    elif name == "volume" and data is not None:
+                        self.volume = int(round(float(data)))
+                        self.controls = True
+                        self.manager.player_changed(self)
+                    elif name == "mute" and data is not None:
+                        self.muted = bool(data)
+                        self.manager.player_changed(self)
                     elif name == "pause":
                         paused = bool(data)
+                        self.paused = paused
+                        self.controls = True
+                        self.manager.player_changed(self)
                         if paused and self.pos is not None:
                             sync.report(self.pos, self.duration, "paused")
             now = time.time()
+            if self.pos is not None and now - last_push >= 1:
+                last_push = now
+                self.manager.player_changed(self)             # position for the bar's seek bar, 1x per second
             if self.pos is not None and now - last_save > 10:
                 last_save = now
                 self.manager.progress.set(self.stream["video_id"], pos=self.pos, duration=self.duration,

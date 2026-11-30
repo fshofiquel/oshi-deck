@@ -288,6 +288,10 @@ function coreEvt(name, data) {
 		if (["myday", "live.big", "user.followedStreams", "user.followedUpcoming", "user.followedChannels", "about"].includes(S.route.name)) render(false);
 		else updateChrome();
 	} else if (name === "session") {
+		if (data.patch) {      // player controls: pause / volume / position, no full session
+			if (S.sessions[data.id]) { Object.assign(S.sessions[data.id], data.patch); updateNowPlaying(); }
+			return;
+		}
 		if (data.removed) delete S.sessions[data.id];
 		else S.sessions[data.id] = data;
 		if (data.vod && data.pos && data.duration && data.stream && data.stream.video_id) {

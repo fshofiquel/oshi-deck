@@ -202,3 +202,30 @@ onEvt("collab-ended", data => {
 // last script: start the app
 if (window.pywebview && window.pywebview.api) boot();
 else window.addEventListener("pywebviewready", boot);
+
+// the bar's controls (mpv IPC): the player reports back, so the buttons don't pretend
+Object.assign(ACTIONS, {
+	"np-pause": el => { const s = S.sessions[el.dataset.session]; if (s) api().player_pause(s.id, !s.paused); },
+	"np-mute": el => { const s = S.sessions[el.dataset.session]; if (s) api().player_mute(s.id, !s.muted); },
+	"np-focus": el => { S.npFocus = el.dataset.session; updateNowPlaying(); },
+});
+document.addEventListener("change", e => {
+	if (e.target.matches(".np-volume")) api().player_volume(e.target.dataset.session, Number(e.target.value));
+	else if (e.target.matches(".np-seek")) { api().player_seek(e.target.dataset.session, Number(e.target.value)); S.seeking = false; }
+});
+document.addEventListener("input", e => {
+	if (!e.target.matches(".np-seek")) return;
+	const t = e.target.parentNode.querySelector(".np-time");
+	if (t) t.textContent = fmtTime(Number(e.target.value));
+	e.target.style.setProperty("--np-fill", (e.target.max > 0 ? 100 * e.target.value / e.target.max : 0) + "%");
+});
+document.addEventListener("pointerdown", e => {
+	if (e.target.matches(".np-volume")) S.draggingVolume = true;
+	else if (e.target.matches(".np-seek")) S.seeking = true;
+});
+document.addEventListener("pointerup", () => { S.draggingVolume = false; S.seeking = false; updateNowPlaying(); });
+// a cancelled drag (touch, Alt+Tab mid-drag) must not leave the bar frozen
+for (const [t, ev] of [[document, "pointercancel"], [window, "blur"]]) t.addEventListener(ev, () => { if (S.seeking || S.draggingVolume) { S.draggingVolume = false; S.seeking = false; updateNowPlaying(); } });
+document.addEventListener("keydown", e => {
+	if ((e.key === "Enter" || e.key === " ") && e.target.matches && e.target.matches(".np-chip[data-action=np-focus]")) { e.preventDefault(); ACTIONS["np-focus"](e.target); }
+});

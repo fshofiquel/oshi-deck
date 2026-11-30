@@ -133,14 +133,48 @@ function npShort(name) { name = String(name || ""); return name.length > 10 ? na
 function npIcon(sess) {
 	return sess.state === "watching" ? "fa-play" : sess.state === "error" ? "fa-exclamation-triangle" : sess.state === "ended" ? "fa-stop" : "fa-spinner fa-spin";
 }
-// one chip per single session, one chip per multi-stream group
+// the session the bar shows in full: the one picked with its chip, else the newest single stream
+function npFocusSession(singles) {
+	const picked = S.npFocus && singles.find(x => x.id === S.npFocus);
+	return picked || singles.slice().sort((a, b) => (a.started || 0) - (b.started || 0)).pop() || null;
+}
+// the player controls of one session; position and volume are filled in place (npSyncLive), so they are not in the markup
+function npControlsHtml(sess) {
+	const vod = !!sess.vod, id = sess.id;
+	const playing = !sess.paused;
+	return `<button type="button" class="np-btn np-play" data-action="np-pause" data-session="${id}" title="${playing ? "Pause" : "Play"} (Space)" aria-label="${playing ? "Pause" : "Play"}"><i class="fa ${playing ? "fa-pause" : "fa-play"}"></i></button>
+		${vod && sess.duration
+			? `<span class="np-time">0:00</span><input type="range" class="np-seek" min="0" max="${Math.round(sess.duration)}" step="1" value="0" data-session="${id}" aria-label="Seek"><span class="np-dur">${fmtTime(sess.duration)}</span>`
+			: vod ? "" : `<span class="np-livemark" title="Playing a live stream">LIVE</span>`}
+		<button type="button" class="np-btn np-mute" data-action="np-mute" data-session="${id}" title="${sess.muted ? "Unmute" : "Mute"}" aria-label="${sess.muted ? "Unmute" : "Mute"}"><i class="fa ${sess.muted ? "fa-volume-off" : "fa-volume-up"}"></i></button>
+		<input type="range" class="np-volume" min="0" max="130" step="5" value="${sess.volume == null ? 100 : sess.volume}" data-session="${id}" title="Volume" aria-label="Volume">`;
+}
+// the focused session in full: avatar, title, channel / quality, the controls, chat, full controls, stop
+function npMainHtml(sess) {
+	const s = sess.stream || {};
+	const watching = sess.state === "watching";
+	const av = s.avatar ? `<img src="${esc(s.avatar)}" alt="" data-fallback="avatar">` : `<i class="fa ${providerIcon(s.provider)}"></i>`;
+	return `<div class="np-main ${sess.state}" data-session="${sess.id}">
+		<span class="np-av">${av}</span>
+		<span class="np-meta"><b class="np-title" title="${esc(s.title || "")}">${esc(s.title || s.channel || s.url || "")}</b>
+			<span class="np-sub"><i class="fa ${npIcon(sess)}"></i> ${esc(s.channel || s.handle || "")} &middot; ${esc(qualityLabel(sess.playing || sess.quality))}</span></span>
+		${watching && sess.ipc ? npControlsHtml(sess) : ""}
+		<span class="np-end">
+			<button type="button" class="np-btn" data-action="session-chat" title="Open chat" aria-label="Open chat"><i class="fa fa-comments"></i></button>
+			<button type="button" class="np-btn" data-action="open-dialog" title="Open full controls" aria-label="Open full controls"><i class="fa fa-sliders"></i></button>
+			<button type="button" class="np-btn np-stop" data-action="close-session" title="Close stream" aria-label="Close stream"><i class="fa fa-times"></i></button>
+		</span>
+	</div>`;
+}
+// the focused session in full, then "+N playing" with a chip for each other single stream / multi-stream group
 function nowPlayingBarHtml() {
 	const groups = npGroups();
 	const inGroup = new Set([].concat(...groups.map(g => g.sessions)));
 	const singles = Object.values(S.sessions).filter(x => !inGroup.has(x.id)).sort((a, b) => a.started - b.started);
-	const chips = singles.map(sess => {
+	const focus = npFocusSession(singles);
+	const chips = singles.filter(x => x !== focus).map(sess => {
 		const s = sess.stream || {};
-		return `<div class="np-chip ${sess.state}" data-session="${sess.id}" data-action="open-dialog" title="Open the stream dialog">
+		return `<div class="np-chip ${sess.state}" data-session="${sess.id}" data-action="np-focus" tabindex="0" role="button" title="Show this stream's controls">
 			<i class="fa ${npIcon(sess)}"></i><b>${esc(s.channel || s.handle || s.url || "")}</b><span>${esc(qualityLabel(sess.playing || sess.quality))}</span>
 			<button type="button" class="btn btn-hint" data-action="session-chat" title="Open chat"><i class="fa fa-comments"></i></button>
 			<button type="button" class="btn btn-danger" data-action="close-session" title="Close stream"><i class="fa fa-times"></i></button>
@@ -153,7 +187,22 @@ function nowPlayingBarHtml() {
 			<i class="fa fa-object-group"></i><b>Multi-stream ${live.length}</b><span>${esc(names.slice(0, 3).join(", ") + (names.length > 3 ? ".." : ""))}</span>
 		</div>`;
 	});
-	return gchips.concat(chips).join("");
+	const others = gchips.concat(chips);
+	const more = focus && others.length ? `<span class="np-more">+${Object.keys(S.sessions).length - 1} playing</span>` : "";
+	return (focus ? npMainHtml(focus) : "") + (others.length ? `<div class="np-others">${more}${others.join("")}</div>` : "");
+}
+// position, times and volume change without touching the markup (a seek bar ticking every second must not rebuild the bar)
+function npSyncLive(barEl) {
+	const main = barEl.querySelector(".np-main");
+	const sess = main && S.sessions[main.dataset.session];
+	if (!sess) return;
+	const seek = main.querySelector(".np-seek"), time = main.querySelector(".np-time"), vol = main.querySelector(".np-volume");
+	if (seek && !S.seeking && sess.pos != null) {
+		seek.value = Math.round(sess.pos);
+		if (time) time.textContent = fmtTime(sess.pos);
+		seek.style.setProperty("--np-fill", (seek.max > 0 ? Math.min(100, 100 * seek.value / seek.max) : 0) + "%");
+	}
+	if (vol && !S.draggingVolume && sess.volume != null) vol.value = sess.volume;
 }
 // what the panel above the bar holds for one group: its head + each member session
 function nowPlayingPanelHtml(g) {
@@ -176,7 +225,13 @@ function updateNowPlaying() {
 		barEl = box.querySelector(".np-bar"); panelEl = box.querySelector(".np-panel");
 	}
 	if (!barEl || !panelEl) return;   // no real page (test stub)
-	if (barEl._html !== bar) { barEl.innerHTML = bar; barEl._html = bar; }
+	if (barEl._html !== bar && !S.draggingVolume && !S.seeking) {
+		const had = barEl.contains(document.activeElement) && document.activeElement.dataset ? document.activeElement.dataset.action : "";
+		barEl.innerHTML = bar; barEl._html = bar;
+		const again = had && barEl.querySelector('[data-action="' + had + '"]');   // keep the keyboard focus on the same button
+		if (again) again.focus();
+	}
+	npSyncLive(barEl);
 	const g = S.npGroup && groups.find(x => x.id === S.npGroup);
 	panelEl.classList.toggle("hidden", !g);
 	if (!g) { panelEl.innerHTML = ""; panelEl._html = ""; return; }

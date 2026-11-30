@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.2.0 - 2026-11-30
+- **Player bar with real controls** (the last part of the redesign): while something plays in mpv, the bar at the bottom shows it with its picture, title, channel and quality, and lets you **pause / play**, change the **volume** or **mute**, and for videos **seek** with a time bar (live streams show LIVE). Chat, full controls and stop stay on the bar; with several streams, click one to control it. Works with mpv (the bar stays as before with other players, or when your Streamlink player arguments use templates or quotes the app can't safely add to).
+
 ## 2.1.3 - 2026-11-30
 - **New look, part 4 - talent pages and the rest**: the **talent page** opens with a banner, a big picture (a red ring when they're live), their name, company, handle and your oshi stars, with Watch live and the other buttons on the right; the Streams tab shows the live stream big, what's coming up next to it, and their recent streams as cards.
 - **Today**: your oshi as big picture tiles, "Later today" as a timeline with thumbnails, birthdays and anniversaries as small cards. **Posts**: posts as rounded cards with the new filter chips. **Calendar**: rounded day cells with small talent pills, the toggles as chips.
