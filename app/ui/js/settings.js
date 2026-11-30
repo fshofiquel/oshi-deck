@@ -10,6 +10,7 @@ const SETTINGS_LAYOUT = [
 		["Updates", ["Components"]],
 		["Backups", ["Backups", "Backup folder", "API keys", "Backup password"]],
 		["Health", ["Background jobs"]],
+		["Setup", ["Run the setup wizard"]],
 	]],
 	["appearance", "Appearance", [
 		["Theme", ["Background", "Accent color"]],
@@ -74,6 +75,8 @@ function extraSettingsRows() {
 				<button type="button" class="btn btn-default icon-and-text small" data-action="signin" ${S.loginPending ? "disabled" : ""}><i class="fa ${S.loginPending ? "fa-spinner fa-spin" : "fa-sign-in"}"></i>${S.loginPending ? "Waiting for sign-in" : "Sign in here instead"}</button></div>`
 				: `${S.signedIn ? `<p class="hint"><span class="spinner"></span> Checking your session...</p>` : ""}<div class="bk-row"><button type="button" class="btn btn-primary icon-and-text small" data-action="signin" ${S.loginPending ? "disabled" : ""}><i class="fa ${S.loginPending ? "fa-spinner fa-spin" : "fa-sign-in"}"></i>${S.loginPending ? "Waiting for sign-in" : "Sign in to YouTube"}</button></div>`,
 			`<p class="hint">The chat window and the video page inside the app use this account, so you can write in chat. A Google sign-in window opens inside the app; the session stays in this app's data folder. If Google refuses ("This browser or app may not be secure"), use the cookies.txt below instead.</p>`),
+		"Run the setup wizard": row("fa-magic", "Run the setup wizard", "A short step-by-step setup: streaming, accounts, who you follow, your oshi, notifications, look, extras and backups. Every step can be skipped.",
+			`<div class="bk-row"><button type="button" class="btn btn-primary icon-and-text small" data-action="wiz-open"><i class="fa fa-magic"></i>Run the setup wizard</button></div>`),
 		"Like": row("fa-heart", "Like", "The Like button under tweets opens X's own Like window, where you click Like. Optionally the app clicks it for you, out of sight - that's automating X's website, which X's rules don't allow; use it only with a spare X account.",
 			chk("x_auto_like", "Click Like for me (one click, in the background)", "Off by default. If X wants a sign-in or its page changed, the window shows so you can finish it.")),
 		"While in full screen": row("fa-desktop", "While in full screen", "When a game, video or anything else fills the screen (also borderless full screen like mpv's), notifications don't pop up over it.",

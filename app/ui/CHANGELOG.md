@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 1.47.0 - 2026-11-30
+- **Setup wizard** for new installs: a step-by-step dialog - Streamlink and player, accounts and keys (each with its check button), importing who you follow (YouTube subscriptions, a Livestream Monitor file or a backup), picking your oshi, notifications, the look (with a preview), ad blocking / LiveTL, and backups. Every step can be skipped; it uses the same settings as the Settings page. Open it any time from Settings > General > Run the setup wizard.
+
 ## 1.46.1 - 2026-11-30
 - Under the hood: the YouTube browsing code left over from the removed Browse pages is gone. This completes the 2.0 tidy-up (GUI review + code audit).
 

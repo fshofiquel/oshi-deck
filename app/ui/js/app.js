@@ -217,8 +217,11 @@ document.addEventListener("keydown", e => {
 	} else if (e.key === "Enter" && S.modalSession && S.sessions[S.modalSession] && S.sessions[S.modalSession].state === "choosing") {
 		e.preventDefault();
 		ACTIONS["confirm-launch"]();
+	} else if (e.key === "Enter" && typeof wizEnter === "function" && wizEnter(e)) {
+		e.preventDefault();                           // setup wizard: Enter = Next
 	} else if (e.key === "Escape") {                 // closes the top-most thing only
 		if ($$(".context-menu").length) hideContextMenu();
+		else if (typeof wizActive === "function" && wizActive()) wizEscape();
 		else if (S.modalSession || S.modalOther) closeModal();
 		else if (S.npGroup) closeNowPanel();
 	} else if (e.key === "F5") {
@@ -340,7 +343,7 @@ async function boot() {
 		log: d.log, lsmFile: d.lsm_file, version: d.version,
 		holodex: d.holodex || {},
 		wiki: d.wiki || {},
-		xSignedIn: !!d.x_signed_in,
+		xSignedIn: !!d.x_signed_in, fresh: !!d.fresh_install,
 		updates: d.updates || { items: [], count: 0, popup: false },
 		account: d.account, signedIn: d.signed_in, progress: d.progress || {}, mpv: d.mpv,
 		tags: d.tags || { channels: {}, videos: {} },

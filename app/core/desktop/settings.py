@@ -96,6 +96,8 @@ def _defaults():
         "adblock": True,              # uBlock Origin Lite in the app's windows
         "video_window": {"width": 1280, "height": 800},
         "show_modal": True,
+        "wizard_done": False,         # the first-run setup wizard was finished or closed (js/wizard.js)
+        "wizard_started": False,      # it opened by itself on a new setup: it comes back until finished
         # YouTube handover (from the yt-dlp handover): yt-dlp + cookies -> direct HLS URL -> streamlink.
         # Needed for members-only streams; also marks the video as watched.
         "ytdlp_handover": True,
@@ -170,6 +172,7 @@ def _save_json(path, data):
 class Settings:
     def __init__(self):
         self._lock = threading.Lock()
+        self.fresh = not os.path.isfile(SETTINGS_FILE)       # no settings.json yet = a fresh install
         self.data = _merge(_defaults(), _load_json(SETTINGS_FILE, {}))
         # quality presets were renamed from Source/High/Medium/Low to resolutions
         legacy = {"source": "best", "high": "720p", "medium": "480p", "low": "360p"}
@@ -185,6 +188,11 @@ class Settings:
 
     def get(self, key, default=None):
         return self.data.get(key, default)
+
+    def needs_wizard(self, follow_count):
+        """True until the wizard is finished / closed, while nobody is followed yet - or once it opened by itself
+        (a new setup that imported follows and then quit halfway). An existing setup has follows and never started it."""
+        return bool(not self.data.get("wizard_done") and (not follow_count or self.data.get("wizard_started")))
 
     def update(self, values):
         with self._lock:

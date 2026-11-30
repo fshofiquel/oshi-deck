@@ -440,6 +440,48 @@ code += `
 		results.push(renders === 1 ? { name: "a failing listener doesn't stop the others", ok: true } : { name: "a failing listener doesn't stop the others", ok: false, err: renders + " redraws" });
 		render = realRender;
 	}
+	// setup wizard: every step, with and without follows; dots, Back / Skip / Next, the Settings rows, oshi step skipping
+	if (typeof wizHtml === "function") {
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const saveF = S.follows, saveW = S.wiz, saveM = S.modalOther, saveO = S.oshi;
+		const stepHtml = i => { S.wiz = { step: i, q: "", closing: false, drawn: -1 }; return wizHtml(); };
+		const last = WIZ_STEPS.length - 1;
+		for (const [label, list] of [["with follows", saveF], ["fresh, no follows", []]]) {
+			S.follows = list; S.oshi = {};
+			for (let i = 0; i <= last; i++) draw("wizard step " + (i + 1) + " " + WIZ_STEPS[i].id + " (" + label + ")", () => stepHtml(i));
+		}
+		S.follows = saveF; S.oshi = {};
+		const h2 = stepHtml(2), d0 = h2.indexOf('<ol class="wiz-dots"'), dots = h2.slice(d0, h2.indexOf("</ol>", d0));
+		ok("wizard: 10 progress dots, the 3rd is the current one", WIZ_STEPS.length === 10 && (dots.match(/<li /g) || []).length === 10 && dots.indexOf('<li class="cur') > 0 && dots.split('<li class="cur')[0].split("<li ").length === 3);
+		const first = stepHtml(0), mid = stepHtml(1), end = stepHtml(last);
+		ok("wizard: first step has Next only", first.includes('data-action="wiz-next"') && !first.includes('data-action="wiz-back"') && !first.includes('data-action="wiz-skip"'));
+		ok("wizard: a middle step has Back, Skip and Next", mid.includes('data-action="wiz-back"') && mid.includes('data-action="wiz-skip"') && mid.includes('data-action="wiz-next"'));
+		ok("wizard: the last step has Finish and no Next", end.includes('data-action="wiz-finish"') && !end.includes('data-action="wiz-next"'));
+		ok("wizard: Close is always there", [first, mid, end].every(h => h.includes('data-action="wiz-close"')));
+		const rowOf = (id, titles) => { const h = stepHtml(WIZ_STEPS.findIndex(s => s.id === id)); return titles.every(t => h.includes(">" + t + "</p>") || h.includes("</i>" + t + "</p>")); };
+		ok("wizard: Streaming shows the Settings rows (Streamlink, Player executable, Default quality)", rowOf("streaming", ["Streamlink", "Player executable", "Default quality"]));
+		ok("wizard: Accounts shows the sign-in, cookies.txt and key rows", rowOf("accounts", ["YouTube sign-in", "cookies.txt", "YouTube API key", "DeepL key", "X sign-in"]));
+		ok("wizard: Notifications / Look / Extras / Backups show their Settings rows", rowOf("notifications", ["Notifications", "While in full screen"]) && rowOf("look", ["Background", "Accent color", "Card size"]) && rowOf("extras", ["Ad blocking", "LiveTL"]) && rowOf("backups", ["Backup folder", "Backups"]));
+		ok("wizard: the Look step has a preview", stepHtml(6).includes('id="wiz-pv"'));
+		ok("wizard: the import step reuses the import / restore actions", stepHtml(3).includes('id="lsm-path"') && stepHtml(3).includes('data-action="wiz-import-subs"') && stepHtml(3).includes('data-action="wiz-restore"'));
+		ok("wizard: the oshi step lists the follows with stars", stepHtml(4).includes('data-action="oshi-set"'));
+		ok("wizard: oshi step is skipped with no follows (both ways)", (S.follows = [], wizNext(3, 1) === 5 && wizNext(5, -1) === 3) && (S.follows = saveF, wizNext(3, 1) === 4 && wizNext(5, -1) === 4));
+		ok("wizard: Done shows a summary", /followed channel/.test(end) && end.includes("Backups:") && end.includes("Finish takes you"));
+		// Escape / Close: the question first, then back
+		S.wiz = { step: 1, q: "", closing: false, drawn: -1 };
+		S.modalOther = wizHtml();
+		ok("wizard: open and active", wizActive());
+		wizEscape();
+		ok("wizard: Escape asks 'Skip the rest of the setup?'", S.wiz.closing && S.modalOther.includes("Skip the rest of the setup?") && S.modalOther.includes('data-action="wiz-close-yes"'));
+		ok("wizard: Enter does nothing in the question or on a button", wizEnter({ target: { tagName: "INPUT" } }) === false);
+		wizEscape();
+		ok("wizard: Escape again goes back to the step", !S.wiz.closing && S.modalOther.includes('data-action="wiz-next"'));
+		ok("wizard: Enter on a button is left to the button", wizEnter({ target: { tagName: "BUTTON" } }) === false);
+		// Settings > General has the button
+		S.route = { name: "settings", params: { tab: "general" } };
+		ok("Settings > General: Run the setup wizard", drawPage("settings", { tab: "general" }).includes('data-action="wiz-open"'));
+		S.follows = saveF; S.wiz = saveW; S.modalOther = saveM; S.oshi = saveO;
+	}
 	// pieces drawn outside the routes
 	for (const s of S.monitor.streams) draw("stream card " + s.key, () => streamItem(s));
 	if (typeof hoverTalentHtml === "function") draw("hover talent", () => hoverTalentHtml("youtube:UCaaaaaaaaaaaaaaaaaaaaaa", S.profiles && S.profiles["youtube:UCaaaaaaaaaaaaaaaaaaaaaa"]));

@@ -33,6 +33,7 @@ class Api(PagesApi, ChannelsApi, StreamsApi, CollabApi, WindowApi, SettingsApi, 
         return {
             "version": VERSION,
             "settings": a.settings.data,
+            "fresh_install": a.settings.needs_wizard(len(a.follows.all())),
             "follows": a.follows.all(),
             "monitor": a.ui_state(),
             "sessions": a.streams.all(),
