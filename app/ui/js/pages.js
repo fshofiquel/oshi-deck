@@ -1,0 +1,232 @@
+/* The core pages: Followed streams / upcoming / channels (grouped by company), Search, Watching,
+ * About (with "What's new") and Log. */
+"use strict";
+
+
+/* ------------------------------------------------------------------- pages */
+function renderFollowedStreams() {
+	const live = sortStreams(filtered(S.monitor.streams.filter(s => s.status === "live")));
+	const sortBtn = `<button type="button" class="btn btn-default" data-action="cycle-sort" title="Sort by: ${esc(S.settings.sort)}"><i class="fa fa-sort-amount-desc"></i></button>`;
+	let body;
+	if (live.length) {
+		body = `<ul class="content-list streams">${live.map(streamItem).join("")}</ul>`;
+	} else if (!S.follows.length) {
+		body = `<p>You are not following any channels yet.</p>
+		<ul class="list-empty">
+			<li><a data-action="goto" data-route="settings" data-tab="channels"><i class="fa fa-caret-right"></i>Import or add channels</a></li>
+			<li><a data-action="focus-search"><i class="fa fa-caret-right"></i>Search YouTube for live streams</a></li>
+		</ul>`;
+	} else if (!S.monitor.last_check) {
+		body = `<div class="loading-big"><span class="spinner"></span></div>`;
+	} else {
+		body = `<p>The returned list of followed streams is empty.</p>
+		<ul class="list-empty">
+			<li><a data-action="goto" data-route="user.followedUpcoming"><i class="fa fa-caret-right"></i>See upcoming streams</a></li>
+			<li><a data-action="focus-search"><i class="fa fa-caret-right"></i>Search YouTube for live streams</a></li>
+		</ul>`;
+	}
+	return `<header><h2>Followed Streams</h2>${headlineTotals(live.length)}
+		${quickBar(collabButton() + providerFilterButtons() + sortBtn + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>`)}</header>
+		${checkingLine()}${body}`;
+}
+
+function renderFollowedUpcoming() {
+	const up = pinStreams(filtered(S.monitor.streams.filter(s => s.status === "upcoming"))
+		.sort((a, b) => (a.scheduled_at || 0) - (b.scheduled_at || 0)));
+	const hours = S.settings.upcoming_hours || 24;
+	const body = up.length ? `<ul class="content-list streams">${up.map(streamItem).join("")}</ul>`
+		: (!S.monitor.last_check ? `<div class="loading-big"><span class="spinner"></span></div>`
+			: `<p>None of your followed channels has a stream scheduled within the next ${hours} hours.</p>`);
+	return `<header><h2>Upcoming Streams</h2>${headlineTotals(up.length)}
+		${quickBar(providerFilterButtons() + cardSizeButtons() + `<button type="button" class="btn btn-default" data-action="refresh" title="Refresh"><i class="fa fa-refresh"></i></button>`)}</header>
+		${checkingLine()}${body}`;
+}
+
+function renderFollowedChannels() {
+	const rank = c => {
+		// a talent with several channels (js/talentlink.js): live / upcoming on any of them counts
+		const ks = [followKey(c), ...((c._linked || []).map(followKey))];
+		if (S.monitor.streams.some(s => ks.includes(s.channel_key) && s.status === "live")) return 0;
+		if (S.monitor.streams.some(s => ks.includes(s.channel_key) && s.status === "upcoming")) return 1;
+		return 2;
+	};
+	let list = filtered(S.follows);
+	if (typeof mergeTalents === "function") list = mergeTalents(list);     // one entry per talent
+	if (S.channelSort === "added") list = list.slice().sort((a, b) => (b.added || 0) - (a.added || 0));
+	else if (S.channelSort === "name") list = list.slice().sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+	else list = list.slice().sort((a, b) => rank(a) - rank(b) || (a.name || "").localeCompare(b.name || ""));
+	const sortTitles = { status: "live first", name: "name", added: "date followed" };
+	const sortBtn = `<button type="button" class="btn btn-default" data-action="cycle-channel-sort" title="Sort by: ${sortTitles[S.channelSort]}"><i class="fa fa-sort"></i></button>`;
+	const groupBtn = `<button type="button" class="btn ${S.channelGroups ? "btn-primary active" : "btn-default"}" data-action="toggle-channel-groups" title="${S.channelGroups ? "Grouped by company and generation - click for one list" : "Group by company and generation"}"><i class="fa fa-sitemap"></i></button>`;
+	const addBtn = `<button type="button" class="btn btn-default" data-action="goto" data-route="settings" data-tab="channels" title="Add / import channels"><i class="fa fa-plus"></i></button>`;
+	return `<header><h2>Talents</h2>${headlineTotals(list.length)}
+		${quickBar(providerFilterButtons() + sortBtn + groupBtn + addBtn)}</header>
+		${checkingLine()}
+		${list.length && S.channelGroups ? groupedChannels(list)
+		: list.length ? `<ul class="content-list channels">${list.map(c => channelItem(c)).join("")}</ul>`
+		: `<p>The returned list of followed channels is empty.</p>
+		<ul class="list-empty"><li><a data-action="goto" data-route="settings" data-tab="channels"><i class="fa fa-caret-right"></i>Import or add channels</a></li></ul>`}`;
+}
+
+// Followed Channels by company (Holodex org, else the VTuber wiki's) and group / generation (Holodex,
+// in Holodex's order); inside each section the list keeps the order of the sort button
+function groupedChannels(list) {
+	const orgs = new Map();
+	for (const c of list) {
+		const key = followKey(c);
+		const org = orgOf({ provider: c.provider, channel_id: c.id, channel_key: key }, S.wiki[key] || null) || "";
+		const ok = org.toLowerCase();
+		if (!orgs.has(ok)) orgs.set(ok, { name: org, groups: new Map(), n: 0 });
+		const o = orgs.get(ok);
+		if (!ORG_STYLES[o.name] && ORG_STYLES[org]) o.name = org;      // "hololive" (wiki) + "Hololive" (Holodex)
+		const g = c.provider === "youtube" ? channelGroup(c.id) : null;
+		const gk = g ? g.key : "";
+		if (!o.groups.has(gk)) o.groups.set(gk, { g, items: [] });
+		o.groups.get(gk).items.push(c);
+		o.n++;
+	}
+	const rank = name => !name ? 2 : /independent/i.test(name) ? 1 : 0;      // companies, independents, the rest
+	const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+	return [...orgs.values()].sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name)).map(o => {
+		const groups = [...o.groups.values()].sort((a, b) => (!a.g) - (!b.g) || (a.g && b.g ? byCode(a.g.sort, b.g.sort) : 0));
+		const heads = groups.some(x => x.g);
+		return `<section class="org-section"><h3 class="org-head">${esc(o.name || "Other channels")} <small>${o.n}</small></h3>
+			${groups.map(x => `${heads ? `<h4 class="group-head" ${x.g && x.g.label !== x.g.value ? `title="Holodex: ${esc(x.g.value)}"` : ""}>${esc(x.g ? x.g.label : "No group")} <small>${x.items.length}</small></h4>` : ""}
+			<ul class="content-list channels">${x.items.map(c => channelItem(c)).join("")}</ul>`).join("")}</section>`;
+	}).join("");
+}
+
+function renderSearch(p) {
+	const r = S.search;
+	const titles = { all: "All search results", channels: "Channel search results: ", streams: "Stream search results: ", videos: "Video search results: " };
+	let body = "";
+	if (r.loading) body = `<div class="loading-big"><span class="spinner"></span></div>`;
+	else if (r.result) {
+		const { items, channels, error } = r.result;
+		if (error) body += `<p class="noresults"><i class="fa fa-exclamation-triangle"></i> ${esc(error)}</p>`;
+		if (!items.length && !channels.length) body += `<section class="noresults">Your query didn't match anything.</section>`;
+		const both = p.filter === "all";
+		const live = items.filter(i => i.status === "live"), rest = items.filter(i => i.status !== "live");
+		if (channels.length) body += `${both ? "<h3>Channels</h3>" : ""}<ul class="content-list channels">${channels.map(c => channelItem(c, { search: true, description: c.description })).join("")}</ul>`;
+		if (live.length) body += `${both || p.filter === "videos" ? "<h3>Live now</h3>" : ""}<ul class="content-list streams">${live.map(i => streamItem(itemToStream(i))).join("")}</ul>`;
+		if (rest.length) body += `${both ? "<h3>Videos</h3>" : ""}<ul class="content-list streams">${rest.map(i => streamItem(itemToStream(i))).join("")}</ul>`;
+		if (r.result.continuation) body += fetchMoreButton("search", r.fetching);
+	}
+	return `<h2>${esc(titles[p.filter] || titles.all)}<span>${esc(p.q)}</span></h2>${body}`;
+}
+
+function renderWatching() {
+	const list = Object.values(S.sessions).sort((a, b) => b.started - a.started);
+	if (!list.length) {
+		return `<h2>All streams have been closed</h2>
+		<p>What to do next?</p>
+		<ul class="list-empty">
+			<li><a data-action="goto" data-route="user.followedStreams"><i class="fa fa-caret-right"></i>Watch your followed streams</a></li>
+			<li><a data-action="focus-search"><i class="fa fa-caret-right"></i>Search YouTube for live streams</a></li>
+		</ul>`;
+	}
+	return `<h2>You're watching</h2><ul class="watching-list">${list.map(sessionPresentation).join("")}</ul>`;
+}
+
+function sessionPresentation(sess) {
+	const s = sess.stream;
+	const stateText = { preparing: "Preparing...", choosing: "Choose a quality", launching: "Launching...", watching: "Watching", ended: "Stream ended", error: "Error" }[sess.state];
+	return `<li class="stream-presentation" data-session="${sess.id}">
+		<div class="image">
+			<section class="preview ${s.provider || ""} opened" data-action="open-dialog">
+				${s.thumbnail ? `<img class="previewImage" src="${esc(s.thumbnail)}" data-fallback="preview">` : `<div class="previewError"></div>`}
+			</section>
+		</div>
+		<div class="info">
+			<h3 class="title"><i class="fa ${providerIcon(s.provider)} provider"></i><a data-action="open-session-channel">${esc(s.channel || s.handle || s.url)}</a></h3>
+			<div class="state ${sess.state}"><i class="fa ${sess.state === "watching" ? "fa-play" : sess.state === "error" ? "fa-exclamation-triangle" : sess.state === "ended" ? "fa-stop" : "fa-spinner fa-spin"}"></i> ${stateText} &middot; ${esc(qualityLabel(sess.quality))}</div>
+			${s.started_at || s.viewers != null ? `<div class="stats-row">
+				<span><i class="fa fa-clock-o"></i>${hoursFromNow(s.started_at)}</span>
+				<span><i class="fa fa-users"></i>${fmtViewers(s.viewers)}</span></div>` : ""}
+			<div class="status" data-selectable>${esc(s.title || "")}</div>
+			<footer class="buttons">
+				<div class="button-list-horizontal">
+					<button type="button" class="btn btn-primary" data-action="open-dialog" title="Open dialog"><i class="fa fa-arrow-up"></i></button>
+					<button type="button" class="btn btn-danger" data-action="close-session" title="Close stream"><i class="fa fa-times"></i></button>
+				</div>
+				<div class="button-list-horizontal">
+					<button type="button" class="btn btn-hint" data-action="session-chat" title="Open chat"><i class="fa fa-comments"></i></button>
+					<button type="button" class="btn btn-info" data-action="session-share" title="Copy stream URL to clipboard"><i class="fa fa-share-alt"></i></button>
+				</div>
+				${qualityDropdown(sess)}
+			</footer>
+		</div>
+	</li>`;
+}
+
+function qualityDropdown(sess) {
+	// the stream's real qualities once Streamlink has listed them (e.g. 1080p60, 720p60, 480p, ...),
+	// otherwise the resolution presets
+	const current = sess.playing || sess.quality;
+	const opts = sess.available && sess.available.length
+		? sess.available.slice().sort((a, b) => streamHeight(b) - streamHeight(a)).map(n => [n, qualityLabel(n)])
+		: S.qualities.map(q => [q.id, q.label]);
+	return `<div class="drop-down stream-quality" data-session="${sess.id}">
+		<div class="selection" data-action="dropdown-toggle">${esc(qualityLabel(current))}</div>
+		<ul>${opts.map(([v, l]) => `<li class="${v === current ? "selected" : ""}" data-action="session-quality" data-value="${esc(v)}">${esc(l)}</li>`).join("")}</ul>
+	</div>`;
+}
+
+// the player Streamlink uses (its "player=" config, or Settings > Player), named from its file
+function playerName() {
+	const exe = (S.mpv || "").split(/[\\/]/).pop().toLowerCase().replace(/\.(exe|com)$/, "");
+	const known = { mpv: "mpv", vlc: "VLC", "mpc-hc64": "MPC-HC", "mpc-hc": "MPC-HC", "mpc-be64": "MPC-BE", "mpc-be": "MPC-BE",
+		potplayermini64: "PotPlayer", potplayermini: "PotPlayer", potplayer: "PotPlayer", iina: "IINA" };
+	return exe ? (known[exe] || exe) : "your player";
+}
+// version from the last update check, when there is one (" 8.6.3")
+function componentVersion(id) {
+	const it = ((S.updates && S.updates.items) || []).find(i => i.id === id);
+	if (!it || !it.current) return "";
+	if (id === "mpv" && !/mpv/i.test(playerName())) return "";
+	return " " + esc(String(it.current).replace(/^build /, "(build ") + (/^build /.test(it.current) ? ")" : ""));
+}
+
+function renderAbout() {
+	loadChangelog();
+	return `<main-about class="content-about">
+	<dl>
+		<dt>Application</dt><dd>Streamlink YouTube GUI v${esc(S.version)} <button type="button" class="btn btn-default small icon-and-text" data-action="app-restart" style="margin-left:.8em"><i class="fa fa-repeat"></i>Restart app</button></dd>
+		<dt>Based on</dt><dd><a data-action="open-url" data-url="https://github.com/streamlink/streamlink-twitch-gui">Streamlink Twitch GUI</a> (layout, theme and behaviour)</dd>
+		<dt>Playback</dt><dd><a data-action="open-url" data-url="https://streamlink.github.io/">Streamlink</a>${componentVersion("streamlink")} + ${esc(playerName())}${componentVersion("mpv")}</dd>
+		<dt>Monitoring</dt><dd>YouTube via <a data-action="open-url" data-url="https://github.com/yt-dlp/yt-dlp">yt-dlp</a>, Twitch via Twitch's public GQL API</dd>
+		<dt>Followed channels</dt><dd>${S.follows.filter(f => f.provider === "youtube").length} YouTube, ${S.follows.filter(f => f.provider === "twitch").length} Twitch</dd>
+		<dt>Last check</dt><dd>${S.monitor.last_check ? esc(fmtDate(S.monitor.last_check)) : "never"}</dd>
+	</dl>
+	<section class="changelog" id="changelog">${S.changelogHtml || '<span class="spinner"></span>'}</section></main-about>`;
+}
+// "What's new": ui/CHANGELOG.md, rendered (headings + bullet lists only)
+async function loadChangelog() {
+	if (S.changelogHtml) return;
+	try {
+		const md = await (await fetch("CHANGELOG.md?v=" + encodeURIComponent(S.version || ""))).text();
+		let html = "", inList = false;
+		for (const raw of md.split(/\r?\n/)) {
+			const line = raw.trimEnd();
+			const close = () => { if (inList) { html += "</ul>"; inList = false; } };
+			if (/^# /.test(line)) continue;
+			if (/^## /.test(line)) { close(); html += `<h3>${esc(line.slice(3))}</h3>`; }
+			else if (/^### /.test(line)) { close(); html += `<h4>${esc(line.slice(4))}</h4>`; }
+			else if (/^- /.test(line)) { if (!inList) { html += "<ul>"; inList = true; } html += `<li>${esc(line.slice(2))}</li>`; }
+			else if (line.trim()) { close(); html += `<p class="hint">${esc(line)}</p>`; }
+			else close();
+		}
+		if (inList) html += "</ul>";
+		S.changelogHtml = `<h2>What's new</h2>${html}`;
+	} catch (e) {
+		S.changelogHtml = "";
+	}
+	const el = document.getElementById("changelog");
+	if (el) el.innerHTML = S.changelogHtml;
+}
+
+function renderLog() {
+	const lines = S.log.slice(-800).reverse();
+	return `<header><h2>Log</h2>${quickBar(`<button type="button" class="btn btn-default" data-action="copy-log" title="Copy log"><i class="fa fa-clipboard"></i></button>`)}</header>
+	<ul class="log-list" data-selectable>${lines.map(l => `<li class="${esc(l.level)}"><span class="t">${esc(new Date(l.t * 1000).toLocaleTimeString())}</span><span class="src">${esc(l.source)}</span>${esc(l.line)}</li>`).join("")}</ul>`;
+}

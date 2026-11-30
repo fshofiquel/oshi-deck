@@ -5,7 +5,7 @@
          a distinct sound.
 3 stars: + their "live" notification stays on screen until clicked (with a Watch button) and isn't held
          back in full screen (core/desktop/system.py notify(priority=3)).
-Keys are the talent's main key (core/sources/talents.py); main.py resolves a channel to its talent.
+Keys are the talent's main key (core/sources/talents.py); shell/notify.py (oshi_tier) resolves a channel to its talent.
 """
 import json
 import os

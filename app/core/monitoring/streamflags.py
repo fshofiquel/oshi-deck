@@ -2,7 +2,7 @@
 title plus the Holodex topic.
 
 The only copy of these rules: every stream sent to the UI carries the result as "flags"
-(main.py App.flagged), and the cards just show it (ui/js/orgs.js). Titles mix English and Japanese, so both are matched.
+(shell/events.py flagged), and the cards just show it (ui/js/orgs.js). Titles mix English and Japanese, so both are matched.
 """
 import re
 

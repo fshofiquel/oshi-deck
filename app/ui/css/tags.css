@@ -17,7 +17,7 @@
 	color: var(--text-alt); background: var(--input-bg); border: 1px solid var(--input-border);
 }
 
-/* Activity panel (app.js activityPanel) */
+/* Activity panel (cards.js activityPanel) */
 .check-progress { margin-bottom: 1rem; padding: .6rem .8rem; background: var(--surf-2); border-left: 3px solid var(--accent); }
 .check-progress .cp-head { display: flex; align-items: center; gap: .6em; color: var(--text-hint); }
 .check-progress .cp-head b { color: var(--text-alt); font-weight: 500; }

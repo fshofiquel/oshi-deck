@@ -1,4 +1,4 @@
-/* Settings, organised by topic. The rows themselves are still drawn where each feature lives (app.js and
+/* Settings, organised by topic. The rows themselves are still drawn where each feature lives (prefs.js and
  * the feature files, on the old tabs); this file only decides WHERE each row shows: SETTINGS_LAYOUT maps
  * tab -> sections -> row titles. A row that isn't listed lands in General > Other, so a new setting never
  * disappears. Also: a search box over all tabs, and status badges on Accounts & keys. Loaded last. */
@@ -45,7 +45,7 @@ const SETTINGS_PASS = { channels: "Channels", about: "About" };        // drawn 
 const OLD_SETTINGS_TABS = ["main", "gui", "streaming", "player", "streams", "chat", "notifications"];
 const OLD_TO_NEW_TAB = { main: "general", gui: "appearance", streams: "appearance" };
 
-// the tab bar shows the new tabs (app.js draws it from this list)
+// the tab bar shows the new tabs (prefs.js draws it from this list)
 SETTINGS_TABS.splice(0, SETTINGS_TABS.length, ...SETTINGS_LAYOUT.map(([id, name]) => [id, name]),
 	["channels", "Channels"], ["about", "About"]);
 

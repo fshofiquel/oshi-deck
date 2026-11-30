@@ -101,3 +101,46 @@ boot = async function () {
 	await _bootNoUpdates.apply(this, arguments);
 	applyUpdates(S.updates);
 };
+
+// yt-dlp updates: from the stream error dialog ("yt-dlp needs an update") and Settings > Streaming
+ACTIONS["ytdlp-update-restart"] = async el => {
+	const body = document.querySelector("#modal-service .modal-body");
+	el.disabled = true;
+	el.innerHTML = '<span class="spinner"></span> Updating yt-dlp...';
+	const r = await api().ytdlp_update();
+	if (body) body.insertAdjacentHTML("beforeend", `<br><br><b>${esc(r.message || "")}</b>`);
+	if (r.ok && S.modalSession) ACTIONS["restart-session"](el);
+	else el.disabled = false;
+};
+
+
+// Settings > Streaming > Updates
+const UPDATE_COMPONENTS = [["ytdlp", "yt-dlp"], ["streamlink", "Streamlink"], ["deno", "deno"], ["mpv", "mpv"], ["livetl", "LiveTL"], ["ubol", "uBlock Origin Lite"]];
+const UPDATE_PAGES = { streamlink: "https://github.com/streamlink/windows-builds/releases/latest" };
+async function checkComponent(id) {
+	const out = $("#upd-" + id);
+	if (!out) return;
+	out.className = "result"; out.innerHTML = '<span class="spinner"></span>';
+	const r = await api().component_check(id);
+	if (!r.ok) { out.className = "result err"; out.textContent = r.message || "Check failed"; return; }
+	const note = r.note ? ` <small>${esc(r.note)}</small>` : "";
+	if (id === "deno" && r.meets_minimum === false) {
+		out.className = "result err";
+	} else if (!r.outdated) {
+		out.className = "result ok"; out.innerHTML = `${esc(r.current || "")} - up to date${note}`; return;
+	} else out.className = "result";
+	const page = r.page || UPDATE_PAGES[id];
+	const canUpdate = id !== "streamlink" && !(id === "mpv" && !r.can_update);
+	out.innerHTML = `${esc(r.current || "?")} &rarr; ${esc(r.latest || "?")}${note} ` + (canUpdate
+		? `<button type="button" class="btn btn-primary small" data-action="component-update" data-name="${id}">Update</button>`
+		: `<button type="button" class="btn btn-primary small" data-action="open-url" data-url="${esc(page || "")}">Open release page</button>`);
+}
+ACTIONS["component-check"] = el => checkComponent(el.dataset.name);
+ACTIONS["component-check-all"] = () => UPDATE_COMPONENTS.forEach(([id]) => checkComponent(id));
+ACTIONS["component-update"] = async el => {
+	const id = el.dataset.name, out = $("#upd-" + id);
+	out.className = "result"; out.innerHTML = `<span class="spinner"></span> Updating${id === "mpv" ? " (mpv's updater opens in its own window)" : ""}...`;
+	const r = await api().component_update(id);
+	out.className = "result " + (r.ok ? "ok" : "err");
+	out.textContent = r.message || "";
+};

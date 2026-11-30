@@ -1,7 +1,7 @@
 /* The talent page (docs/plan-step4-talent-page.md): one page per talent - all their linked channels.
  * Header + "Now" strip always on top, tabs below (Streams / About; Posts follows in step 4). The header
  * shows at once from what the UI has (follows, avatars, logos); the rest comes from api().talent_page(key)
- * (main.py App.talent_page). The old "profile" route opens this page. */
+ * (shell/talentdata.py talent_page). The old "profile" route opens this page. */
 "use strict";
 
 S.tp = { key: null, data: null, loading: false, postsAsked: false };
@@ -266,7 +266,7 @@ function tpOutfits(main, d) {
 	if (!of || !(of.outfits || []).length) return "";
 	const seen = outfitSeen(), all = of.outfits;
 	const pid = "outfits:" + main;
-	// the in-app viewer (js/feed.js) shows these like a post's images
+	// the in-app viewer (js/viewer.js) shows these like a post's images
 	S.feedById = S.feedById || {};
 	S.feedById[pid] = { id: pid, kind: "outfit", url: of.page_url || "", media: all.map(o => ({ type: "photo", url: o.url, thumb: o.thumb, alt: o.name, w: 0, h: 0, poster: "", duration: 0 })) };
 	const tile = (o, i) => `<figure class="tp-outfit ${outfitIsNew(o, seen) ? "new" : ""}" data-action="feed-view" data-id="${esc(pid)}" data-i="${i}" title="${esc(o.name + (o.artist ? " - by " + o.artist : ""))}">

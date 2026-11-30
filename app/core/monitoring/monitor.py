@@ -428,7 +428,7 @@ class Monitor:
         changed / cancelled schedule or an early start): >24 h away every 12 h, 1-24 h every 3 h,
         <1 h every 15 min, from 5 min before to 15 min after the start every check, up to 2 h late
         every 5 min, later every 30 min (an abandoned frame). Live streams and anything not known
-        yet are checked every time. (Lookups never notify - see main.py _soon_loop.)"""
+        yet are checked every time. (Lookups never notify - see shell/notify.py _soon_loop.)"""
         sched = self._sched.get(vid)        # known even when it's outside the Upcoming window
         if not sched:
             return True

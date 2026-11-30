@@ -6,7 +6,7 @@ merge_profiles(profiles)  - one profile from several channels' profiles, field b
                             be on a secondary channel).
 history_for(entries, keys, now, days, cap) - past streams of those keys (newest first, capped) and when
                             they last streamed.
-Pure functions; main.py talent_page() gathers the inputs (talents, profiles, history, graduation, accounts).
+Pure functions; shell/talentdata.py talent_page() gathers the inputs (talents, profiles, history, graduation, accounts).
 """
 
 SCALARS = ("name", "name_native", "catch", "intro", "image", "birthday", "debut", "official", "wiki")
