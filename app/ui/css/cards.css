@@ -105,7 +105,7 @@ body.cards-small .flag-pill.members .short,
 .big-strip h3 { font-size: .95rem; font-weight: 500; color: var(--text-alt); margin: 0 0 .5rem; }
 .big-strip h3 i { color: #e6a700; margin-right: .3rem; }
 .big-strip h3 small { color: var(--text-hint); margin-left: .3rem; }
-.big-strip ul { display: flex; gap: .6rem; overflow-x: auto; list-style: none; margin: 0; padding: 0 0 .4rem; scrollbar-width: thin; }
+.big-strip ul { display: flex; gap: .6rem; overflow-x: auto; list-style: none; margin: 0; padding: 0 0 .4rem; }
 .big-tile { flex: 0 0 210px; cursor: pointer; border-radius: 8px; overflow: hidden; background: var(--surf-2); border: 1px solid var(--border-1); border-top: 3px solid var(--ev); transition: transform .12s, border-color .12s; }
 .big-tile:hover { transform: translateY(-2px); border-color: var(--ev); }
 .big-tile .bt-thumb { position: relative; aspect-ratio: 16 / 9; background: var(--surf-1); }
@@ -116,3 +116,7 @@ body.cards-small .flag-pill.members .short,
 .big-tile .bt-info span { color: var(--text-hint); white-space: nowrap; }
 @keyframes big-flash { 0%, 60% { box-shadow: 0 0 0 3px var(--accent); } 100% { box-shadow: 0 0 0 3px transparent; } }
 .big-flash { animation: big-flash 1.6s ease-out; border-radius: 6px; }
+
+/* the strip's sideways scrollbar: the app's style, slimmer (no scrollbar-width: it would switch to Windows' own bar) */
+.big-strip ul::-webkit-scrollbar { height: 10px; }
+.big-strip ul::-webkit-scrollbar-thumb { border-width: 3px; border-radius: 6px; }
