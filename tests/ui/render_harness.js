@@ -1036,6 +1036,69 @@ code += `
 		ok("video: comment / timestamp helpers", vdRich("a 5:07 b").includes('data-t="307"') && !vdRich("12:99").includes("vd-ts") && vdRich("<x>\\n&").includes("&lt;x&gt;<br>&amp;"));
 		S.sessions = keep.sessions; S.video = keep.video; S.route = keep.route; S.oshi = keep.oshi; S.draft = keep.draft; S.tpVideos.cache = keep.tpc;
 	}
+	// company / branch / group pages (js/orgpage.js) and the talent page's linked chip
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const keep = { data: S.op.data, route: S.route, paths: S.orgPaths, sum: S.op.sum, tp: S.tp };
+		const page = (kind, params, org) => { S.op.data = { [org || "Hololive"]: { loading: false, d: fakeOrgPage(kind, now) } }; S.op.sum = {}; S.route = { name: "org", params }; return drawPage("org", params); };
+		const pekora = S.follows[0].id;
+		const co = page("hololive", { org: "Hololive" });
+		draw("org page, company", () => co);
+		ok("org company: header, parent, links, stats, logo", co.includes("hololive production") && co.includes("by COVER Corp.") && co.includes('data-url="https://x.com/hololivetv"') && co.includes("<b>3</b> branches") && co.includes("you follow") && co.includes('src="img/orgs/hololive.svg"'));
+		ok("org company: branch chips (All + each), branch page links, group links, official channels", co.includes('data-action="op-branch" data-branch="HOLOSTARS English"') && co.includes('data-org="Hololive" data-branch="hololive">branch page') && co.includes('data-group="Myth"') && co.includes("Official channels"));
+		ok("org company: Following for followed, + Follow for the rest with the follow data, escaped", co.includes(">Following<") && co.includes("+ Follow") && co.includes('data-provider="youtube" data-id="UCgigi0000000000000000" data-name="Gigi &lt;Murin&gt;"') && co.includes("Ouro Kronii") && !co.includes("Gigi <Murin>"));
+		ok("org company: LIVE badge, live + upcoming of the talents (max 4)", co.includes("op-live") && co.includes("Live &amp; upcoming") && co.includes('data-action="cal-launch"') && (co.match(/class="op-lv /g) || []).length <= 4);
+		ok("org company: alumni folded by default, opens on click", co.includes("Alumni &middot; 1") && !co.includes("Old &lt;Talent&gt;") && (() => { ACTIONS["op-alumni"]({ dataset: { key: "Hololive||" } }); const h = drawPage("org", { org: "Hololive" }); ACTIONS["op-alumni"]({ dataset: { key: "Hololive||" } }); return h.includes("Old &lt;Talent&gt;"); })());
+		ok("org company: branch filter shows only that branch", (() => { ACTIONS["op-branch"]({ dataset: { branch: "HOLOSTARS" } }); const h = drawPage("org", { org: "Hololive" }); ACTIONS["op-branch"]({ dataset: { branch: "" } }); return h.includes("UPROAR!!") && !h.includes("Myth</a>") && !h.includes("Official channels"); })());
+		S.op.sum = { "Hololive||": { v: { text: "A <b>summary</b>.", url: "https://wiki.example/x" } } };
+		const withSum = drawPage("org", { org: "Hololive" });
+		ok("org: summary escaped + wiki link; nothing when null", withSum.includes("A &lt;b&gt;summary&lt;/b&gt;.") && withSum.includes("more on the VTuber wiki") && !co.includes("op-sum"));
+		const br = page("hololive", { org: "Hololive", branch: "hololive" });
+		draw("org page, branch", () => br);
+		ok("org branch: breadcrumb company > branch, its groups only", br.includes("op-crumbs") && br.includes('data-org="Hololive">hololive production') && br.includes("Gen 3") && !br.includes("UPROAR!!") && !br.includes("branches</span>"));
+		const gr = page("hololive", { org: "Hololive", branch: "hololive", group: "Myth" });
+		draw("org page, group", () => gr);
+		ok("org group: breadcrumb company > branch > group, big grid, subscribers, only its alumni", gr.includes('data-branch="hololive">hololive</a>') && gr.includes('op-cur">Myth') && gr.includes('class="op-grid big"') && gr.includes("subscribers") && gr.includes("Alumni &middot; 1") && !gr.includes("Gen 3"));
+		const gr3 = page("hololive", { org: "Hololive", branch: "hololive", group: "Gen 3" });
+		ok("org group without alumni: no Alumni section", !gr3.includes("Alumni"));
+		const flat = page("flat", { org: "VOMS" }, "VOMS");
+		draw("org page, flat org", () => flat);
+		ok("org flat: no branch level (no chips, no branches stat, no branch page links)", !flat.includes("op-chips") && !flat.includes("branches</span>") && !flat.includes("branch page") && flat.includes("Project") && flat.includes("Voms One"));
+		const flatG = page("flat", { org: "VOMS", group: "Project" }, "VOMS");
+		ok("org flat group: breadcrumb has company and group only", flatG.includes('data-org="VOMS">VOMS</a>') && flatG.includes('op-cur">Project') && !flatG.includes('data-branch="VOMS"'));
+		const ind = page("indie", { org: "Independents", group: "Requiem" }, "Independents");
+		draw("org page, independent group", () => ind);
+		ok("org independent: only the group, no company link", ind.includes('op-cur">Requiem') && !ind.includes('data-org="Independents">Independents') && ind.includes("Req One"));
+		const lo = page("loading", { org: "Hololive" });
+		draw("org page, loading with no talents", () => lo);
+		ok("org loading: spinner", lo.includes("spinner") && !lo.includes("No talents found"));
+		S.op.data = { Hololive: { loading: true, d: null } };
+		ok("org: nothing yet -> spinner", drawPage("org", { org: "Hololive" }).includes("loading-big"));
+		const bad = page("bad", { org: "Hololive" });
+		draw("org page, not ok", () => bad);
+		ok("org not ok: Holodex key hint", bad.includes("Add a Holodex API key"));
+		ok("org missing group: says so", page("hololive", { org: "Hololive", group: "Nope" }).includes("wasn't found"));
+		// review fixes (2.8.0): branch pages show only their own alumni; a raw Holodex group name still finds its group;
+		// no Holodex key -> the hint instead of "No talents found"
+		const brHs = page("hololive", { org: "Hololive", branch: "HOLOSTARS" });
+		ok("org branch: only that branch's alumni", !brHs.includes("Alumni") && page("hololive", { org: "Hololive", branch: "hololive" }).includes("Alumni &middot; 1"));
+		ok("org group: a raw Holodex group name (link made before org_paths) finds the group", page("hololive", { org: "Hololive", group: "English -Myth-" }).includes('op-cur">Myth'));
+		S.op.data = { Hololive: { loading: false, d: Object.assign(fakeOrgPage("loading", now), { loading: false, no_key: true }), t: Date.now() } };
+		ok("org without a Holodex key and no talents: the key hint", drawPage("org", { org: "Hololive" }).includes("Add a Holodex API key"));
+		// the talent page chip: company > branch > group links (with the app's group names), raw names without a mapping
+		const view = (tab) => { const data = { main: "youtube:" + pekora, keys: ["youtube:" + pekora], followed: true, follows: [S.follows[0]], profile: null, profile_keys: [], graduated: null, accounts: { x: null, found: [] }, history: [], last_streamed: null };
+			S.tp = { key: data.main, data, loading: false, postsAsked: true }; S.route = { name: "talent", params: { key: data.main, tab } }; return drawPage("talent", { key: data.main, tab }); };
+		S.orgPaths = {};
+		const raw = view("streams");
+		ok("talent chip without a mapping: company link + raw group link", raw.includes('data-action="op-go" data-org="Hololive">Hololive</a>') && raw.includes("JP 3rd gen</a>") && !raw.includes("data-branch="));
+		S.orgPaths = { Hololive: { "JP 3rd gen": { branch: "hololive", group: "Gen 3" } } };
+		const mapped = view("streams");
+		ok("talent chip: company > branch > group, each a link to its page", mapped.includes('data-org="Hololive">Hololive</a>') && mapped.includes('data-org="Hololive" data-branch="hololive">hololive</a>') && mapped.includes('data-org="Hololive" data-branch="hololive" data-group="Gen 3">Gen 3</a>') && mapped.includes("tp-chip tp-group"));
+		S.orgPaths = { Hololive: { "JP 3rd gen": { branch: null, group: "Gen 3" } } };
+		const nob = view("streams");
+		ok("talent chip: no branch when the mapping has none", !nob.includes("data-branch=") && nob.includes('data-group="Gen 3"'));
+		S.op.data = keep.data; S.route = keep.route; S.orgPaths = keep.paths; S.op.sum = keep.sum; S.tp = keep.tp;
+	}
 	// pieces drawn outside the routes
 	for (const s of S.monitor.streams) draw("stream card " + s.key, () => streamItem(s));
 	if (typeof hoverTalentHtml === "function") draw("hover talent", () => hoverTalentHtml("youtube:UCaaaaaaaaaaaaaaaaaaaaaa", S.profiles && S.profiles["youtube:UCaaaaaaaaaaaaaaaaaaaaaa"]));

@@ -73,3 +73,22 @@ function fillFixtures(S, now, defaults) {
 		last: { time: now - 3600, source: "StreamlinkYouTubeGUI-backup-2026-11-01-0000.zip", backup_date: now - 86400 * 29, kind: "restore", undo: true } };
 	S.translations = { "x1001": { text: "Thread 1/2", source: "ja", by: "DeepL" }, "x900": { error: "DeepL is busy" } };
 }
+
+// A fake api().org_page(org) answer (js/orgpage.js): Hololive with three branches (alumni, an official channel), a flat org, an indie group
+function fakeOrgPage(kind, now) {
+	const t = (id, name, extra) => Object.assign({ id, name, english_name: "", photo: "https://yt3.ggpht.com/" + id, group_raw: "", subscribers: 1200000, inactive: false, twitter: "" }, extra || {});
+	const pek = t("UCaaaaaaaaaaaaaaaaaaaaaa", "Usada Pekora Ch.", { english_name: "Usada Pekora" }), kro = t("UCbbbbbbbbbbbbbbbbbbbbbb", "Ouro Kronii Ch.", { english_name: "Ouro Kronii" });
+	const gigi = t("UCgigi0000000000000000", "Gigi <Murin>", { english_name: "Gigi Murin", group_raw: "English -Myth-" }), ex = t("UCalum0000000000000000", "Old <Talent>", { group_raw: "English -Myth-", inactive: true });
+	const links = [{ kind: "website", url: "https://hololivepro.com/" }, { kind: "x", url: "https://x.com/hololivetv" }, { kind: "youtube", url: "https://www.youtube.com/@hololive" }];
+	if (kind === "hololive") return { ok: true, org: "Hololive", company: { name: "hololive production", parent: "COVER Corp.", links, logo: "hololive.svg" }, flat: false, updated: now, loading: false, independent: false,
+		branches: [{ name: "hololive", note: "since 2026-09", links: [], groups: [{ name: "Gen 3", raw: ["3rd Generation (Fantasy)"], talents: [pek] }, { name: "Myth", raw: ["English -Myth-"], talents: [kro, gigi] }] },
+			{ name: "HOLOSTARS", note: "", links: [], groups: [{ name: "UPROAR!!", raw: ["HOLOSTARS UPROAR!!"], talents: [t("UChs1000000000000000000", "Hs One")] }] },
+			{ name: "HOLOSTARS English", note: "", links: [], groups: [{ name: "TEMPUS", raw: ["x"], talents: [t("UChs2000000000000000000", "Hs Two")] }] }],
+		official: [t("UCoff0000000000000000", "hololive English")], alumni: [ex] };
+	if (kind === "flat") return { ok: true, org: "VOMS", company: { name: "VOMS", parent: "", links: [], logo: null }, flat: true, updated: now, loading: false, independent: false,
+		branches: [{ name: "VOMS", note: "", links: [], groups: [{ name: "Project", raw: ["P"], talents: [t("UCvoms000000000000000", "Voms One")] }] }], official: [], alumni: [] };
+	if (kind === "indie") return { ok: true, org: "Independents", company: { name: "Independents", parent: "", links: [], logo: null }, flat: true, updated: now, loading: false, independent: true,
+		branches: [{ name: "Independents", note: "", links: [], groups: [{ name: "Requiem", raw: ["Requiem"], talents: [t("UCreq0000000000000000", "Req One")] }] }], official: [], alumni: [] };
+	if (kind === "loading") return { ok: true, org: "Hololive", company: { name: "Hololive", links: [] }, flat: true, loading: true, updated: 0, independent: false, branches: [], official: [], alumni: [] };
+	return { ok: false, org: "Hololive" };
+}

@@ -134,8 +134,9 @@ function groupedChannels(list) {
 		if (flip) groups.reverse();
 		return groups.map(x => {
 			const id = `${o.name.toLowerCase()}|${x.g ? x.g.key : ""}`, off = folded.has(id);
+			const pth = (x.g && (S.orgPaths[o.name] || {})[x.g.value]) || {};
 			const label = (o.name || "Other channels") + (x.g ? " \u00b7 " + x.g.label : "");
-			return `<section class="org-section tg-section ${off ? "folded" : ""}"><h3 class="tg-head"><button type="button" class="tg-btn" data-action="toggle-talent-group" data-id="${esc(id)}" aria-expanded="${off ? "false" : "true"}" title="${off ? "Show" : "Fold"} ${esc(label)}${x.g && x.g.label !== x.g.value ? ` (Holodex: ${esc(x.g.value)})` : ""}"><i class="fa fa-caret-${off ? "right" : "down"}"></i><span class="tg-name">${esc(label)}</span><small>${x.items.length}</small></button></h3>
+			return `<section class="org-section tg-section ${off ? "folded" : ""}"><h3 class="tg-head"><button type="button" class="tg-btn" data-action="toggle-talent-group" data-id="${esc(id)}" aria-expanded="${off ? "false" : "true"}" title="${off ? "Show" : "Fold"} ${esc(label)}${x.g && x.g.label !== x.g.value ? ` (Holodex: ${esc(x.g.value)})` : ""}"><i class="fa fa-caret-${off ? "right" : "down"}"></i><span class="tg-name">${esc(label)}</span><small>${x.items.length}</small></button>${o.name && x.g && typeof opGoAttrs === "function" ? `<button type="button" class="tg-open" ${opGoAttrs(o.name, pth.branch, pth.group || x.g.label)} title="Open the ${esc(pth.group || x.g.label)} page"><i class="fa fa-external-link"></i></button>` : ""}</h3>
 			${off ? "" : `<ul class="content-list channels rows">${x.items.map(c => channelItem(c)).join("")}</ul>`}</section>`;
 		}).join("");
 	}).join("");

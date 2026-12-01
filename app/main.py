@@ -61,6 +61,9 @@ class App(AccountsMixin, EventsMixin, NotifyMixin, TalentDataMixin, WindowMixin)
         self.holodex = Holodex(self.settings, self.log, self._on_tags)
         self.holodex.on_activity = lambda a: self.emit("holodex-activity", a)
         self.holodex.on_placeholders = self._on_placeholders
+        from core.sources.orgdir import OrgDir
+        # company / branch / group pages: every talent of an org (Holodex), wiki summaries
+        self.orgdir = OrgDir(self.settings, self.log, self.emit, self.holodex.tags, lambda: self.follows.all())
         from core.desktop.updates import UpdateWatch
         self.updates = UpdateWatch(self.emit, self.log)       # daily component update check
         from core.sources.vtwiki import VTWiki

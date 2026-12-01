@@ -4,6 +4,12 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.8.0 - 2026-12-01
+- **Company, branch and group pages.** On a talent's page the "company › group" label is now links: open the company (e.g. hololive production), its branch (hololive, HOLOSTARS, HOLOSTARS English) or the group (Myth, holoX, ReGLOSS...). Each page has the logo and banner, the official links, a short summary from the VTuber wiki, who of them is live or streaming soon, and **every talent** of it - not just the ones you follow - with a **Follow** button. Graduated talents are in a folded "Alumni" section at the bottom.
+- **Up to date with hololive's new structure**: the Japanese, Indonesian, English and DEV_IS branches merged into one "hololive" in September 2026 - units are listed like hololive's own site (Gen 0 ... ASOBI★MAWARI-TAI!); HOLOSTARS and HOLOSTARS English stay separate branches.
+- Works for every company your talents belong to (NIJISANJI, KAMITSUBAKI, Phase Connect, ...); independents get a page for their group (Requiem, Cosmia, ...). Needs the Holodex API key (Settings) for the full talent lists.
+- The Talents list's group headings link to the group's page too.
+
 ## 2.7.3 - 2026-12-01
 - **Fix: the in-app video could be grabbed and dragged around** inside the page (mpv's "drag the window" feature, which 2.7.1's click fix let through). Click-and-drag on the video does nothing now; the seek bar and volume still drag as before.
 

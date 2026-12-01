@@ -49,6 +49,19 @@ function tpDates(prof) {
 	return out.sort((a, b) => a.n - b.n);
 }
 
+// the "company › branch › group" chip: each part opens its page (js/orgpage.js); S.orgPaths maps Holodex's group
+// name to the branch / group as the app shows them, the raw names stand in until it is loaded
+function tpGroupLinks(g) {
+	const path = (S.orgPaths[g.org] || {})[g.value] || {};
+	const group = path.group || g.label, branch = path.branch || "";
+	const indie = /independent/i.test(g.org || "");
+	const parts = [];
+	if (g.org && !indie) parts.push(opCrumb(g.org, g.org));
+	if (branch && !indie) parts.push(opCrumb(branch, g.org, branch));
+	parts.push(g.org ? opCrumb(group, g.org, branch, group) : esc(group));
+	return parts.join(" › ");
+}
+
 function tpHeader(main, keys, d, name, f) {
 	const prof = d && d.profile;
 	const av = avatarFor(main, f.avatar);
@@ -66,7 +79,7 @@ function tpHeader(main, keys, d, name, f) {
 	const live = S.monitor.streams.find(s => keys.includes(s.channel_key) && s.status === "live");
 	if (live) S.itemIndex[live.key] = live;
 	const handle = f.handle || info.handle || "";
-	const org = g ? `<span class="tp-chip tp-group">${gl ? `<img class="group-logo ${gl.dark ? "dark" : ""}" src="${esc(gl.src)}" alt="">` : ""}${esc(g.org ? g.org + " › " : "")}${esc(g.label)}</span>` : "";
+	const org = g ? `<span class="tp-chip tp-group">${gl ? `<img class="group-logo ${gl.dark ? "dark" : ""}" src="${esc(gl.src)}" alt="">` : ""}${tpGroupLinks(g)}</span>` : "";
 	return `<header class="tp-head ${live ? "is-live" : ""}" data-context="channel" data-provider="${esc(f.provider || "")}" data-id="${esc(f.id || "")}" data-name="${esc(name)}" data-handle="${esc(f.handle || "")}">
 		<div class="tp-banner">${info.banner ? `<img src="${esc(info.banner)}" alt="" referrerpolicy="no-referrer">` : ""}</div>
 		<div class="tp-id">

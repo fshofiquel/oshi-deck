@@ -15,6 +15,23 @@ class VTuberApi:
         return self._app.vtwiki.twemoji(names)
 
 
+    # ---- company / branch / group pages (core/sources/orgdir.py)
+    def org_page(self, org):
+        """{ok, org, company{name,parent,links,logo}, branches[{name,note,links,groups[{name,raw,talents}]}],
+        official, alumni, flat, updated, loading, independent}; answers at once, refreshes in the background."""
+        return self._app.orgdir.page(org)
+
+
+    def org_summary(self, org, branch=None, group=None):
+        """{text, url} from the VTuber wiki, or None (fetched in the background; an "orgs" event follows)."""
+        return self._app.orgdir.summary(org, branch, group)
+
+
+    def org_paths(self):
+        """{org: {holodex group name: {branch, group}}} for the groups of the Holodex tag cache (no network)."""
+        return self._app.orgdir.paths()
+
+
     # ---- calendar / talent profiles (js/calendar.js)
     def calendar(self, start, end):
         return self._app.calendar(start, end)
