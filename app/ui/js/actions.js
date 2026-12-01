@@ -327,3 +327,9 @@ const ACTIONS = {
 	"quit-keep": () => api().win_quit(false),
 	"quit-close": () => api().win_quit(true),
 };
+
+// the title bar's activity button (app.js activityPopToggle)
+Object.assign(ACTIONS, {
+	"activity-pop": () => activityPopToggle(),
+	"activity-health": () => { activityPopToggle(false); go("settings", { tab: "general" }); },
+});

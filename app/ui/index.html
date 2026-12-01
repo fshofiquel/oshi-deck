@@ -14,6 +14,7 @@ for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css
 </head>
 <body class="accent-purple theme-black">
 <div id="top-progress" aria-hidden="true"><div></div></div>
+<div id="activity-pop" class="activity-pop hidden" role="dialog" aria-label="Background activity"></div>
 <div id="app">
 	<nav class="rail" id="rail" aria-label="Quick navigation">
 		<div class="rail-oshi" id="rail-oshi"></div>
@@ -62,6 +63,7 @@ for (const href of ["vendor/font-awesome/css/font-awesome.min.css", "css/app.css
 			</nav>
 			<div class="strip-gap"></div>
 			<nav class="buttons buttons-main">
+				<button type="button" class="btn-activity fa fa-tasks" id="btn-activity" data-action="activity-pop" title="Background activity" aria-label="Background activity" aria-expanded="false"></button>
 				<button type="button" class="btn-user btn-no-user btn-indicator fa fa-user" id="btn-user" data-action="goto" data-route="settings" data-tab="accounts">
 					<span class="indicator fa fa-bullhorn" id="user-indicator"></span>
 				</button>

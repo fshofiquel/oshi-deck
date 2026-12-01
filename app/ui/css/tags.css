@@ -80,3 +80,28 @@
 #hover-card .hover-org i.fa { opacity: .7; }
 #hover-card .hover-org b { font-weight: 600; color: #fff; }
 .org-section { margin-bottom: .6rem; }
+
+/* title bar: the activity button (pulses in the accent colour while background work runs) + its popup (app.js) */
+.title-bar button.btn-activity.busy { color: var(--accent); }
+.title-bar button.btn-activity.busy::before { animation: act-pulse 1.6s ease-in-out infinite; }
+@keyframes act-pulse { 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .title-bar button.btn-activity.busy::before { animation: none; } }
+.activity-pop { position: fixed; top: 44px; right: 120px; width: 340px; max-width: calc(100vw - 24px); max-height: 70vh; overflow-y: auto; z-index: 9990;
+	background: var(--surf-menu); border: 1px solid var(--border-7, #333); border-radius: var(--r-lg, 12px); box-shadow: 0 8px 28px rgba(0, 0, 0, .55); padding: 12px 14px; color: var(--text-alt); }
+.activity-pop .ap-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.activity-pop .ap-head b { font-weight: 700; }
+.activity-pop .ap-head b .fa { color: var(--accent); margin-right: 6px; }
+.activity-pop .ap-head span, .activity-pop .ap-foot { font-size: var(--fs-xs); color: var(--text-hint); }
+.activity-pop .ap-list { list-style: none; margin: 0; padding: 0; }
+.activity-pop .ap-list li { padding: 8px 0; border-top: 1px solid var(--sep); }
+.activity-pop .ap-list li:first-child { border-top: 0; }
+.activity-pop .ap-row { display: flex; justify-content: space-between; gap: 8px; font-size: var(--fs-sm); }
+.activity-pop .ap-row span { color: var(--text-hint); font-variant-numeric: tabular-nums; }
+.activity-pop .ap-bar { height: 4px; border-radius: 2px; background: var(--sep); margin: 6px 0 4px; overflow: hidden; }
+.activity-pop .ap-bar > div { height: 100%; background: var(--accent); border-radius: 2px; transition: width .4s ease; }
+.activity-pop .ap-bar.indet > div { animation: top-indet 1.4s ease-in-out infinite; }
+.activity-pop .ap-list p { margin: 0; font-size: var(--fs-xs); color: var(--text-hint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.activity-pop .ap-quiet { margin: 4px 0 8px; font-size: var(--fs-sm); color: var(--text-hint); }
+.activity-pop .ap-foot { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--sep); }
+.activity-pop .ap-foot a { color: var(--text-alt); cursor: pointer; font-weight: 600; }
+.activity-pop .ap-foot a:hover { color: #fff; }

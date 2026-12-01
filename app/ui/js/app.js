@@ -117,18 +117,26 @@ function updateChrome() {
 // Steady refreshes (a few channels at a time) don't count - only real catching up (under 80 % fresh).
 function bgJobs() {
 	const out = [], m = S.monitor || {};
+	const cnt = (d, t, what) => t ? `${d || 0} of ${t} ${what}` : "";
 	if (m.checking) {
 		const pct = Math.max(m.percent || 0, S.checkPct || 0);
 		S.checkPct = pct;
-		out.push({ name: "Checking followed channels", pct });
+		const steps = m.steps || [], i = steps.findIndex(x => x.state === "active"), cur = steps[i];
+		out.push({ name: "Checking followed channels", pct,
+			detail: cur ? `Step ${i + 1} of ${steps.length}: ${cur.label}${cur.total ? ` - ${cur.done}/${cur.total}` : ""}` : "Starting..." });
 	}
 	const h = S.holodex || {}, wa = S.wikiActivity;
-	if (h.enabled && (h.busy || h.action)) out.push({ name: "Loading Holodex tags", pct: h.total ? 100 * (h.looked_up || 0) / h.total : null });
-	if (wa && S.settings.org_frames !== false && (wa.busy || wa.action)) out.push({ name: "Loading oshi marks", pct: wa.total ? 100 * (wa.done || 0) / wa.total : null });
+	if (h.enabled && (h.busy || h.action)) out.push({ name: "Loading Holodex tags", pct: h.total ? 100 * (h.looked_up || 0) / h.total : null,
+		detail: h.action || cnt(h.looked_up, h.total, "channels") });
+	if (wa && S.settings.org_frames !== false && (wa.busy || wa.action)) out.push({ name: "Loading oshi marks", pct: wa.total ? 100 * (wa.done || 0) / wa.total : null,
+		detail: wa.action || cnt(wa.done, wa.total, "talents") });
 	const ms = (S.music && S.music.lib && S.music.lib.status) || {};
-	if (ms.busy && ms.channels_total) out.push({ name: "Collecting songs", pct: 100 * (ms.channels_done || 0) / ms.channels_total });
-	const catching = (a, name) => { if (a && a.total && a.done < a.total * 0.8 && a.enabled !== false) out.push({ name, pct: 100 * a.done / a.total }); };
-	if (S.tweets) { catching(S.tweets.pactivity, "Reading community posts"); catching(S.tweets.activity, "Reading tweets"); }
+	if (ms.busy && ms.channels_total) out.push({ name: "Collecting songs", pct: 100 * (ms.channels_done || 0) / ms.channels_total,
+		detail: cnt(ms.channels_done, ms.channels_total, "talents") + " (Music)" });
+	const catching = (a, name, what) => {
+		if (a && a.total && a.done < a.total * 0.8 && a.enabled !== false) out.push({ name, pct: 100 * a.done / a.total, detail: a.action || cnt(a.done, a.total, what) });
+	};
+	if (S.tweets) { catching(S.tweets.pactivity, "Reading community posts", "channels"); catching(S.tweets.activity, "Reading tweets", "accounts"); }
 	return out;
 }
 function topProgress() {
@@ -137,8 +145,57 @@ function topProgress() {
 	const jobs = bgJobs(), on = jobs.length > 0, top = jobs[0];
 	el.classList.toggle("on", on);
 	el.classList.toggle("indet", on && top.pct == null);
-	el.dataset.jobs = jobs.map(j => j.name).join(", ");          // what's running (for a tooltip later / tests)
+	el.dataset.jobs = jobs.map(j => j.name).join(", ");
 	if (el.firstElementChild) el.firstElementChild.style.width = (on ? (top.pct == null ? 30 : Math.max(Math.round(top.pct), 2)) : 100) + "%";
+	const btn = document.getElementById("btn-activity");
+	if (btn) {
+		btn.classList.toggle("busy", on);
+		btn.title = on ? "Background activity: " + jobs.map(j => j.name).join(", ") : "Background activity (nothing running)";
+	}
+	activityPopRefresh(jobs);
+}
+// the title bar's activity button: a popup with every running job, its progress and current step (the detailed
+// version of the thin top bar)
+function activityPopHtml(jobs) {
+	const m = S.monitor || {};
+	const rows = jobs.map(j => {
+		const pct = j.pct == null ? null : Math.max(0, Math.min(100, Math.round(j.pct)));
+		return `<li><div class="ap-row"><b>${esc(j.name)}</b><span>${pct == null ? "" : pct + "%"}</span></div>
+			<div class="ap-bar ${pct == null ? "indet" : ""}"><div style="width:${pct == null ? 30 : Math.max(pct, 2)}%"></div></div>
+			${j.detail ? `<p>${esc(j.detail)}</p>` : ""}</li>`;
+	}).join("");
+	const last = m.last_check ? `Last full check: ${esc(fmtDate(m.last_check, false))}` : "No full check yet";
+	return `<div class="ap-head"><b><i class="fa fa-tasks"></i> Background activity</b><span>${jobs.length ? `${jobs.length} running` : "Nothing running"}</span></div>
+		${rows ? `<ul class="ap-list">${rows}</ul>` : `<p class="ap-quiet">All caught up - the app checks again on its own.</p>`}
+		<div class="ap-foot"><span>${last}</span><a data-action="activity-health" tabindex="0">All background jobs (Health)</a></div>`;
+}
+function activityPopRefresh(jobs) {
+	const pop = document.getElementById("activity-pop");
+	if (!pop || pop.classList.contains("hidden")) return;
+	const html = activityPopHtml(jobs || bgJobs());
+	if (pop._html !== html) { pop.innerHTML = html; pop._html = html; }
+}
+function activityPopToggle(open) {
+	const pop = document.getElementById("activity-pop"), btn = document.getElementById("btn-activity");
+	if (!pop) return;
+	const show = open == null ? pop.classList.contains("hidden") : !!open;
+	pop.classList.toggle("hidden", !show);
+	if (btn) btn.setAttribute("aria-expanded", String(show));
+	if (show) { pop._html = ""; activityPopRefresh(); }
+}
+// its click actions are in actions.js (ACTIONS is defined there, after this file)
+if (typeof document !== "undefined" && document.addEventListener) {
+	// close on a click outside it, or Esc
+	document.addEventListener("click", e => {
+		const pop = document.getElementById("activity-pop");
+		if (!pop || pop.classList.contains("hidden") || !e.target.closest) return;
+		if (!e.target.closest("#activity-pop") && !e.target.closest("#btn-activity")) activityPopToggle(false);
+	});
+	// Esc closes the popup first - and only the popup (not a dialog / fullscreen behind it as well)
+	document.addEventListener("keydown", e => {
+		const pop = document.getElementById("activity-pop");
+		if (e.key === "Escape" && pop && !pop.classList.contains("hidden")) { activityPopToggle(false); e.stopImmediatePropagation(); }
+	});
 }
 
 function bindImages(root) {

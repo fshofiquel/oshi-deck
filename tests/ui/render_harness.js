@@ -215,6 +215,23 @@ code += `
 		ok("volume: one helper keeps every slider of a session in step", typeof npVolumeSync === "function" && (npVolumeSync("v1", 50, null), true));
 		S.sessions = keep;
 	}
+	// Home: upcoming times carry the day when it isn't today
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const day = n => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(21, 0, 0, 0); return Math.floor(d.getTime() / 1000); };
+		ok("Home dates: today = time only, tomorrow, weekday within a week, date after", homeWhen(day(0)) === hhmm(day(0)) && homeWhen(day(1)).startsWith("Tomorrow ")
+			&& !homeWhen(day(3)).startsWith("Tomorrow") && homeWhen(day(3)) !== hhmm(day(3)) && homeWhen(day(10)).includes(","));
+		ok("Home 'Next:' wording: at / tomorrow / on", homeNextWhen(day(0)).startsWith("at ") && homeNextWhen(day(1)).startsWith("tomorrow ") && homeNextWhen(day(4)).startsWith("on "));
+	}
+	// the activity popup (title bar button): every running job with its bar and step; escaped; quiet when idle
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const h = activityPopHtml([{ name: "Collecting songs", pct: 25, detail: "30 of 120 talents <b>" }, { name: "Loading Holodex tags", pct: null, detail: "" }]);
+		draw("activity popup", () => h);
+		ok("activity popup: a row per job with % and step (escaped), an unknown % = sliding bar", h.includes("Collecting songs") && h.includes("25%") && h.includes("30 of 120 talents &lt;b&gt;")
+			&& h.includes('class="ap-bar indet"') && h.includes("2 running") && h.includes('data-action="activity-health"'));
+		ok("activity popup: idle says so", activityPopHtml([]).includes("Nothing running") && activityPopHtml([]).includes("All caught up"));
+	}
 	// "Copy sign-in link" (Google sign-in in a browser with too many cookies -> private window)
 	{
 		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });

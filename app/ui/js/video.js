@@ -332,7 +332,7 @@ function vdCovered(box) {
 		const r = vdRect(el.getBoundingClientRect());
 		return r.width > 0 && r.height > 0 && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
 	};
-	const floats = [document.getElementById("hover-card"), ...document.querySelectorAll(".app-toast, .mb-queue")];
+	const floats = [document.getElementById("hover-card"), document.getElementById("activity-pop"), ...document.querySelectorAll(".app-toast, .mb-queue")].filter(el => el && !(el.classList && el.classList.contains("hidden")));
 	if (S.npGroup) floats.push(...document.querySelectorAll("#now-playing > *"));
 	return floats.some(hit);
 }

@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.6.3 - 2026-12-01
+- **Home: upcoming oshi streams show the day**, not just the time - "Next: Kanata tomorrow 9:00 PM", "on Sat 9:00 PM", "on Dec 12, 9:00 PM" (today's keep just the time) - on the big card, the oshi cards and members streams.
+- **Activity button** in the title bar (next to your account): it pulses while the app works in the background; click it for the details - every running job with its own progress bar and current step (e.g. "Collecting songs - 30 of 120 talents"), the last full check, and a link to Health. Click outside or Esc to close.
+
 ## 2.6.2 - 2026-12-01
 - **In-app video: mpv's own bar is gone** - your uosc player interface no longer draws its timeline / buttons inside the in-app video (the page has the controls). Your clip scripts still load; the separate mpv window is unchanged.
 - **Volume sliders**: 0-100 % (full slider = 100 %, like YouTube) instead of 0-130 %, and the bottom bar's slider and the video page's slider for the same video move together.

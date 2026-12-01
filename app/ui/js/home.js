@@ -62,6 +62,24 @@ function homeSince(ts) {
 	const clock = hhmm(ts);
 	return days === 0 ? "today " + clock : days === 1 ? "yesterday " + clock : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + " " + clock;
 }
+// when an upcoming stream starts: the time today; "Tomorrow 9:00 PM"; the weekday within a week ("Sat 9:00 PM");
+// after that the date ("Dec 12, 9:00 PM")
+function homeWhen(ts) {
+	if (!ts) return "";
+	const d = new Date(ts * 1000), t = new Date();
+	const days = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 86400000);
+	const clock = hhmm(ts);
+	if (days <= 0) return clock;
+	if (days === 1) return "Tomorrow " + clock;
+	if (days < 7) return d.toLocaleDateString(undefined, { weekday: "short" }) + " " + clock;
+	return d.toLocaleDateString(undefined, { month: "short", day: "numeric" }) + ", " + clock;
+}
+// "at 9:00 PM" / "tomorrow 9:00 PM" / "on Sat 9:00 PM" / "on Dec 12, 9:00 PM" (the big card's "Next:" line)
+function homeNextWhen(ts) {
+	const w = homeWhen(ts);
+	if (w === hhmm(ts)) return "at " + w;                  // today: just the clock (any locale's format)
+	return w.startsWith("Tomorrow") ? "tomorrow" + w.slice(8) : "on " + w;
+}
 function homeStreams() {
 	const blocked = Array.isArray(S.settings.blocked_channels) ? new Set(S.settings.blocked_channels.map(b => b && b.key)) : new Set();
 	const all = S.monitor.streams.filter(s => !blocked.has(s.channel_key));
@@ -123,13 +141,13 @@ function homeHero(all, oshiKeys) {
 		const nx = rows.filter(r => r.next).sort((a, b) => a.next.scheduled_at - b.next.scheduled_at)[0];
 		big = `<article class="hm-big idle"><div class="hm-bigin"><div class="hm-tags"><span class="hm-tag"><i class="fa fa-moon-o"></i> Quiet</span></div>
 			<h3 class="hm-bigtitle">None of your oshi is live right now</h3>
-			<div class="hm-bigsub">${nx ? `Next: ${esc((followOf(nx.k) || {}).name || nx.k)} at ${esc(hhmm(nx.next.scheduled_at))} (${esc(timeUntil(nx.next.scheduled_at))})` : "Nothing scheduled soon."}</div></div></article>`;
+			<div class="hm-bigsub">${nx ? `Next: ${esc((followOf(nx.k) || {}).name || nx.k)} ${esc(homeNextWhen(nx.next.scheduled_at))} (${esc(timeUntil(nx.next.scheduled_at))})` : "Nothing scheduled soon."}</div></div></article>`;
 	}
 	const rest = rows.filter(r => !top || r.k !== top.k).sort((a, b) => (a.live ? 0 : a.next ? 1 : 2) - (b.live ? 0 : b.next ? 1 : 2) || S.oshi[b.k] - S.oshi[a.k] || (a.next && b.next ? a.next.scheduled_at - b.next.scheduled_at : 0));
 	const shown = S.myday.allOshi ? rest : rest.slice(0, 4);
 	const card = r => {
 		const f = followOf(r.k) || {}, s = r.live;
-		const stat = s ? `<span class="hm-pill live">LIVE</span>` : r.next ? `<span class="hm-pill"><i class="fa fa-clock-o"></i> ${esc(hhmm(r.next.scheduled_at))}</span>` : `<span class="hm-pill quiet">Offline</span>`;
+		const stat = s ? `<span class="hm-pill live">LIVE</span>` : r.next ? `<span class="hm-pill"><i class="fa fa-clock-o"></i> ${esc(homeWhen(r.next.scheduled_at))}</span>` : `<span class="hm-pill quiet">Offline</span>`;
 		const sub = s ? s.title : r.next ? r.next.title : "Nothing scheduled";
 		return `<li class="hm-oshi ${s ? "is-live" : ""}" data-action="open-talent" data-key="${esc(r.k)}" tabindex="0">${homeAv(r.k, f.name, "hm-oav")}
 			<div class="hm-otext"><b>${esc(f.name || r.k)}</b><span title="${esc(sub || "")}">${esc(sub || "")}</span></div>${stat}</li>`;
@@ -184,7 +202,7 @@ function homeCard(it, seen) {
 		const s = it.s, live = s.status === "live";
 		return `<li class="hm-card video members-s" data-action="cal-launch" data-key="${esc(s.key)}" tabindex="0">${dot}
 			${s.thumbnail ? `<div class="hm-img"><img src="${esc(homeThumb(s.thumbnail))}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>` : ""}
-			<div class="hm-body"><div class="hm-kind green"><i class="fa fa-star"></i> Members stream${live ? ` <b class="hm-live sm">LIVE</b>` : ` <span>${esc(hhmm(s.scheduled_at))}</span>`}</div><h4>${esc(s.title || "")}</h4>
+			<div class="hm-body"><div class="hm-kind green"><i class="fa fa-star"></i> Members stream${live ? ` <b class="hm-live sm">LIVE</b>` : ` <span>${esc(homeWhen(s.scheduled_at))}</span>`}</div><h4>${esc(s.title || "")}</h4>
 				<div class="hm-by" data-action="open-talent" data-key="${esc(s.channel_key || "")}">${homeAv(s.channel_key || "", s.channel, "hm-sav", s.avatar)}<span>${esc(s.channel || "")}</span></div></div></li>`;
 	}
 	const p = it.p;
