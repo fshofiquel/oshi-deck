@@ -121,6 +121,8 @@ class App(AccountsMixin, EventsMixin, NotifyMixin, TalentDataMixin, WindowMixin)
         from core.desktop.gdrive import GDrive
         # backups of your follows / talents / settings: a local folder, and your Google Drive when signed in
         self.gdrive = GDrive(self.settings, self.log, on_signed_in=lambda st: self.emit("backup", self.backup_status()))
+        from core.sources.ytdata import YouTubeData
+        self.ytdata = YouTubeData(self.settings, self.log, on_signed_in=lambda st: self.emit("ytaccount", st))
         self.backup = Backup(self.settings, self.log, on_update=lambda st: self.emit("backup", self.backup_status()))
         self.backup.after_backup = lambda path: self.gdrive.upload(path) if self.gdrive.is_signed_in() else None
         from core.sources.otherlive import OtherLive
@@ -164,6 +166,10 @@ class App(AccountsMixin, EventsMixin, NotifyMixin, TalentDataMixin, WindowMixin)
         self.streams = StreamManager(self.settings, self._on_session, self.log, self.open_chat,
                                      self.cookies_path, self.innertube, self.progress)
         self.streams.other_cookies = lambda p: X_COOKIES if p == "x" else None
+        # the native panel mpv renders into on the in-app video page (the window is created later)
+        from core.playback.embed import VideoPanel
+        self.video_panel = VideoPanel(lambda: getattr(self.window, "native", None) if self.window else None, self.log)
+        self.streams.panel = self.video_panel
 
 
 def _wait_for_exit(pid, timeout_ms=60000):

@@ -105,6 +105,9 @@ def _defaults():
         "ytdlp_handover": True,
         "ytdlp_path": _first_existing(os.path.join(_OLD_SETUP, "yt-dlp.exe"), shutil.which("yt-dlp") or ""),
         "mark_watched": True,
+        # play inside the app's video page instead of a separate mpv window (YouTube videos / live streams)
+        "video_in_app": True,
+        "live_in_app": False,
         # %USERPROFILE%\cookies.txt is the one used with the yt-dlp handover; the copy in _OLD_SETUP is stale
         "cookies_path": _first_existing(os.path.join(os.path.expanduser("~"), "cookies.txt"),
                                         os.path.join(_OLD_SETUP, "cookies.txt")),

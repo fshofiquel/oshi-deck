@@ -158,6 +158,8 @@ class VodSession:
         self.vod = True
         self.ipc = True
         self.controls = False
+        self.embed = False             # plays inside the app's video page (panel handle in wid)
+        self.wid = None
 
     @property
     def ipc_name(self):
@@ -171,7 +173,8 @@ class VodSession:
         return {"id": self.id, "stream": self.stream, "quality": self.quality, "state": self.state,
                 "error": self.error, "warning": self.warning, "log": self.log[-300:], "started": self.started,
                 "vod": True, "pos": self.pos, "duration": self.duration, "available": [], "playing": None,
-                "paused": self.paused, "volume": self.volume, "muted": self.muted, "ipc": True, "controls": self.controls}
+                "paused": self.paused, "volume": self.volume, "muted": self.muted, "ipc": True, "controls": self.controls,
+                "embed": bool(self.embed)}
 
     def _log(self, line, level="info"):
         line = (line or "").rstrip()
@@ -235,6 +238,9 @@ class VodSession:
         title = " - ".join(x for x in (self.stream.get("channel"), self.stream.get("title")) if x)
         cmd = [mpv, self.stream["url"], "--force-window=immediate", f"--input-ipc-server={pipe}",
                f"--ytdl-format={vod_format(self.quality)}"]
+        if self.embed and self.wid:
+            from core.playback.embed import mpv_args
+            cmd += mpv_args(self.wid)
         if title:
             cmd.append(f"--force-media-title={title}")
         if start:

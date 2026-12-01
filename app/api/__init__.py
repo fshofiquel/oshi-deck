@@ -17,9 +17,11 @@ from api.settings import SettingsApi
 from api.updates import UpdatesApi
 from api.vtuber import VTuberApi
 from api.music import MusicApi
+from api.video import VideoApi
+from api.video_yt import YouTubeApi
 
 
-class Api(PagesApi, ChannelsApi, StreamsApi, CollabApi, WindowApi, SettingsApi, UpdatesApi, VTuberApi, MusicApi):
+class Api(PagesApi, ChannelsApi, StreamsApi, CollabApi, WindowApi, SettingsApi, UpdatesApi, VTuberApi, MusicApi, VideoApi, YouTubeApi):
     def __init__(self, app):
         self._app = app
 

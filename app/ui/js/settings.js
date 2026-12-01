@@ -19,7 +19,7 @@ const SETTINGS_LAYOUT = [
 	]],
 	["accounts", "Accounts & keys", [
 		["API keys", ["YouTube API key", "Holodex tags", "DeepL key"]],
-		["Sign-ins", ["YouTube sign-in", "cookies.txt", "X sign-in", "Google Drive"]],
+		["Sign-ins", ["YouTube sign-in", "cookies.txt", "X sign-in", "Google Drive", "YouTube (likes & comments)"]],
 	]],
 	["streaming", "Streaming", [
 		["Streamlink", ["Streamlink", "Default quality", "Before launching", "Retry", "Twitch streams", "Streaming dialog"]],

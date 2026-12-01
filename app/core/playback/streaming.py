@@ -205,6 +205,7 @@ class Session:
         self.paused = False
         self.controls = False          # True once mpv's IPC answered: the bar shows the controls
         self.ipc = False               # this session's player was started with an IPC pipe
+        self.embed = False             # plays inside the app's video page (extra_player_args has --wid)
         self._observer = None
 
     @property
@@ -222,7 +223,7 @@ class Session:
                 "error": self.error, "warning": self.warning, "log": self.log[-300:], "started": self.started,
                 "available": self.available, "playing": self.playing, "collab": self.collab,
                 "muted": self.muted, "volume": self.volume, "ipc": self.ipc, "controls": self.controls,
-                "paused": self.paused, "pos": self.pos, "duration": self.duration}
+                "paused": self.paused, "pos": self.pos, "duration": self.duration, "embed": bool(self.embed)}
 
     def _log(self, line, level="info"):
         line = line.rstrip()
@@ -613,8 +614,15 @@ class StreamManager:
         self.innertube = innertube
         self.progress = progress
         self.sessions = {}
+        self.panel = None                     # core.playback.embed.VideoPanel (set by the app)
+        self._launch_lock = threading.RLock()  # find / replace / register a session as one step (no two at once)
 
     def changed(self, session):
+        # an embedded session that ended / failed hides the panel - only while it's still THE session (an old one
+        # closed for a new video reports "ended" late; it must not hide the new video's panel)
+        if getattr(session, "embed", False) and session.state in ("ended", "error") \
+                and self.sessions.get(session.id) is session:
+            self._hide_panel()
         try:
             self._on_change(session.to_dict())
         except Exception:
@@ -640,10 +648,43 @@ class StreamManager:
                 return sess
         return None
 
-    def launch(self, stream, quality=None, start_at=None, setup=None):
-        existing = self.find(stream.get("key"))
-        if existing:
-            return existing.to_dict()
+    def _hide_panel(self):
+        try:
+            if self.panel:
+                self.panel.hide()
+        except Exception:
+            pass
+
+    def wants_embed(self, stream):
+        """The settings' answer for a stream: YouTube videos -> video_in_app, YouTube live -> live_in_app;
+        Twitch and everything else never play inside the app."""
+        if stream.get("provider", "youtube") != "youtube":
+            return False
+        if stream.get("status") == "video":
+            return bool(self.settings.get("video_in_app", True))
+        return bool(self.settings.get("live_in_app", False))
+
+    def launch(self, stream, quality=None, start_at=None, setup=None, embed=None):
+        """embed: True / False, or None = what the settings say (collab / multiview pass False)."""
+        if embed is None:
+            embed = self.wants_embed(stream)
+        wid = None
+        if embed:
+            # the panel's window first, outside the lock: it waits for the window's UI thread once
+            try:
+                wid = self.panel.hwnd() if self.panel else None
+            except Exception:
+                wid = None
+        with self._launch_lock:
+            existing = self.find(stream.get("key"))
+            if existing:
+                return existing.to_dict()
+            sess = self._new_session(stream, quality, start_at, wid, setup)
+        sess.start()
+        return sess.to_dict()
+
+    def _new_session(self, stream, quality, start_at, wid, setup):
+        """Under the launch lock: replace finished / other embedded sessions, make + register the new one."""
         # a finished/failed earlier session of the same stream is replaced, not stacked
         for sid, old in list(self.sessions.items()):
             if old.stream.get("key") == stream.get("key") and old.state in ("ended", "error"):
@@ -654,17 +695,28 @@ class StreamManager:
             sess = VodSession(self, stream, q, start_at)
         else:
             sess = Session(self, stream, q)
+        if wid:
+            for sid, old in list(self.sessions.items()):     # one embedded player at a time
+                if getattr(old, "embed", False):
+                    self.close(sid)
+            sess.embed = True
+            if getattr(sess, "vod", False):
+                sess.wid = wid
+            else:
+                from core.playback.embed import mpv_args
+                sess.extra_player_args = " ".join(mpv_args(wid))
         if setup:
             setup(sess)                    # e.g. collab options, before the session starts
         self.sessions[sess.id] = sess
         self.changed(sess)
-        sess.start()
-        return sess.to_dict()
+        return sess
 
     def close(self, sid):
         sess = self.sessions.pop(sid, None)
         if sess:
             sess.abort()
+            if getattr(sess, "embed", False):
+                self._hide_panel()
             self._on_change({"id": sid, "removed": True})
         return True
 
@@ -673,8 +725,10 @@ class StreamManager:
         if not sess:
             return None
         sess.abort()
+        if getattr(sess, "embed", False):
+            self._hide_panel()
         self._on_change({"id": sid, "removed": True})
-        return self.launch(sess.stream, sess.quality, 0 if from_start else None)
+        return self.launch(sess.stream, sess.quality, 0 if from_start else None, embed=bool(getattr(sess, "embed", False)))
 
     def confirm(self, sid, quality, make_default=False, open_chat=None):
         """Launch dialog: start the stream in the chosen quality (and with or without chat)."""

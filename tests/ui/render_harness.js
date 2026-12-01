@@ -870,6 +870,93 @@ code += `
 		ok("music bar: updateMusicBar runs on the stand-in DOM", (() => { try { updateMusicBar(); return true; } catch (e) { return false; } })());
 		m.lib = keep.lib; m.st = keep.st; m.pl = keep.pl; m.byId = keep.byId; m.q = keep.q; m.talent = keep.talent; S.route = keep.route; S.oshi = keep.oshi;
 	}
+	// In-app video page (js/video.js): VOD / live, signed in / not, comments + replies (escaped), disabled comments, the mini player, the toggles
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const keep = { sessions: S.sessions, video: S.video, route: S.route, oshi: S.oshi, draft: S.draft, tpc: S.tpVideos.cache };
+		const A = "youtube:UCaaaaaaaaaaaaaaaaaaaaaa";
+		const stream = (extra) => Object.assign({ key: "youtube:vdvid1", provider: "youtube", status: "video", video_id: "vdvid1", channel_key: A, channel_id: "UCaaaaaaaaaaaaaaaaaaaaaa", channel: "Pekora <b>Ch.</b>", title: "Castle <i>walls</i>", url: "https://www.youtube.com/watch?v=vdvid1", thumbnail: "https://i.ytimg.com/vi/vdvid1/mq.jpg" }, extra || {});
+		const sess = (extra, st) => Object.assign({ id: "vd1", state: "watching", embed: true, vod: true, quality: "best", stream: stream(st), pos: 75, duration: 6730, paused: false, volume: 80, muted: false, log: [] }, extra || {});
+		const fresh = (extra) => Object.assign({ sid: "vd1", vid: "vdvid1", seen: {}, auto: {}, acct: { signed_in: true, configured: true, error: "" }, acctAsked: true,
+			info: { ok: true, title: "Castle <i>walls</i> (details)", description: "Walls done at 22:40 and 1:02:15!\\nSee https://example.com/a?b=1, <b>ok</b> 99:99", published: now - 2 * 86400, views: 412000, likes: 48000, comments: 1284, channel: "Pekora <b>Ch.</b>", subscribers: 2600000, rating: "like" },
+			infoState: "ok", cm: { order: "relevance", items: [], next: null, loading: false, err: "", done: true }, rep: {}, draft: {}, descOpen: false, tab: "", fs: false, reply: null, posting: false, rating: "like", likeBusy: false, err: "" }, extra || {});
+		const cm = (id, extra) => Object.assign({ id, author: "<b>Mallory</b>", author_avatar: "", text: "at 1:02:15 <script>x()</script> wow", likes: 2100, published: now - 86400, reply_count: 2 }, extra || {});
+		const page = () => { S.route = { name: "video", params: { sid: "vd1" } }; return drawPage("video", S.route.params); };
+		S.oshi = { [A]: 3 };
+		S.sessions = { vd1: sess() };
+		S.tpVideos.cache = { "UCaaaaaaaaaaaaaaaaaaaaaa|videos": { loading: false, ok: true, continuation: null, items: [
+			{ video_id: "vdvid1", title: "same one", channel: "Pekora", thumbnail: "", duration_text: "1:52:10" },
+			{ video_id: "more1", title: "Karaoke <b>peko</b>", channel: "Pekora", thumbnail: "https://i.ytimg.com/vi/more1/mq.jpg", duration_text: "2:01:44", published_text: "4 days ago" }] } };
+		S.video = fresh({ cm: { order: "relevance", items: [cm("c1"), cm("c2", { reply_count: 0, text: "plain" })], next: "tok", loading: false, err: "", done: true },
+			rep: { c1: { open: true, items: [{ id: "c1r1", author: "<i>Reply guy</i>", text: "reply <b>text</b>", likes: 3, published: now - 100, reply_count: 0 }], next: null, loading: false, err: "", done: true } } });
+		let h = "";
+		draw("video page signed in", () => (h = page()));
+		ok("video page: title (details), channel + oshi stars + stats, escaped", h.includes("Castle &lt;i&gt;walls&lt;/i&gt; (details)") && h.includes("Pekora &lt;b&gt;Ch.&lt;/b&gt;") && h.includes("oshi-stars") && h.includes("2,600,000 subscribers") && h.includes("412,000 views") && h.includes("2 days ago") && !h.includes("<i>walls"));
+		ok("video page: player box + controls (pause, volume, seek with time, mini player, full screen)", h.includes('id="vd-box"') && h.includes('data-action="np-pause"') && h.includes("fa-pause") && h.includes('class="np-volume vd-vol"') && h.includes('class="np-seek vd-seek"') && h.includes('max="6730"') && h.includes('value="75"') && h.includes("1:15") && h.includes("1:52:10") && h.includes('data-action="vd-mini"') && h.includes('data-action="vd-fs"'));
+		ok("video page: Like on with count, Chat replay, Open on YouTube", h.includes('class="vd-like on"') && h.includes("48K") && h.includes('data-action="vd-chat"') && h.includes("Chat replay") && h.includes('data-action="vd-yt"'));
+		ok("video page: description folded, timestamps seek, links open-url, text escaped", h.includes('class="vd-desc ') && !h.includes("vd-desc open") && h.includes('data-action="vd-seek" data-t="1360"') && h.includes('data-t="3735"') && h.includes('data-url="https://example.com/a?b=1"') && h.includes("&lt;b&gt;ok&lt;/b&gt;") && h.includes("99:99") && !h.includes('data-t="5999"') && h.includes("...more"));
+		ok("video page: comments - count, Top / Newest, add box, names and text escaped, timestamp in a comment seeks", h.includes("1,284 comments") && h.includes('data-order="relevance"') && h.includes('data-order="time"') && h.includes('data-vd-draft="new"') && h.includes("&lt;b&gt;Mallory&lt;/b&gt;") && !h.includes("<b>Mallory") && h.includes("&lt;script&gt;x()") && !h.includes("<script>x()") && h.includes("2.1K") && h.includes("1 day ago"));
+		ok("video page: replies - count toggle, the opened ones (escaped), Reply link, Load more", h.includes("2 replies") && h.includes('data-action="vd-replies" data-id="c1"') && h.includes("&lt;i&gt;Reply guy&lt;/i&gt;") && h.includes("reply &lt;b&gt;text&lt;/b&gt;") && h.includes('data-action="vd-reply-open" data-id="c1"') && h.includes('data-action="vd-cm-more"') && !h.includes('data-action="vd-replies" data-id="c2"'));
+		ok("video page: right column - tabs, More from the talent (not the playing video, plays on click, escaped)", h.includes("vd-tab on") && h.includes("More from Pekora Ch.") && h.includes('data-action="tp-play" data-vid="more1"') && h.includes("Karaoke &lt;b&gt;peko") && !h.includes('data-vid="vdvid1"') && h.includes("2:01:44") && h.includes('data-action="vd-tab" data-tab="chat"'));
+		ok("video page: clickable rows are keyboard-reachable", (h.match(/class="vd-it" tabindex="0"/g) || []).length === 1 && h.includes('role="tab" tabindex="0"'));
+		S.video.descOpen = true; S.video.reply = "c2"; S.video.draft["r:c2"] = "my <b>reply</b>"; S.video.tab = "chat";
+		h = page();
+		ok("video page: description opened, reply box with its draft, Chat replay tab with the button", h.includes("vd-desc open") && h.includes("Show less") && h.includes('data-vd-draft="r:c2"') && h.includes("my &lt;b&gt;reply&lt;/b&gt;") && h.includes('data-action="vd-reply-send" data-id="c2"') && h.includes("Open the chat replay") && !h.includes('data-vid="more1"'));
+		// not signed in: details from what we have, a hint to Settings > Accounts, no comments, Like points to sign-in
+		S.video = fresh({ acct: { signed_in: false, configured: true, error: "" }, rating: "", info: null, infoState: "error" });
+		draw("video page not signed in", () => (h = page()));
+		ok("video page not signed in: stream's own title / channel, hint linking to Settings > Accounts, no comment box, Like asks to sign in", h.includes("Castle &lt;i&gt;walls&lt;/i&gt;") && h.includes("Sign in with Google") && h.includes('data-route="settings" data-tab="accounts"') && !h.includes("data-vd-draft") && h.includes("Sign in with Google (Settings") && !h.includes("vd-like on"));
+		S.video = fresh({ acct: { signed_in: false, configured: false, error: "" }, info: null, infoState: "error" });
+		ok("video page not set up: says to set the sign-in up first", page().includes("set up the YouTube sign-in first"));
+		S.video = fresh({ acct: null, info: null, infoState: "loading" });
+		draw("video page account unknown yet", () => page());
+		// comments disabled / empty / loading
+		S.video = fresh({ cm: { order: "relevance", items: [], next: null, loading: false, err: "Comments are turned off for this <b>video</b>.", done: true } });
+		draw("video page comments disabled", () => (h = page()));
+		ok("video page: comments disabled -> the message (escaped), no add box", h.includes("Comments are turned off for this &lt;b&gt;video&lt;/b&gt;.") && !h.includes("data-vd-draft"));
+		S.video = fresh({ cm: { order: "time", items: [], next: null, loading: false, err: "", done: true } });
+		ok("video page: no comments yet, Newest picked", page().includes("No comments yet.") && /tw-chip on" data-action="vd-order" data-order="time"/.test(page()));
+		S.video = fresh({ cm: { order: "relevance", items: [], next: null, loading: true, err: "", done: false } });
+		draw("video page comments loading", () => page());
+		// live variant: chat tab first, no seek bar, LIVE marks
+		S.sessions = { vd1: sess({ vod: false, duration: null, pos: null }, { status: "live", key: "youtube:vdlive", video_id: "vdlive" }) };
+		S.video = fresh({ vid: "vdlive", info: { ok: true, title: "Live <b>now</b>", description: "", published: now - 600, views: 5321, likes: 90, comments: 12, channel: "Pekora" }, rating: "" });
+		draw("video page live", () => (h = page()));
+		ok("video page live: LIVE badge, no seek bar, Live chat tab first, watching count", h.includes("vd-live") && h.includes("np-livemark") && !h.includes("np-seek") && h.includes("Live chat") && h.includes("The live chat opens in its own window") && h.includes("5,321 watching") && h.includes("Live &lt;b&gt;now&lt;/b&gt;"));
+		// session states + no session
+		S.video = fresh(); S.sessions = { vd1: sess({ state: "error", error: { kind: "internal", message: "mpv <b>died</b>" } }) };
+		draw("video page error", () => (h = page()));
+		ok("video page error: message escaped, Try again + Open on YouTube", h.includes("Couldn't play it in the app") && h.includes("mpv &lt;b&gt;died&lt;/b&gt;") && h.includes('data-action="vd-retry"') && h.includes('data-action="vd-yt"'));
+		S.sessions = { vd1: sess({ state: "ended" }) };
+		ok("video page ended: Replay button instead of pause", page().includes('data-action="vd-replay"') && !page().includes('data-action="np-pause"'));
+		S.sessions = { vd1: sess({ state: "launching" }) };
+		ok("video page launching: Starting the player", page().includes("Starting the player..."));
+		S.sessions = {}; S.video = fresh({ vid: "vdvid1" });
+		S.route = { name: "video", params: { key: "youtube:vdvid1" } };
+		draw("video page closed player (key)", () => drawPage("video", S.route.params));
+		ok("video page closed: Play again", drawPage("video", S.route.params).includes('data-action="vd-reopen"'));
+		draw("video page without anything", () => drawPage("video", {}));
+		// the panel: what is reported for the box (pure), and the mini player's frame
+		const box = { left: 100, top: 80, right: 740, bottom: 440, width: 640, height: 360 }, area = { left: 60, top: 40, right: 1260, bottom: 700 };
+		const pl = vdPayload(box, area, false, 1.5);
+		ok("video rect: CSS px + dpr, visible when it fits the content area", pl.x === 100 && pl.y === 80 && pl.w === 640 && pl.h === 360 && pl.dpr === 1.5 && pl.visible === true);
+		ok("video rect: hidden while a modal / menu is open, when scrolled partly out, or when under a bottom bar", vdPayload(box, area, true, 1).visible === false && vdPayload({ left: 100, top: 10, right: 740, bottom: 370 }, area, false, 1).visible === false && vdPayload(box, { left: 60, top: 40, right: 1260, bottom: 400 }, false, 1).visible === false);
+		ok("video rect: the 320x180 mini box", vdPayload({ left: 924, top: 500, right: 1244, bottom: 680 }, { left: 0, top: 0, right: 1280, bottom: 720 }, false, 1).visible === true);
+		S.sessions = { vd1: sess() };
+		vdMini(S.sessions.vd1, 600);
+		const mh = document.getElementById("vd-mini").innerHTML;
+		ok("mini player: bar with the title (escaped), click-to-return, x, and the 320x180 hole", mh.includes('data-action="vd-return"') && mh.includes('data-action="vd-close"') && mh.includes("Castle &lt;i&gt;walls") && mh.includes('class="vm-hole"') && mh.includes('title="Stop and close"'));
+		document.getElementById("vd-mini").innerHTML = "";
+		// Settings > Player: the two toggles (video_in_app on by default, live_in_app off)
+		S.draft = Object.assign({}, S.draft); delete S.draft.video_in_app; delete S.draft.live_in_app;
+		S.route = { name: "settings", params: { tab: "player" } };
+		draw("settings player (video page toggles)", () => (h = drawPage("settings", { tab: "player" })));
+		ok("settings: Videos in the app (on without a saved value) + Live streams in the app (off)", /checked" data-action="toggle-setting" data-key="video_in_app"/.test(h) && /check-box " data-action="toggle-setting" data-key="live_in_app"/.test(h) && h.includes("Videos in the app") && h.includes("Live streams in the app") && !("video_in_app" in S.draft));
+		S.draft = Object.assign({}, S.draft, { video_in_app: false, live_in_app: true }); h = drawPage("settings", { tab: "player" });
+		ok("settings: saved values show (videos off, live on)", /check-box " data-action="toggle-setting" data-key="video_in_app"/.test(h) && /checked" data-action="toggle-setting" data-key="live_in_app"/.test(h));
+		ok("video: comment / timestamp helpers", vdRich("a 5:07 b").includes('data-t="307"') && !vdRich("12:99").includes("vd-ts") && vdRich("<x>\\n&").includes("&lt;x&gt;<br>&amp;"));
+		S.sessions = keep.sessions; S.video = keep.video; S.route = keep.route; S.oshi = keep.oshi; S.draft = keep.draft; S.tpVideos.cache = keep.tpc;
+	}
 	// pieces drawn outside the routes
 	for (const s of S.monitor.streams) draw("stream card " + s.key, () => streamItem(s));
 	if (typeof hoverTalentHtml === "function") draw("hover talent", () => hoverTalentHtml("youtube:UCaaaaaaaaaaaaaaaaaaaaaa", S.profiles && S.profiles["youtube:UCaaaaaaaaaaaaaaaaaaaaaa"]));

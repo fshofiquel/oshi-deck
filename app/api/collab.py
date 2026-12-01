@@ -46,7 +46,7 @@ class CollabApi:
         for st in streams:
             if a.streams.find(st.get("key")):
                 continue                                     # already playing
-            new_sids.append(a.streams.launch(st, quality, setup=setup)["id"])
+            new_sids.append(a.streams.launch(st, quality, setup=setup, embed=False)["id"])
         for x in existing:
             setup(x)
             x.change_quality(x.quality)                      # restart its player with the collab options

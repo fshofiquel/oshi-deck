@@ -1,0 +1,238 @@
+"""The in-app video page's native host: one WinForms Panel inside the app's window that mpv renders into
+(`--wid=<panel handle>`), so a video plays inside the page instead of a separate window.
+
+The page sends the rect of its player box (CSS px) while it scrolls / resizes; this moves the panel to match.
+Rect calls are coalesced (the latest wins, applied at most ~60 times a second) on a small worker thread, so the
+caller (a pywebview API call) never waits for the UI thread. WinForms is only imported inside _WinFormsHost,
+so tests can hand in a fake host.
+
+Airspace: HTML can't be drawn over the panel; the page hides it (visible=False) while a modal / menu would overlap.
+mpv's own fullscreen doesn't apply with --wid, so "fullscreen" = the panel covers the whole client area.
+"""
+import math
+import threading
+import time
+
+MIN_INTERVAL = 1 / 60           # at most this many rect updates per second reach the window
+
+
+def mpv_args(hwnd):
+    """The mpv arguments of an embedded player (the page has its own controls)."""
+    # input off: the panel is disabled (see create) so mpv never takes the keyboard - Esc etc. stay with the page
+    return [f"--wid={int(hwnd)}", "--keep-open=yes", "--force-window=yes", "--no-border", "--osc=no",
+            "--input-vo-keyboard=no", "--input-cursor=no"]
+
+
+def css_to_device(x, y, w, h, dpr):
+    """CSS px from the page -> device px in the form's client area, rounded, at least 1 px wide / high."""
+    try:
+        k = float(dpr)
+    except (TypeError, ValueError):
+        k = 1.0
+    if k <= 0 or k != k:                        # zero, negative or NaN
+        k = 1.0
+
+    def r(v):
+        return int(math.floor(float(v) * k + 0.5))
+
+    return r(x), r(y), max(1, r(w)), max(1, r(h))
+
+
+class _WinFormsHost:
+    """The real thing (pythonnet). Every method runs on the UI thread through invoke()."""
+
+    def invoke(self, form, fn):
+        if not form.InvokeRequired:         # already on the UI thread: Invoke would wait on itself
+            fn()
+            return
+        from System import Action
+        form.Invoke(Action(fn))
+
+    def create(self, form):
+        from System.Drawing import Color
+        from System.Windows.Forms import Panel
+        p = Panel()
+        p.BackColor = Color.Black
+        p.Visible = False
+        p.Enabled = False        # a disabled panel (and mpv's window inside it) never gets focus / clicks: keys stay with the page
+        form.Controls.Add(p)
+        p.BringToFront()
+        return p
+
+    def handle(self, panel):
+        return int(panel.Handle.ToInt64())
+
+    def client_size(self, form):
+        cs = form.ClientSize
+        return int(cs.Width), int(cs.Height)
+
+    def set_bounds(self, panel, x, y, w, h):
+        from System.Drawing import Rectangle
+        panel.Bounds = Rectangle(x, y, w, h)
+
+    def set_fill(self, panel, on):
+        """Fullscreen: docked to fill the window, so it follows every resize by itself."""
+        from System.Windows.Forms import DockStyle
+        panel.Dock = DockStyle.Fill if on else getattr(DockStyle, "None")     # "None" is a Python keyword
+        if on:
+            panel.BringToFront()
+
+    def set_visible(self, panel, visible):
+        panel.Visible = bool(visible)
+        if visible:
+            panel.BringToFront()
+
+
+class VideoPanel:
+    def __init__(self, form_getter, log=None, host=None, min_interval=MIN_INTERVAL):
+        self._form_getter = form_getter       # fn -> the WinForms Form, or None while there is no window yet
+        self._log = log or (lambda *a, **k: None)
+        self._host = host or _WinFormsHost()
+        self._min_interval = min_interval
+        self._panel = None
+        self._hwnd = None
+        self._lock = threading.RLock()
+        self._cv = threading.Condition(self._lock)
+        self._rect = None                     # last page rect, device px (x, y, w, h)
+        self._visible = False
+        self._full = False
+        self._applied = None                  # what the window shows now
+        self._dirty = False
+        self._busy = False
+        self._worker = None
+
+    # ---- the page's side (cheap, never wait for the UI thread)
+    def show(self, x, y, w, h, dpr=1.0):
+        """Put the panel at the page rect (CSS px) and show it. Nothing changed -> nothing happens."""
+        try:
+            rect = css_to_device(x, y, w, h, dpr)
+        except (TypeError, ValueError):
+            return False
+        with self._lock:
+            if rect == self._rect and self._visible:
+                return False
+            self._rect, self._visible = rect, True
+            self._poke()
+        return True
+
+    def hide(self):
+        with self._lock:
+            if not self._visible and not self._full:
+                return False
+            self._visible = False
+            self._full = False
+            self._poke()
+        return True
+
+    def fullscreen(self, on):
+        """The panel covers the whole client area; off -> back to the last page rect."""
+        on = bool(on)
+        with self._lock:
+            if on == self._full:
+                return False
+            self._full = on
+            if on:
+                self._visible = True
+            self._poke()
+        return True
+
+    def wait_idle(self, timeout=2.0):
+        """Block until everything asked for is on screen (tests, and callers that must be sure)."""
+        with self._cv:
+            return self._cv.wait_for(lambda: not self._dirty and not self._busy, timeout)
+
+    def hwnd(self):
+        """The panel's window handle for mpv's --wid (created on first use); None when it can't be made."""
+        with self._lock:
+            if self._hwnd:
+                return self._hwnd
+        form = self._form_getter()
+        if form is None:
+            return None
+        box = {}
+
+        def make():
+            box["p"] = self._ensure_panel(form)
+        try:
+            self._host.invoke(form, make)
+        except Exception as e:
+            self._log("app", "warning", f"Video panel: {e}")
+            return None
+        return self._hwnd
+
+    # ---- internals
+    def _poke(self):
+        self._dirty = True
+        if self._worker is None or not self._worker.is_alive():
+            self._worker = threading.Thread(target=self._loop, name="video-panel", daemon=True)
+            self._worker.start()
+        self._cv.notify_all()
+
+    def _want(self):
+        if not self._visible:
+            return ("hidden",)
+        if self._full:
+            return ("full",)
+        return ("rect",) + tuple(self._rect)
+
+    def _ensure_panel(self, form):
+        """On the UI thread."""
+        if self._panel is None:
+            self._panel = self._host.create(form)
+            self._hwnd = self._host.handle(self._panel)
+        return self._panel
+
+    def _loop(self):
+        while True:
+            with self._cv:
+                if not self._dirty:
+                    # nothing to do: leave; _poke starts a new worker when needed
+                    self._worker = None
+                    self._cv.notify_all()
+                    return
+                self._dirty = False
+                self._busy = True
+                want = self._want()
+            try:
+                self._apply(want)
+            except Exception as e:
+                self._log("app", "warning", f"Video panel: {e}")
+            finally:
+                with self._cv:
+                    self._busy = False
+                    self._cv.notify_all()
+            if self._min_interval:
+                time.sleep(self._min_interval)
+
+    def _apply(self, want):
+        if want == self._applied:
+            return
+        form = self._form_getter()
+        if form is None:
+            return
+        host = self._host
+
+        def run():
+            if want[0] == "hidden":
+                if self._panel is not None:
+                    host.set_visible(self._panel, False)
+                return
+            self._place(host, form, self._ensure_panel(form), want)
+        host.invoke(form, run)
+        self._applied = want
+
+    @staticmethod
+    def _place(host, form, panel, want):
+        """On the UI thread: fullscreen (docked - follows window resizes) or the page rect, then shown."""
+        fill = getattr(host, "set_fill", None)
+        if want[0] == "full":
+            if fill:
+                fill(panel, True)
+            else:
+                w, h = host.client_size(form)
+                host.set_bounds(panel, 0, 0, max(1, w), max(1, h))
+        else:
+            if fill:
+                fill(panel, False)
+            host.set_bounds(panel, *want[1:])
+        host.set_visible(panel, True)

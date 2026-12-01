@@ -9,16 +9,17 @@ from core.sources import youtube
 class StreamsApi:
 
     # ---- streaming
-    def launch(self, stream, quality=None, start_at=None):
+    def launch(self, stream, quality=None, start_at=None, embed=None):
         """Live streams through Streamlink; past videos in mpv (core/playback/player.py); events, announced
-        streams and Twitch (per setting) open in the browser."""
+        streams and Twitch (per setting) open in the browser. embed: None = per settings (in-app video page),
+        False = the separate player window (the video page's fallback)."""
         a = self._app
         if a.opens_in_browser(stream):
             webbrowser.open(stream["url"])
             return None
         # a quality picked in the right-click menu: start in it, don't ask again
         setup = (lambda sess: setattr(sess, "skip_choose", True)) if quality else None
-        return a.streams.launch(stream, quality, start_at, setup=setup)
+        return a.streams.launch(stream, quality, start_at, setup=setup, embed=embed)
 
 
     def open_livetl_settings(self):

@@ -4,6 +4,13 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.6.0 - 2026-12-01
+- **Videos play inside the app**: clicking a video or past stream opens its own page - your mpv draws the video right in the page (same quality, cookies, watch progress and controls as before), with the title, channel, description, **likes and comments** below and **More from <talent>** / **Chat replay** on the right. Timestamps in the description and comments jump to that moment.
+- **Mini player**: leave the page and the video keeps playing in a small box in the bottom-right corner - click its title to go back, x to stop. **Fullscreen** fills the window (Esc to leave).
+- **Like and comment** through YouTube's official API with your own Google sign-in - the same Google project as the Drive backups, plus one step: turn on "YouTube Data API v3" there. Settings > Accounts > YouTube (likes & comments).
+- Settings > Player: **Open videos in the app** (on) and **Open live streams in the app too** (off - live streams keep their own window and docked chat). If the in-app player can't be used, the page offers the separate window.
+- Behind the scenes: Drive backups and YouTube share one Google sign-in implementation (separate sign-ins and token files, as before).
+
 ## 2.5.2 - 2026-11-30
 - **The thin bar at the top shows all background work**, on every page: the channel check, Holodex tags, oshi marks, the music library's first fill, and Posts / tweets when they're catching up (e.g. after the app was closed a while) - not their small steady refreshes. Work without a known % shows as a sliding stripe.
 - **New posts show up right away**: Home's Today feed now reloads when a new community post / tweet arrives (it used to wait until you opened Posts).
