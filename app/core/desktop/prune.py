@@ -88,6 +88,7 @@ def owners(app):
         ("vtwiki.json", app.vtwiki.drop_channels),
         ("talentlogos.json", app.talentlogos.drop_channels),
         ("langs.json", LANGS.drop_channels),
+        ("songs.json", app.songs.drop_channels),
         # only entries looked up because you followed them; guests / hosts stay
         ("holodex.json", lambda keys, before: app.holodex.drop_channels(
             _holodex_ids(keys), only=lambda e: bool(e.get("tracked")), before=before)),

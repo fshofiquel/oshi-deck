@@ -15,7 +15,7 @@ class EventsMixin:
     # ------------------------------------------------------------ events
     # these only matter in their latest version: a newer one replaces a queued older one
     _EV_LATEST = {"monitor", "news", "uploads", "monitor-progress", "tags", "talents", "spaces", "backup", "tweets-activity",
-                  "posts-activity"}
+                  "posts-activity", "music", "music-library"}
     EV_TIMEOUT = 15
 
     def emit(self, name, data):

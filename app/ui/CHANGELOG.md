@@ -4,6 +4,14 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.5.0 - 2026-11-30
+- **Music** (new, in the menu under Talents): the songs your talents sang in their karaoke and singing streams, from Holodex's setlists - each song plays just its part of the stream, audio only, in the background (a hidden player - no window).
+- The Music page: **Oshi radio** (an endless shuffle of your oshi's songs - more stars, more often), **New setlists** (karaoke streams with their songs; Play all), **Your playlists** (make your own; Liked songs), **Most sung**, and **All songs** with a talent filter and sorting. Search by song, artist, talent or stream.
+- **The music bar** at the bottom: the song and its stream, like, shuffle / previous / play-pause / next / repeat, seek, volume, Oshi radio and **Up next** (click a song to play it, remove songs, clear, stop).
+- Right-click a song: play next, add to the queue, add to a playlist, like, open the stream at that song, open the talent's page.
+- The song list is collected in the background the first time (a few minutes; you can already play what's there) and kept up to date - gently: one request every few seconds. Needs your Holodex key (Settings > Accounts). Song data from Holodex.
+- Songs of the same stream start right after each other (the stream's audio address is looked up once, ahead of time); the first song of a stream takes a few seconds.
+
 ## 2.4.1 - 2026-11-30
 - **Home: the Karaoke box is always there** (top of the right side) - with "No karaoke live or coming up this week" when there is none, instead of only appearing when there is.
 

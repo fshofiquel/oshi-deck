@@ -84,6 +84,14 @@ class App(AccountsMixin, EventsMixin, NotifyMixin, TalentDataMixin, WindowMixin)
         # talents' outfits (About > Outfits on the talent page), new ones checked daily
         self.outfits = Outfits(self.log, self._on_new_outfits, self.vtwiki, follows_fn=self.active_follows)
         self._logos_lock = threading.Lock()
+        from core.sources.songs import SongLibrary
+        from core.playback.music import MusicPlayer
+        from core.desktop.playlists import Playlists
+        # the Music page: songs of your talents' setlists (Holodex), the hidden-mpv player, playlists
+        self.songs = SongLibrary(self.holodex, self.active_follows, self.oshi_tier, self.log, self.emit)
+        self.music = MusicPlayer(self.settings, self.log, self.emit, self.cookies_path,
+                                 pool_fn=lambda: self.songs.library()["songs"], tier_fn=self.oshi_tier)
+        self.playlists = Playlists()
         from core.sources.avatars import Avatars
         # local copies of followed channels' avatars (the image servers rate-limit a page full of them)
         self.avatars = Avatars(self.log, self._emit_avatar)
@@ -400,6 +408,7 @@ def main():
         app.profiles.start(app.active_follows, lambda: app.monitor.state()["streams"])
         app.talentlogos.start(app.active_follows)
         app.outfits.start()
+        app.songs.start()
         app.avatars.start(app.follows.all)
         app.newchannels.start(app.follows.all)
         app.tweets.start()

@@ -767,6 +767,91 @@ code += `
 		S.oshi = saveO; S.route = saveR;
 		ok("frame: updateRail runs on the stand-in DOM", (() => { try { updateRail(); updateChrome(); return true; } catch (e) { return false; } })());
 	}
+	// Music (js/music.js): home, search, all songs, setlist + playlist views, states, the music bar, escaping
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const m = S.music, keep = { lib: m.lib, st: m.st, pl: m.pl, byId: m.byId, q: m.q, route: S.route, oshi: S.oshi, talent: m.talent };
+		const A = "youtube:UCaaaaaaaaaaaaaaaaaaaaaa", B = "youtube:UCbbbbbbbbbbbbbbbbbbbbbb";
+		const song = (id, name, artist, ck, ch, vid, start, date, extra) => Object.assign({ id, video_id: vid, start, end: start + 200, name, artist, art: "", channel_key: ck, channel: ch, stream_title: "Karaoke " + vid, date }, extra || {});
+		const songs = [song("s1", "Stellar <b>Stellar</b>", "Suisei", A, "Pekora", "vidA", 60, now - 3600),
+			song("s2", "Idol", "YOASOBI", A, "Pekora", "vidA", 400, now - 3600),
+			song("s3", "Idol", "YOASOBI", B, "Kronii", "vidB", 30, now - 86400 * 2, { art: "https://example.com/a.jpg" }),
+			song("s4", "KING", "Kanaria", B, "Kronii", "vidB", 900, now - 86400 * 2, { stream_title: "Stream <i>title</i>" })];
+		const lib = (extra) => Object.assign({ songs, status: { busy: false, channels_done: 2, channels_total: 2 }, holodex: true }, extra || {});
+		const set = (l) => { musicSetLib(l); };
+		const page = (view, id) => { S.route = { name: "music", params: { view, id: id || "" } }; return drawPage("music", S.route.params); };
+		const rows = (html) => (html.match(/class="ms-row/g) || []).length;
+		S.oshi = { [A]: 3 };
+		m.pl = { playlists: [{ id: "p1", name: "Night <b>drive</b>", songs: ["s1", "gone"] }], liked: ["s2"] };
+		m.st = null; m.q = ""; m.talent = "";
+		set(lib());
+		let h = "";
+		draw("music home", () => (h = page("home")));
+		ok("music home: header counts, radio, setlists, playlists, most sung, credit", h.includes("4 songs from 2 talents") && h.includes("Oshi radio") && h.includes('data-action="music-radio"') && h.includes("New setlists")
+			&& h.includes('data-action="music-open" data-view="setlist" data-id="vidA"') && h.includes("2 songs") && h.includes("Your playlists") && h.includes("Liked songs") && h.includes('data-action="music-pl-new"')
+			&& h.includes("Most sung") && h.includes("&times;2") && h.includes("All songs (4)") && h.includes('data-url="https://holodex.net"') && h.includes("Song data from"));
+		ok("music home: rows are keyboard-reachable and carry their list + index", h.includes('class="ms-row" data-action="music-row" data-list="most" data-i="0"') && h.includes('tabindex="0"'));
+		ok("music home: the song name is escaped", h.includes("Stellar &lt;b&gt;Stellar&lt;/b&gt;") && !h.includes("Stellar <b>") && h.includes("Night &lt;b&gt;drive&lt;/b&gt;") && h.includes("Stream &lt;i&gt;title&lt;/i&gt;"));
+		ok("music home: a row's list is remembered for play-from-here", m.lists.most.length === 3 && m.lists.most[0] === "s2");
+		draw("music all songs", () => (h = page("all")));
+		ok("music all songs: sortable heads, talent filter, every song", h.includes('data-action="music-sort" data-col="name"') && h.includes('class="ms-talent"') && rows(h) === 4 && h.includes('value="' + B + '"'));
+		m.talent = B; h = page("all");
+		ok("music all songs: the talent filter narrows the table", rows(h) === 2 && !h.includes("Stellar"));
+		m.talent = ""; m.sort = { col: "name", dir: 1 }; h = page("all");
+		ok("music all songs: sorted by name ascending, caret on the column", h.indexOf("Idol") < h.indexOf("KING") && h.includes("fa-caret-up"));
+		m.sort = { col: "date", dir: -1 };
+		draw("music setlist", () => (h = page("setlist", "vidA")));
+		ok("music setlist: title, Play all, open the stream, songs in stream order", h.includes("Karaoke vidA") && h.includes('data-action="music-play-list" data-list="setlist"') && h.includes('data-action="music-stream-open" data-id="vidA"') && h.indexOf("Stellar") < h.indexOf("Idol") && m.lists.setlist.join() === "s1,s2");
+		draw("music setlist (unknown)", () => page("setlist", "nope"));
+		draw("music playlist", () => (h = page("playlist", "p1")));
+		ok("music playlist: rename, delete, play, remove; a missing song is greyed", h.includes('data-action="music-pl-rename"') && h.includes('data-action="music-pl-delete"') && h.includes('data-action="music-pl-remove" data-i="0"') && h.includes("Not available") && h.includes("2 songs") && m.lists.playlist.join() === "s1");
+		draw("music liked", () => (h = page("playlist", "liked")));
+		ok("music liked: no rename / delete", h.includes("Liked songs") && !h.includes('data-action="music-pl-rename"') && h.includes("fa-heart"));
+		draw("music playlist (unknown)", () => page("playlist", "nope"));
+		m.q = "idol"; draw("music search", () => (h = page("home")));
+		ok("music search: results table with matches only", h.includes("Results") && rows(h) === 2 && !h.includes("Oshi radio"));
+		m.q = "<b>x"; h = page("home");
+		ok("music search: no match note, the query is escaped", h.includes("No songs found") && h.includes("&lt;b&gt;x") && !h.includes("<b>x"));
+		m.q = "pekora"; h = page("home");
+		ok("music search: matches the talent name too", rows(h) === 2);
+		m.q = "";
+		set({ songs: [], status: { busy: true, channels_done: 12, channels_total: 140 }, holodex: true });
+		draw("music loading", () => (h = page("home")));
+		ok("music loading: Collecting songs... X of Y talents", h.includes("Collecting songs...") && h.includes("12 of 140 talents"));
+		set(lib({ status: { busy: true, channels_done: 1, channels_total: 4 } })); h = page("home");
+		ok("music loading with songs: a line under the title, the page still shows", h.includes("ms-busy") && h.includes("1 of 4 talents") && h.includes("New setlists"));
+		set({ songs: [], status: {}, holodex: false });
+		draw("music no key", () => (h = page("home")));
+		ok("music no key: says how to add one and links to Settings > Accounts", h.includes("Holodex key") && h.includes("Accounts") && h.includes('data-route="settings" data-tab="accounts"') && !h.includes("New setlists"));
+		set({ songs: [], status: { busy: false }, holodex: true });
+		draw("music empty", () => (h = page("home")));
+		ok("music empty: explains where songs come from", h.includes("No songs yet") && h.includes("Follow"));
+		set(lib());
+		// the music bar
+		m.st = { queue: [], index: -1 };
+		ok("music bar: hidden while nothing is queued", musicBarHtml() === "");
+		m.st = { queue: ["s1", "s4", "gone"], index: 0, paused: false, pos: 75, duration: 200, volume: 80, shuffle: true, repeat: "all", radio: true };
+		let bar = "";
+		draw("music bar playing", () => (bar = musicBarHtml()));
+		ok("music bar playing: song, talent from stream, pause icon, heart, shuffle on, repeat all, radio chip on, seek + time, volume",
+			bar.includes("Stellar &lt;b&gt;Stellar&lt;/b&gt;") && !bar.includes("Stellar <b>") && bar.includes("Pekora") && bar.includes("from Karaoke vidA") && bar.includes("fa-pause") && bar.includes('data-action="music-like"') && bar.includes("fa-heart-o")
+			&& bar.includes('data-action="music-shuffle"') && bar.includes("mb-btn on") && bar.includes("Repeat: all") && bar.includes("mb-chip on") && bar.includes('class="mb-seek" min="0" max="200" step="1" value="75"') && bar.includes("1:15") && bar.includes('class="mb-volume"') && bar.includes('value="80"')
+			&& bar.includes("i.ytimg.com/vi/vidA/mqdefault.jpg") && !bar.includes("mb-queue"));
+		ok("music bar: the position is left out of the drawn-in-place version", musicBarHtml(false).includes('value="0"') && musicBarHtml(false).includes("0:00"));
+		m.st = Object.assign({}, m.st, { paused: true, index: 1, repeat: "one" });
+		draw("music bar paused", () => (bar = musicBarHtml()));
+		ok("music bar paused: play icon, stream title escaped, repeat one, the stream thumbnail as cover", bar.includes("fa-play") && !bar.includes("fa-pause") && bar.includes("Stream &lt;i&gt;title&lt;/i&gt;") && bar.includes("Repeat: this song") && bar.includes("i.ytimg.com/vi/vidB/mqdefault.jpg"));
+		m.st = Object.assign({}, m.st, { index: 0 });
+		m.pl = Object.assign({}, m.pl, { liked: ["s1"] });
+		ok("music bar: a liked song shows the filled heart", musicBarHtml().includes("mb-btn heart on") && musicBarHtml().includes("fa-heart"));
+		m.pl = Object.assign({}, m.pl, { liked: ["s2"] });
+		m.queueOpen = true;
+		draw("music bar queue", () => (bar = musicBarHtml()));
+		ok("music bar: the Up next panel lists the queue with remove + clear, a missing song says so", bar.includes("mb-queue") && bar.includes("Up next") && bar.includes("3 songs") && (bar.match(/data-action="music-q-remove"/g) || []).length === 3 && bar.includes('data-action="music-q-clear"') && bar.includes("Not available"));
+		m.queueOpen = false;
+		ok("music bar: updateMusicBar runs on the stand-in DOM", (() => { try { updateMusicBar(); return true; } catch (e) { return false; } })());
+		m.lib = keep.lib; m.st = keep.st; m.pl = keep.pl; m.byId = keep.byId; m.q = keep.q; m.talent = keep.talent; S.route = keep.route; S.oshi = keep.oshi;
+	}
 	// pieces drawn outside the routes
 	for (const s of S.monitor.streams) draw("stream card " + s.key, () => streamItem(s));
 	if (typeof hoverTalentHtml === "function") draw("hover talent", () => hoverTalentHtml("youtube:UCaaaaaaaaaaaaaaaaaaaaaa", S.profiles && S.profiles["youtube:UCaaaaaaaaaaaaaaaaaaaaaa"]));

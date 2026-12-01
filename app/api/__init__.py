@@ -16,9 +16,10 @@ from api.window import WindowApi
 from api.settings import SettingsApi
 from api.updates import UpdatesApi
 from api.vtuber import VTuberApi
+from api.music import MusicApi
 
 
-class Api(PagesApi, ChannelsApi, StreamsApi, CollabApi, WindowApi, SettingsApi, UpdatesApi, VTuberApi):
+class Api(PagesApi, ChannelsApi, StreamsApi, CollabApi, WindowApi, SettingsApi, UpdatesApi, VTuberApi, MusicApi):
     def __init__(self, app):
         self._app = app
 

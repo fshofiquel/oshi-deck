@@ -143,6 +143,8 @@ class WindowMixin:
         self.remember_window()
         self.quitting = True
         self.monitor.stop()
+        self.songs.stop()
+        self.music.shutdown()                    # the hidden music mpv
         try:
             self.history.flush()
         except Exception as e:

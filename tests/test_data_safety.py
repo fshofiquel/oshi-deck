@@ -161,6 +161,7 @@ try:
     hd = {"A": {"tracked": True}, "X": {"tracked": True}, "U": {"tracked": False}, "N": {"tracked": True}}
     holo = job.BackgroundJob(make("holodex.json", {"channels": hd, "videos": {"v1": "t"}}), root=None,
                              default=lambda: {"channels": {}, "videos": {}})
+    songs = job.BackgroundJob(make("songs.json", {"channels": {k: {"videos": []} for k in keys}}))
     outfits_path = make("outfits.json", {"Page_X": ["a"]})
     outfits_before = raw(outfits_path)
     follows_before = raw(settings.FOLLOWS_FILE)
@@ -172,7 +173,7 @@ try:
             return {k: v["page"] for k, v in wiki.cache.items() if v.get("page")}
 
     class App:
-        profiles, vtwiki, talentlogos, holodex = prof, wiki, logos, holo
+        profiles, vtwiki, talentlogos, holodex, songs = prof, wiki, logos, holo, songs
     langs.PROFILES, real_langs = lg, langs.PROFILES
     try:
         files = prune.owners(App)
@@ -193,6 +194,8 @@ try:
     pf = read(os.path.join(SCRATCH, "profiles.json"))["channels"]
     check(set(pf) == set(keys) - {"youtube:X", "youtube:U"} and set(prof.cache) == set(pf),
           "file and the owner's copy in memory agree")
+    check(done.get("songs.json") == 2 and "youtube:X" not in read(os.path.join(SCRATCH, "songs.json"))["channels"],
+          "songs.json is pruned too")
     check("youtube:L" in pf and "youtube:W" in pf, "linked accounts of a still-followed talent kept (link + wiki page)")
     check("youtube:R" in pf, "unfollowed 11 days ago: kept (grace period)")
     check("youtube:N" in pf and "youtube:N" in read(os.path.join(SCRATCH, "langs.json")), "never-followed entries untouched")
@@ -205,7 +208,7 @@ try:
     check(raw(outfits_path) == outfits_before and raw(settings.FOLLOWS_FILE) == follows_before,
           "outfits.json and follows.json untouched")
     check(set(uf.all()) == {"youtube:L", "youtube:W", "youtube:R"}, "pruned notes removed; kept ones stay noted")
-    check(sum(1 for s, lv, line in logs if "Cache clean-up: removed" in line) == 4, "one log line per changed file")
+    check(sum(1 for s, lv, line in logs if "Cache clean-up: removed" in line) == 5, "one log line per changed file")
     prof._save()                                          # the owner's next save doesn't bring them back
     check("youtube:X" not in read(os.path.join(SCRATCH, "profiles.json"))["channels"], "next save doesn't resurrect pruned entries")
 
