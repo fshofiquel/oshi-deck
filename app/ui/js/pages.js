@@ -181,7 +181,7 @@ function npControlsHtml(sess) {
 			? `<span class="np-time">0:00</span><input type="range" class="np-seek" min="0" max="${Math.round(sess.duration)}" step="1" value="0" data-session="${id}" aria-label="Seek"><span class="np-dur">${fmtTime(sess.duration)}</span>`
 			: vod ? "" : `<span class="np-livemark" title="Playing a live stream">LIVE</span>`}
 		<button type="button" class="np-btn np-mute" data-action="np-mute" data-session="${id}" title="${sess.muted ? "Unmute" : "Mute"}" aria-label="${sess.muted ? "Unmute" : "Mute"}"><i class="fa ${sess.muted ? "fa-volume-off" : "fa-volume-up"}"></i></button>
-		<input type="range" class="np-volume" min="0" max="130" step="5" value="${sess.volume == null ? 100 : sess.volume}" data-session="${id}" title="Volume" aria-label="Volume">`;
+		<input type="range" class="np-volume" min="0" max="100" step="1" value="${sess.volume == null ? 100 : sess.volume}" data-session="${id}" title="Volume" aria-label="Volume">`;
 }
 // the focused session in full: avatar, title, channel / quality, the controls, chat, full controls, stop
 function npMainHtml(sess) {
@@ -225,6 +225,14 @@ function nowPlayingBarHtml() {
 	const more = focus && others.length ? `<span class="np-more">+${Object.keys(S.sessions).length - 1} playing</span>` : "";
 	return (focus ? npMainHtml(focus) : "") + (others.length ? `<div class="np-others">${more}${others.join("")}</div>` : "");
 }
+// every volume slider of one session shows the same level (the bottom bar's and the video page's); 0-100 %
+function npVolumeSync(sid, v, except) {
+	if (typeof document === "undefined" || v == null) return;
+	const val = String(Math.min(100, Math.max(0, Math.round(v))));
+	for (const el of document.querySelectorAll(".np-volume")) {
+		if (el !== except && el.dataset.session === sid && el.value !== val) el.value = val;
+	}
+}
 // position, times and volume change without touching the markup (a seek bar ticking every second must not rebuild the bar)
 function npSyncLive(barEl) {
 	const main = barEl.querySelector(".np-main");
@@ -236,7 +244,7 @@ function npSyncLive(barEl) {
 		if (time) time.textContent = fmtTime(sess.pos);
 		seek.style.setProperty("--np-fill", (seek.max > 0 ? Math.min(100, 100 * seek.value / seek.max) : 0) + "%");
 	}
-	if (vol && !S.draggingVolume && sess.volume != null) vol.value = sess.volume;
+	if (vol && !S.draggingVolume && sess.volume != null) npVolumeSync(sess.id, sess.volume, null);
 }
 // what the panel above the bar holds for one group: its head + each member session
 function nowPlayingPanelHtml(g) {

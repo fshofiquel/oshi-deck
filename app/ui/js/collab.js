@@ -171,7 +171,7 @@ addHook("sessionPresentation", (html, sess) => {
 	let extra = "";
 	if (g) {
 		extra = `<button type="button" class="btn ${sess.muted ? "btn-default" : "btn-success"}" data-action="collab-mute" data-group="${g.id}" data-session="${sess.id}" title="${sess.muted ? "Muted - click for sound" : "Sound on - click to mute"}"><i class="fa ${sess.muted ? "fa-volume-off" : "fa-volume-up"}"></i></button>
-			<input type="range" class="collab-volume" min="0" max="130" step="5" value="${sess.volume == null ? 100 : sess.volume}" data-group="${g.id}" data-session="${sess.id}" title="Volume">`;
+			<input type="range" class="collab-volume" min="0" max="100" step="1" value="${sess.volume == null ? 100 : sess.volume}" data-group="${g.id}" data-session="${sess.id}" title="Volume">`;
 	} else if (["watching", "launching"].includes(sess.state) && !sess.vod) {
 		extra = `<button type="button" class="btn btn-default" data-action="collab-add" data-target="${sess.id}" title="Watch another stream at the same time as this one (multi-stream)"><i class="fa fa-object-group"></i></button>`;
 	}
@@ -224,6 +224,7 @@ document.addEventListener("input", e => {
 	if (!e.target.matches(".np-volume")) return;
 	const sid = e.target.dataset.session, v = Number(e.target.value), s = S.sessions[sid];
 	if (s) s.volume = v;
+	npVolumeSync(sid, v, e.target);              // the same video's other slider (bar <-> video page) follows
 	_npVolLast = [sid, v];
 	if (!_npVolTimer) _npVolTimer = setTimeout(() => { _npVolTimer = 0; if (_npVolLast) api().player_volume(_npVolLast[0], _npVolLast[1]); }, 120);
 });

@@ -128,8 +128,9 @@ check(embed.VideoPanel(lambda: None, None, host=FakeHost()).hwnd() is None, "no 
 
 # ---- mpv args
 a = embed.mpv_args(777)
-check(a == ["--wid=777", "--keep-open=yes", "--force-window=yes", "--no-border", "--osc=no",
-           "--input-vo-keyboard=no", "--input-cursor=no"], f"mpv args (incl. no mpv input: keys stay with the page): {a}")
+check(a[:7] == ["--wid=777", "--keep-open=yes", "--force-window=yes", "--no-border", "--osc=no", "--input-vo-keyboard=no", "--input-cursor=no"]
+      and any(x.startswith("--script-opts-append=uosc-disable_elements=") and "timeline" in x and "controls" in x for x in a),
+      f"mpv args (no mpv input: keys stay with the page; uosc's on-screen bar off): {a}")
 
 
 # ---- sessions

@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.6.2 - 2026-12-01
+- **In-app video: mpv's own bar is gone** - your uosc player interface no longer draws its timeline / buttons inside the in-app video (the page has the controls). Your clip scripts still load; the separate mpv window is unchanged.
+- **Volume sliders**: 0-100 % (full slider = 100 %, like YouTube) instead of 0-130 %, and the bottom bar's slider and the video page's slider for the same video move together.
+
 ## 2.6.1 - 2026-12-01
 - **Copy sign-in link** (Settings > Accounts, YouTube and Google Drive): after pressing Sign in, a button copies Google's sign-in link - for when your browser shows Google's "400 - malformed" error page (it sends Google more cookies than it accepts). Paste the link into a private window (Ctrl+Shift+P) and sign in there; the app picks it up by itself.
 

@@ -206,7 +206,7 @@ function vdControls(sess, live) {
 	return `<div class="vd-ctl" id="vd-ctl" data-session="${id}">
 		${sess.state === "ended" ? b("vd-replay", "fa-repeat", "Replay") : b("np-pause", paused ? "fa-play" : "fa-pause", paused ? "Play" : "Pause", "vd-pp")}
 		${b("np-mute", muted || !vol ? "fa-volume-off" : "fa-volume-up", muted ? "Unmute" : "Mute", "vd-mute")}
-		<input type="range" class="np-volume vd-vol" data-session="${id}" min="0" max="130" step="5" value="${vol}" title="Volume" aria-label="Volume">
+		<input type="range" class="np-volume vd-vol" data-session="${id}" min="0" max="100" step="1" value="${vol}" title="Volume" aria-label="Volume">
 		${seek}
 		${b("vd-mini", "fa-window-restore", "Mini player (keeps playing in the corner)")}${b("vd-fs", "fa-expand", "Full screen (Esc leaves)")}
 	</div>`;
@@ -454,7 +454,7 @@ function vdSync() {
 	if (!box || !sess || !box.querySelector) return;
 	const seek = box.querySelector(".vd-seek"), t = box.querySelector(".np-time"), vol = box.querySelector(".vd-vol"), pp = box.querySelector(".vd-pp i"), mu = box.querySelector(".vd-mute i");
 	if (seek && !S.seeking && sess.pos != null) { seek.value = Math.round(sess.pos); if (t) t.textContent = fmtTime(sess.pos); }
-	if (vol && !S.draggingVolume && sess.volume != null) vol.value = sess.volume;
+	if (vol && !S.draggingVolume && sess.volume != null) npVolumeSync(sess.id, sess.volume, null);
 	if (pp) pp.className = "fa " + (sess.paused ? "fa-play" : "fa-pause");
 	if (mu) mu.className = "fa " + (sess.muted || !sess.volume ? "fa-volume-off" : "fa-volume-up");
 }

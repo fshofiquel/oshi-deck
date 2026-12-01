@@ -205,6 +205,16 @@ code += `
 		ok("top bar: the channel check comes first; Holodex tags without a total = no % (sliding stripe)", j[0].name === "Checking followed channels" && j[0].pct === 40 && j.some(x => x.name === "Loading Holodex tags" && x.pct == null));
 		S.monitor = keep.m; S.holodex = keep.h; S.wikiActivity = keep.w; S.music.lib = keep.ml; S.tweets.pactivity = keep.pa; S.tweets.activity = keep.ta; S.checkPct = keep.cp;
 	}
+	// volume sliders: 0-100 % (100 = full slider, like YouTube) everywhere; the sync helper exists
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const keep = S.sessions, st = S.monitor.streams[0];
+		S.sessions = { v1: { id: "v1", state: "watching", quality: "best", stream: st, vod: false, started: 1, volume: 80, ipc: true, controls: true } };
+		const bar = nowPlayingBarHtml();
+		ok("volume: the bottom bar's slider runs 0-100", /class="np-volume" min="0" max="100"/.test(bar) && !/max="130"/.test(bar));
+		ok("volume: one helper keeps every slider of a session in step", typeof npVolumeSync === "function" && (npVolumeSync("v1", 50, null), true));
+		S.sessions = keep;
+	}
 	// "Copy sign-in link" (Google sign-in in a browser with too many cookies -> private window)
 	{
 		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });

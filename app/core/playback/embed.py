@@ -19,8 +19,12 @@ MIN_INTERVAL = 1 / 60           # at most this many rect updates per second reac
 def mpv_args(hwnd):
     """The mpv arguments of an embedded player (the page has its own controls)."""
     # input off: the panel is disabled (see create) so mpv never takes the keyboard - Esc etc. stay with the page
+    # uosc (the owner's mpv UI script) draws its own bar inside the video: its on-screen parts are switched off here
+    # (the page has the controls) - the script itself stays loaded, as do the clip scripts
     return [f"--wid={int(hwnd)}", "--keep-open=yes", "--force-window=yes", "--no-border", "--osc=no",
-            "--input-vo-keyboard=no", "--input-cursor=no"]
+            "--input-vo-keyboard=no", "--input-cursor=no",
+            "--script-opts-append=uosc-disable_elements=timeline,controls,volume,top_bar,speed,buffer_indicator,"
+            "pause_indicator,window_border,idle_indicator,audio_indicator"]
 
 
 def css_to_device(x, y, w, h, dpr):
@@ -29,7 +33,7 @@ def css_to_device(x, y, w, h, dpr):
         k = float(dpr)
     except (TypeError, ValueError):
         k = 1.0
-    if k <= 0 or k != k:                        # zero, negative or NaN
+    if k <= 0 or math.isnan(k):                 # zero, negative or NaN
         k = 1.0
 
     def r(v):
