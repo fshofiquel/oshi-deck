@@ -511,6 +511,18 @@ input[type="number"] { width: 6em; }
 	transition: opacity .333s ease-out 0s, visibility 0s linear .333s;
 }
 .modal-service.active { opacity: 1; visibility: visible; transition: opacity .333s ease-out 0s; }
+/* a launch in progress: a small card in the corner (no backdrop, the page stays usable); closes once it plays */
+.modal-service.mini { inset: auto 1.25rem 5.5rem auto; background: none; }
+.modal-mini {
+	display: flex; align-items: center; gap: .75rem; width: 22rem; max-width: calc(100vw - 2.5rem);
+	padding: .75rem .75rem .75rem 1rem; border-radius: 12px;
+	background: var(--surf-1, #141414); border: 1px solid var(--border-5, #262626); box-shadow: 0 12px 40px rgba(0,0,0,.6);
+	animation: animFadeInBottom .25s ease-out;
+}
+.modal-mini > .spinner { width: 1.25rem; height: 1.25rem; flex: none; }
+.modal-mini .mm-text { flex: 1; min-width: 0; }
+.modal-mini .mm-name { font-weight: 600; color: var(--text-alt); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.modal-mini .mm-sub { font-size: .8em; color: var(--text-hint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .modal-dialog {
 	display: flex; flex-flow: column nowrap;
 	width: 45rem; max-width: calc(100vw - 4rem); min-height: 16rem;

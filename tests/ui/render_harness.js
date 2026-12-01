@@ -802,6 +802,36 @@ code += `
 		ok("Settings > About: What's new button", drawPage("settings", { tab: "about" }).includes('data-action="wn-open"'));
 		S.settings = saveSet; S.fresh = saveFr; S.modalOther = saveM2; S.draft = saveDr;
 	}
+	// the stream dialog (2.7.2): a launch shows a small corner card while it starts and closes once it plays
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const cls = new Set(), svc = { innerHTML: "", querySelector() { return null; } };
+		svc.classList = { add: c => cls.add(c), remove: c => cls.delete(c), contains: c => cls.has(c),
+			toggle: (c, on) => { if (on === undefined ? !cls.has(c) : on) cls.add(c); else cls.delete(c); return cls.has(c); } };
+		const saveQ = document.querySelector, saveSess = S.sessions;
+		document.querySelector = sel => sel === "#modal-service" ? svc : saveQ.call(document, sel);
+		const sess = { id: "s1", state: "launching", vod: false, log: [{ level: "info", line: "Opening stream: 1080p60 (hls)" }],
+			stream: { channel: "Usada Pekora", title: "Minecraft", provider: "youtube" }, quality: "best" };
+		S.sessions = { s1: sess };
+		openSessionModal("s1", true);
+		ok("launch: small corner card, not the big dialog", cls.has("active") && cls.has("mini") && svc.innerHTML.includes("Starting Usada Pekora")
+			&& svc.innerHTML.includes("Opening stream: 1080p60") && !svc.innerHTML.includes("modal-dialog"));
+		sess.state = "watching"; renderModal();
+		ok("launch: the card closes once the stream plays", !cls.has("active") && S.modalSession === null);
+		sess.state = "launching"; openSessionModal("s1", true); sess.state = "error"; sess.error = { kind: "timeout", message: "x" }; renderModal();
+		ok("launch: an error still shows the full dialog", cls.has("active") && !cls.has("mini") && svc.innerHTML.includes("Error: Timeout"));
+		sess.state = "watching"; openSessionModal("s1");
+		ok("opened by the user while watching: the full dialog stays", cls.has("active") && !cls.has("mini") && svc.innerHTML.includes("Watching:"));
+		closeModal();
+		sess.state = "watching"; openSessionModal("s1", true);
+		ok("notification click for a stream that already plays: the full dialog", cls.has("active") && !cls.has("mini") && svc.innerHTML.includes("Watching:"));
+		closeModal();
+		sess.state = "launching"; openSessionModal("s1", true);
+		S.modalOther = "<div>confirm</div>"; renderModal();
+		ok("another dialog while the launch card shows: a normal centred dialog", cls.has("active") && !cls.has("mini") && svc.innerHTML.includes("confirm"));
+		S.modalOther = null; closeModal();
+		document.querySelector = saveQ; S.sessions = saveSess;
+	}
 	// the frame (2.1.0): oshi avatars on the rail, the Followed list, the active states
 	{
 		const saveO = S.oshi, saveR = S.route;

@@ -23,14 +23,19 @@ const ERROR_BODIES = {
 	"ytdlp-outdated": "YouTube changed its player, and this version of yt-dlp can't open it yet. The yt-dlp team usually ships a fix within a day or two - update it below (the current version is kept as a backup).",
 };
 
-function openSessionModal(id) {
+// auto = opened by a launch (not by the user): small corner card while it starts, gone once it plays;
+// the full dialog only when it needs the user (quality pick, error, stream ended) or they open it themselves
+function openSessionModal(id, auto = false) {
+	const st = S.sessions[id] && S.sessions[id].state;
 	S.modalSession = id;
+	S.modalAuto = !!auto && st !== "watching";      // e.g. a notification click for a stream that already plays: full dialog
 	S.modalOther = null;
 	S.modalShowLog = false;
 	renderModal();
 }
 function closeModal() {
 	S.modalSession = null;
+	S.modalAuto = false;
 	S.modalOther = null;
 	renderModal();
 }
@@ -41,14 +46,34 @@ function modalLog(sess, cls = "") {
 function renderModal() {
 	const svc = $("#modal-service");
 	if (S.modalOther) {
+		svc.classList.remove("mini");               // a confirm / update dialog is never the small launch card
 		svc.innerHTML = S.modalOther;
 		svc.classList.add("active");
 		S.modalRenderedFor = null;
 		return;
 	}
-	const sess = S.modalSession && S.sessions[S.modalSession];
+	let sess = S.modalSession && S.sessions[S.modalSession];
+	if (sess && S.modalAuto && sess.state === "watching") {     // it plays: the Now playing bar has it from here
+		S.modalSession = null;
+		S.modalAuto = false;
+		sess = null;
+	}
+	svc.classList.toggle("mini", !!(sess && S.modalAuto && ["preparing", "launching"].includes(sess.state)));
 	if (!sess) {
 		svc.classList.remove("active");
+		S.modalRenderedFor = null;
+		return;
+	}
+	if (svc.classList.contains("mini")) {
+		const s = sess.stream, last = (sess.log || []).filter(l => l.level !== "debug").slice(-1)[0];
+		svc.innerHTML = `<div class="modal-mini" data-session="${sess.id}">
+			<span class="spinner"></span>
+			<div class="mm-text"><div class="mm-name">Starting ${esc(s.channel || s.handle || "stream")}...</div>
+				<div class="mm-sub">${esc(last ? last.line : (s.title || ""))}</div></div>
+			<button type="button" class="np-btn" data-action="open-dialog" title="Show details"><i class="fa fa-expand"></i></button>
+			<button type="button" class="np-btn" data-action="close-session" title="Stop"><i class="fa fa-times"></i></button>
+		</div>`;
+		svc.classList.add("active");
 		S.modalRenderedFor = null;
 		return;
 	}

@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.7.2 - 2026-12-01
+- **The stream dialog no longer sits in the middle of the screen** while a stream starts: it's a small "Starting <name>..." card in the bottom-right corner (no dark backdrop, the page stays usable; expand for the details, x to stop), and it **closes by itself once the video plays** - the Now playing bar has it from there. The full dialog still opens when it needs you (choosing a quality, an error, a stream that ended) or when you open it from the Now playing bar.
+
 ## 2.7.1 - 2026-12-01
 - **Fix: the in-app player's controls didn't react** to clicks or keys. mpv switches its own window off when it plays inside another app, so Windows never handed it the mouse or keyboard. The app now switches it back on when the video loads, and clicking the video gives it the keyboard (YouTube keys and your clip keys). Clicking the page gives the keyboard back to the page.
 

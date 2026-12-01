@@ -391,7 +391,7 @@ function coreEvt(name, data) {
 		updateChrome();   // also updates the bottom bar in place
 	} else if (name === "open-session") {
 		S.sessions[data.id] = data;
-		openSessionModal(data.id);
+		openSessionModal(data.id, true);
 		updateChrome();
 	} else if (name === "log") {
 		S.log.push(data);

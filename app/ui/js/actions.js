@@ -25,7 +25,7 @@ async function launch(stream, quality, startAt) {
 	if (!sess) return;           // opened in its own window / the browser (no stream session)
 	S.sessions[sess.id] = sess;
 	updateChrome();
-	if (S.settings.show_modal) openSessionModal(sess.id);
+	if (S.settings.show_modal) openSessionModal(sess.id, true);
 }
 
 async function doSearch(q, filter) {
@@ -34,7 +34,7 @@ async function doSearch(q, filter) {
 	// pasted a link / video id / @handle? launch it directly
 	if (/^(https?:\/\/|www\.)|youtu\.be\/|twitch\.tv\//i.test(q) || /^[0-9A-Za-z_-]{11}$/.test(q) && /[0-9_-]/.test(q)) {
 		const sess = await api().launch_url(q, null);
-		if (sess) { S.sessions[sess.id] = sess; updateChrome(); if (S.settings.show_modal) openSessionModal(sess.id); }
+		if (sess) { S.sessions[sess.id] = sess; updateChrome(); if (S.settings.show_modal) openSessionModal(sess.id, true); }
 		return;
 	}
 	const hist = lsGet("search-history", []).filter(h => !(h.query === q && h.filter === filter));
@@ -188,7 +188,7 @@ const ACTIONS = {
 		const id = el.closest("[data-session]").dataset.session;
 		const sess = await api().restart_stream(id, !!el.dataset.fromStart);
 		delete S.sessions[id];
-		if (sess) { S.sessions[sess.id] = sess; openSessionModal(sess.id); }
+		if (sess) { S.sessions[sess.id] = sess; openSessionModal(sess.id, true); }
 		render(false);
 	},
 	"session-chat": el => { const s = S.sessions[el.closest("[data-session]").dataset.session]; if (s) api().open_chat(s.stream); },

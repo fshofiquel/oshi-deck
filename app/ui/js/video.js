@@ -310,7 +310,7 @@ function vdPayload(box, area, covered, dpr) {
 function vdCovered(box) {
 	if (typeof document === "undefined") return false;
 	const svc = document.getElementById("modal-service"), sd = document.getElementById("search-dropdown");
-	if ((svc && svc.classList.contains("active")) || document.querySelector(".context-menu") || document.querySelector(".drop-down.expanded")
+	if ((svc && svc.classList.contains("active") && !svc.classList.contains("mini")) || document.querySelector(".context-menu") || document.querySelector(".drop-down.expanded")
 		|| (sd && !sd.classList.contains("hidden")) || (typeof wizActive === "function" && wizActive())) return true;
 	if (!box || !document.querySelectorAll) return false;
 	// floating bits: only when they actually overlap the video box
@@ -319,7 +319,7 @@ function vdCovered(box) {
 		const r = vdRect(el.getBoundingClientRect());
 		return r.width > 0 && r.height > 0 && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top;
 	};
-	const floats = [document.getElementById("hover-card"), document.getElementById("activity-pop"), ...document.querySelectorAll(".app-toast, .mb-queue")].filter(el => el && !(el.classList && el.classList.contains("hidden")));
+	const floats = [svc && svc.classList.contains("mini") && svc.classList.contains("active") ? svc : null, document.getElementById("hover-card"), document.getElementById("activity-pop"), ...document.querySelectorAll(".app-toast, .mb-queue")].filter(el => el && !(el.classList && el.classList.contains("hidden")));
 	if (S.npGroup) floats.push(...document.querySelectorAll("#now-playing > *"));
 	return floats.some(hit);
 }
