@@ -4,6 +4,14 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.3.3 - 2026-11-30
+- **Volume slider** (player bar): now changes the volume while you drag, and stays where you left it instead of jumping back.
+- **Times follow your system's clock format** (12-hour where that's your setting) on Home, the timelines and Calendar.
+- **Settings > Accounts**: a cookies.txt you set counts as signed in to YouTube ("YouTube (cookies.txt)"), even when the account name can't be read.
+- **Posts**: a tweet video that can't play here is a small bar (poster + "Open on X") instead of a big empty box.
+- **Homepage setting** (Settings > General) names its choices like the menu: Home, Live, Live > Upcoming, Live > Big events, Talents...
+- **The app opens on Home**: setups that still started on Live (saved before Home existed) move to Home once - pick Live again and it sticks.
+
 ## 2.3.2 - 2026-11-30
 - **Talents is a compact list**: one line per talent - picture (red ring when live), name or logo, company and generation, what they're doing (live with the title, the next stream's time, graduated...), since when you follow them, their accounts (YouTube / Twitch / X / Kick... - a dot when that account is live; click to open, right-click for its menu) and your oshi stars. Click a column title (Name / Company / Status / Followed since) to sort, again to reverse; fold a company or generation with its arrow (remembered).
 - A focused row or tile (Tab) opens with Enter.

@@ -189,6 +189,12 @@ class Settings:
             if q in ("2160p", "1440p", "1080p", "720p"):
                 self.data["quality"] = q + "60"
             self.data["quality_fps_v2"] = True
+        # 2.3.3: Home became the start page - setups that still start on Live (saved before Home existed) move once;
+        # choosing Live again afterwards sticks (the flag is set either way)
+        if not self.data.get("homepage_home_v1"):
+            if self.data.get("homepage") == "user.followedStreams":
+                self.data["homepage"] = "myday"
+            self.data["homepage_home_v1"] = True
         self.save()
 
     def get(self, key, default=None):

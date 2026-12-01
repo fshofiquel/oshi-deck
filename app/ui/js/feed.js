@@ -315,7 +315,12 @@ document.addEventListener("error", e => {
 	const p = S.feedById[v.dataset.pid];
 	const msg = document.createElement("div");
 	msg.className = "fd-cant";
-	msg.innerHTML = p ? `Can't play here - <a data-action="open-url" data-url="${esc(p.url)}">Open on ${p.kind === "x" ? "X" : "YouTube"}</a>` : "Can't play here";
+	// a compact bar (its poster as a small picture) instead of an empty full-size player
+	const poster = v.getAttribute("poster");
+	msg.innerHTML = (poster ? `<img src="${esc(poster)}" alt="" referrerpolicy="no-referrer">` : `<i class="fa fa-video-camera"></i>`)
+		+ `<span>Can't play this video here${p ? ` - <a data-action="open-url" data-url="${esc(p.url)}">Open on ${p.kind === "x" ? "X" : "YouTube"}</a>` : ""}</span>`;
+	const cell = v.closest(".fd-m");
+	if (cell) { cell.classList.add("cant"); cell.style.aspectRatio = ""; cell.removeAttribute("data-action"); }
 	v.replaceWith(msg);
 }, true);
 

@@ -181,3 +181,9 @@ ul.fd-list { list-style: none; margin: 0; padding: 0; }
 .fd-like.done { color: #f91880; border-color: transparent; }
 .fd-like:focus-visible, .fd-tr-link a:focus-visible { outline: 2px solid var(--accent-light); outline-offset: 2px; }
 .fd-tr-link { margin-top: 10px; }
+/* a video that can't play here: a compact bar, not an empty full-size player */
+.fd-m.cant { aspect-ratio: auto !important; min-height: 0; height: auto; cursor: default; background: var(--surf-2); }
+.fd-media:has(.fd-m.cant) { display: block; }
+.fd-cant { display: flex; align-items: center; text-align: left; gap: var(--sp-3); padding: var(--sp-2) var(--sp-3); color: var(--text-alt); font-size: var(--fs-sm); }
+.fd-cant img { width: 96px; height: 54px; object-fit: cover; border-radius: var(--r-sm); flex: none; }
+.fd-cant > i.fa { font-size: 1.3em; color: var(--text-hint); }

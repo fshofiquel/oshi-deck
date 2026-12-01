@@ -41,7 +41,10 @@ class Api(PagesApi, ChannelsApi, StreamsApi, CollabApi, WindowApi, SettingsApi, 
             "log": list(a.logbuf)[-500:],
             "lsm_file": LIVESTREAM_MONITOR_FILE if os.path.isfile(LIVESTREAM_MONITOR_FILE) else "",
             "account": a.account,
-            "signed_in": os.path.isfile(ACCOUNT_COOKIES),
+            # signed in = a cookies file is in use: the app's own sign-in OR a cookies.txt you set (Settings > Accounts)
+            "signed_in": bool(a.cookies_path()) and os.path.isfile(a.cookies_path()),
+            "cookies_via": "" if not (a.cookies_path() and os.path.isfile(a.cookies_path()))
+                           else ("app" if a.cookies_path() == ACCOUNT_COOKIES else "cookies"),
             "x_signed_in": os.path.isfile(X_COOKIES),
             "updates": a.updates.summary(),
             "progress": a.progress.percentages(),

@@ -210,8 +210,22 @@ Object.assign(ACTIONS, {
 	"np-focus": el => { S.npFocus = el.dataset.session; updateNowPlaying(); },
 });
 document.addEventListener("change", e => {
-	if (e.target.matches(".np-volume")) api().player_volume(e.target.dataset.session, Number(e.target.value));
+	if (e.target.matches(".np-volume")) {
+		const s = S.sessions[e.target.dataset.session];
+		if (s) s.volume = Number(e.target.value);
+		api().player_volume(e.target.dataset.session, Number(e.target.value));
+	}
 	else if (e.target.matches(".np-seek")) { api().player_seek(e.target.dataset.session, Number(e.target.value)); S.seeking = false; }
+});
+// volume: sent while dragging (at most ~8x a second) and kept in the session right away, so a redraw of the bar (on
+// release, or a player update) never snaps the slider back to the old value before mpv confirms the new one
+let _npVolTimer = 0, _npVolLast = null;
+document.addEventListener("input", e => {
+	if (!e.target.matches(".np-volume")) return;
+	const sid = e.target.dataset.session, v = Number(e.target.value), s = S.sessions[sid];
+	if (s) s.volume = v;
+	_npVolLast = [sid, v];
+	if (!_npVolTimer) _npVolTimer = setTimeout(() => { _npVolTimer = 0; if (_npVolLast) api().player_volume(_npVolLast[0], _npVolLast[1]); }, 120);
 });
 document.addEventListener("input", e => {
 	if (!e.target.matches(".np-seek")) return;

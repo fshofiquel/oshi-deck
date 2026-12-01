@@ -319,7 +319,8 @@ function coreEvt(name, data) {
 		S.progress[data.video_id] = data.percent;
 	} else if (name === "account") {
 		S.account = data;
-		S.signedIn = !!data;
+		// a cookies.txt you set keeps counting even when the account name can't be read with it
+		S.signedIn = !!data || S.cookiesVia === "cookies";
 		S.pages = {};
 		if (S.route.name === "settings") render(true);
 		else updateChrome();
@@ -352,7 +353,7 @@ async function boot() {
 		wiki: d.wiki || {},
 		xSignedIn: !!d.x_signed_in, fresh: !!d.fresh_install,
 		updates: d.updates || { items: [], count: 0, popup: false },
-		account: d.account, signedIn: d.signed_in, progress: d.progress || {}, mpv: d.mpv,
+		account: d.account, signedIn: d.signed_in, cookiesVia: d.cookies_via || "", progress: d.progress || {}, mpv: d.mpv,
 		tags: d.tags || { channels: {}, videos: {} },
 	});
 	d.sessions.forEach(s => S.sessions[s.id] = s);

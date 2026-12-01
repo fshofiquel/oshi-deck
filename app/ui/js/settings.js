@@ -140,7 +140,7 @@ function settingsBadges() {
 		${b((st.youtube_api_key || "").trim(), "YouTube API key", "Live checks through the official YouTube Data API")}
 		${b((st.holodex_key || "").trim(), "Holodex key", "Stream topics, companies / groups, collabs", "Holodex tags")}
 		${b((st.deepl_key || "").trim(), "DeepL key", "Translate posts in the app")}
-		${b(S.signedIn, S.account && S.account.via === "cookies" ? "YouTube (cookies.txt)" : "YouTube sign-in", "Members-only posts and streams, subscriptions import - signed in inside the app or through cookies.txt (Check button)", S.account && S.account.via === "cookies" ? "cookies.txt" : "YouTube sign-in")}
+		${b(S.signedIn, (S.account && S.account.via === "cookies") || (!S.account && S.cookiesVia === "cookies") ? "YouTube (cookies.txt)" : "YouTube sign-in", "Members-only posts and streams, subscriptions import - signed in inside the app or through cookies.txt (Check button)", S.account && S.account.via === "cookies" ? "cookies.txt" : "YouTube sign-in")}
 		${b(S.xSignedIn, "X sign-in", "Tweet feed and X Spaces")}
 		${b(drive && drive.signed_in, "Google Drive", "Backups uploaded to your Drive")}
 	</div>`;

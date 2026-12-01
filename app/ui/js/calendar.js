@@ -12,7 +12,8 @@ const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 function fromDayKey(k) { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); }
-function hhmm(t) { if (!t) return "--:--"; const d = new Date(t * 1000); return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`; }
+// a clock time in the system's own format (12-hour "4:30 PM" or 24-hour "16:30", as Windows is set) - like fmtDate
+function hhmm(t) { if (!t) return "--:--"; return new Date(t * 1000).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); }
 function ordinal(n) { const s = n % 100 >= 11 && n % 100 <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" })[n % 10] || "th"; return n + s; }
 function streamTime(s) { return s.started_at || s.scheduled_at || 0; }
 function followOf(key) { return S.follows.find(f => `${f.provider}:${f.id}` === key) || null; }
