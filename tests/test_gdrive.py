@@ -218,5 +218,11 @@ finally:
     gdrive.requests.post, gdrive.requests.request = real_post, real_request
     shutil.rmtree(scratch, ignore_errors=True)
 
+# Settings > Backups "How to set it up": a real constant (the built app may drop docstrings - it showed "...")
+from api.vtuber import VTuberApi  # noqa: E402
+guide = VTuberApi.drive_setup_text(None)
+check(guide.startswith("SETUP") and "Client ID" in guide and "Desktop app" in guide and len(guide) > 1000,
+      "the Drive setup guide comes from SETUP_TEXT, full text")
+
 print("\nALL OK" if ok else "\nSOME CHECKS FAILED")
 sys.exit(0 if ok else 1)

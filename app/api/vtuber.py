@@ -227,9 +227,7 @@ class VTuberApi:
 
     def drive_setup_text(self):
         from core.desktop import gdrive
-        d = gdrive.__doc__ or ""
-        i = d.find("SETUP")
-        return d[i:] if i >= 0 else ""
+        return gdrive.SETUP_TEXT
 
     def export_ics(self, opts):
         """Calendar page > Export: a .ics file of the chosen streams / dates, saved where you pick."""

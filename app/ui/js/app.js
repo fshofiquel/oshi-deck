@@ -112,15 +112,33 @@ function updateChrome() {
 	runHooks("chrome", null);   // the rail + Followed list + active nav item (js/rail.js)
 	topProgress();
 }
-// the thin bar at the very top while the channel check runs, whatever page is open (same % as the Activity panel)
+// the thin bar at the very top: whatever background work is running, on every page. bgJobs() lists it (first =
+// shown): the channel check, Holodex tags / oshi marks, the music library's first fill, Posts / tweets catching up.
+// Steady refreshes (a few channels at a time) don't count - only real catching up (under 80 % fresh).
+function bgJobs() {
+	const out = [], m = S.monitor || {};
+	if (m.checking) {
+		const pct = Math.max(m.percent || 0, S.checkPct || 0);
+		S.checkPct = pct;
+		out.push({ name: "Checking followed channels", pct });
+	}
+	const h = S.holodex || {}, wa = S.wikiActivity;
+	if (h.enabled && (h.busy || h.action)) out.push({ name: "Loading Holodex tags", pct: h.total ? 100 * (h.looked_up || 0) / h.total : null });
+	if (wa && S.settings.org_frames !== false && (wa.busy || wa.action)) out.push({ name: "Loading oshi marks", pct: wa.total ? 100 * (wa.done || 0) / wa.total : null });
+	const ms = (S.music && S.music.lib && S.music.lib.status) || {};
+	if (ms.busy && ms.channels_total) out.push({ name: "Collecting songs", pct: 100 * (ms.channels_done || 0) / ms.channels_total });
+	const catching = (a, name) => { if (a && a.total && a.done < a.total * 0.8 && a.enabled !== false) out.push({ name, pct: 100 * a.done / a.total }); };
+	if (S.tweets) { catching(S.tweets.pactivity, "Reading community posts"); catching(S.tweets.activity, "Reading tweets"); }
+	return out;
+}
 function topProgress() {
 	const el = document.getElementById("top-progress");
 	if (!el) return;
-	const m = S.monitor, on = !!m.checking;
-	const pct = on ? Math.max(m.percent || 0, S.checkPct || 0) : 0;
-	if (on) S.checkPct = pct;
+	const jobs = bgJobs(), on = jobs.length > 0, top = jobs[0];
 	el.classList.toggle("on", on);
-	if (el.firstElementChild) el.firstElementChild.style.width = (on ? Math.max(pct, 2) : 100) + "%";
+	el.classList.toggle("indet", on && top.pct == null);
+	el.dataset.jobs = jobs.map(j => j.name).join(", ");          // what's running (for a tooltip later / tests)
+	if (el.firstElementChild) el.firstElementChild.style.width = (on ? (top.pct == null ? 30 : Math.max(Math.round(top.pct), 2)) : 100) + "%";
 }
 
 function bindImages(root) {
@@ -281,6 +299,7 @@ window.__evt = (name, data) => {
 		render = realRender;
 	}
 	if (want !== null) render(want);
+	topProgress();                           // any event may start / end background work
 };
 
 function coreEvt(name, data) {

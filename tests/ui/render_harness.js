@@ -187,6 +187,24 @@ code += `
 		S.changelogPick = 9; ok("changelog: an out-of-range pick falls back to the oldest", changelogHtml().includes("<li>new</li>"));
 		S.changelog = keep[0]; S.changelogPick = keep[1];
 	}
+	// the thin top bar: every kind of background work (bgJobs), steady refreshes don't count
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const keep = { m: S.monitor, h: S.holodex, w: S.wikiActivity, ml: S.music.lib, pa: S.tweets.pactivity, ta: S.tweets.activity, cp: S.checkPct };
+		S.monitor = Object.assign({}, keep.m, { checking: false }); S.holodex = {}; S.wikiActivity = null; S.checkPct = 0;
+		S.music.lib = { songs: [], status: { busy: false, channels_done: 9, channels_total: 9 } };
+		S.tweets.pactivity = { busy: true, done: 95, total: 100 }; S.tweets.activity = { enabled: false, done: 0, total: 50 };
+		ok("top bar: nothing running (a steady posts refresh, tweets switched off) -> no jobs", bgJobs().length === 0);
+		S.music.lib.status = { busy: true, channels_done: 30, channels_total: 120 };
+		S.tweets.pactivity = { busy: true, done: 10, total: 100 };
+		let j = bgJobs();
+		ok("top bar: music first fill + posts catching up, with their %", j.length === 2 && j[0].name === "Collecting songs" && Math.round(j[0].pct) === 25 && j[1].name === "Reading community posts" && Math.round(j[1].pct) === 10);
+		S.monitor = Object.assign({}, keep.m, { checking: true, percent: 40 });
+		S.holodex = { enabled: true, busy: true, total: 0 };
+		j = bgJobs();
+		ok("top bar: the channel check comes first; Holodex tags without a total = no % (sliding stripe)", j[0].name === "Checking followed channels" && j[0].pct === 40 && j.some(x => x.name === "Loading Holodex tags" && x.pct == null));
+		S.monitor = keep.m; S.holodex = keep.h; S.wikiActivity = keep.w; S.music.lib = keep.ml; S.tweets.pactivity = keep.pa; S.tweets.activity = keep.ta; S.checkPct = keep.cp;
+	}
 	// the link picker (search + follow-and-link) and Talents' "Same talent?" suggestions
 	{
 		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });

@@ -13,7 +13,18 @@ S.spaceStates = S.spaceStates || {};          // space id -> live | upcoming | e
 S.feed = { open: {}, seen: 0, active: false, timer: 0, pending: null, view: null };
 
 /* ------------------------------------------------------------ loading */
-async function loadTweets(force) {
+// one load at a time: a forced load asked while one runs is done once, right after it (posts + tweets events
+// often come together)
+let _twLoading = null, _twAgain = false;
+function loadTweets(force) {
+	if (_twLoading) { if (force) _twAgain = true; return _twLoading; }
+	_twLoading = loadTweetsNow(force).finally(() => {
+		_twLoading = null;
+		if (_twAgain) { _twAgain = false; return loadTweets(true); }
+	});
+	return _twLoading;
+}
+async function loadTweetsNow(force) {
 	if (!force && Date.now() - S.tweets.loadedAt < 30000) return;
 	S.tweets.loadedAt = Date.now();
 	let d = null;
@@ -370,9 +381,12 @@ Object.assign(ACTIONS, {
 		url: "https://x.com/i/spaces/" + el.dataset.sid, channel: el.dataset.name || "X Space", title: "X Space" }),
 });
 
+// new posts / tweets: the Posts page and Home's Today feed (which shows them too) load them right away; any other
+// page gets them the next time it's opened (loadedAt = 0)
 onEvt(["tweets", "posts"], () => {
 	S.tweets.loadedAt = 0;
 	if (S.route.name === "tweets") loadTweets(true);
+	else if (S.route.name === "myday") Promise.resolve(loadTweets(true)).then(() => { if (S.route.name === "myday") render(false); }).catch(() => {});
 });
 onEvt("spaces", data => { S.spaceStates = data || {}; if (S.route.name === "tweets") render(false); });
 onEvt(["tweets-activity", "posts-activity"], (data, name) => {

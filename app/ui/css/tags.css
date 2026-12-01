@@ -65,6 +65,10 @@
 #top-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 9999; pointer-events: none; opacity: 0; transition: opacity .3s; }
 #top-progress.on { opacity: 1; }
 #top-progress > div { height: 100%; width: 0; background: var(--accent); transition: width .4s ease; }
+/* a job without a known % (e.g. Holodex tags starting): a short stripe sliding across */
+#top-progress.indet > div { width: 30% !important; animation: top-indet 1.4s ease-in-out infinite; }
+@keyframes top-indet { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+@media (prefers-reduced-motion: reduce) { #top-progress.indet > div { animation: none; width: 100% !important; opacity: .5; } }
 .content-about .changelog h3 { font-weight: 300; font-size: 1.1em; margin: 1.2rem 0 .3rem; color: var(--text-alt); }
 .content-about .changelog h4 { font-weight: 300; font-size: max(.75rem, .95em); margin: .7rem 0 .2rem; color: var(--text-hint); text-transform: uppercase; letter-spacing: .04em; }
 .content-about .changelog ul { margin: 0; padding-left: 1.2rem; }

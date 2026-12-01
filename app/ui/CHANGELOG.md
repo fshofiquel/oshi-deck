@@ -4,6 +4,11 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.5.2 - 2026-11-30
+- **The thin bar at the top shows all background work**, on every page: the channel check, Holodex tags, oshi marks, the music library's first fill, and Posts / tweets when they're catching up (e.g. after the app was closed a while) - not their small steady refreshes. Work without a known % shows as a sliding stripe.
+- **New posts show up right away**: Home's Today feed now reloads when a new community post / tweet arrives (it used to wait until you opened Posts).
+- **Settings > Backups > Google Drive: "How to set it up"** shows the steps again (it showed only "...").
+
 ## 2.5.1 - 2026-11-30
 - **Settings > General > Health** names the song collecting "Music library" and has a row for the **Music player** (working while a song loads / plays; stuck if a song never finishes loading).
 - **Clips without the silent end** (outside the app, for mpv): a new mpv script, clip-autotrim, cuts each clip streamsave saves down to where its sound ends - the video used to run on up to ~2 s (sometimes 6 s) past the audio, because it ends on the stream's next keyframe. A lossless copy; the untrimmed original goes to the Recycle Bin. Source in tools/mpv/clip-autotrim.

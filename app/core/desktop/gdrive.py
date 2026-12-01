@@ -3,7 +3,29 @@
 The app only gets the narrow scope "drive.file": it can see and change ONLY files it created itself
 (its backup folder and the zips in it), nothing else in your Drive.
 
-SETUP (once; Google asks you to create your own "OAuth client", because the app has no shared keys)
+The one-time setup steps are SETUP_TEXT below (also shown in Settings > Backups).
+"""
+import base64
+import hashlib
+import http.server
+import json
+import os
+import re
+import secrets
+import threading
+import time
+import urllib.parse
+from datetime import datetime, timezone
+
+import requests
+
+from core.common.store import read_json, write_json
+from core.desktop.settings import DATA_DIR
+
+
+# Settings > Backups > Google Drive > "How to set it up". A constant, not the module docstring: docstrings may
+# be left out of the built app (the guide showed only "...").
+SETUP_TEXT = """SETUP (once; Google asks you to create your own "OAuth client", because the app has no shared keys)
   Labels in Google Cloud Console change now and then; if one below isn't where I say, look for the
   closest one - the steps stay the same.
   1. Open https://console.cloud.google.com/ and sign in with the Google account whose Drive should hold the backups.
@@ -24,24 +46,8 @@ SETUP (once; Google asks you to create your own "OAuth client", because the app 
      permission checkbox if shown.
 
 Settings used: gdrive_client_id, gdrive_client_secret.
-Files: data/gdrive-token.json (refresh token, access token, folder id, last upload - keep it private).
-"""
-import base64
-import hashlib
-import http.server
-import json
-import os
-import re
-import secrets
-import threading
-import time
-import urllib.parse
-from datetime import datetime, timezone
+Files: data/gdrive-token.json (refresh token, access token, folder id, last upload - keep it private)."""
 
-import requests
-
-from core.common.store import read_json, write_json
-from core.desktop.settings import DATA_DIR
 
 TOKEN_FILE = os.path.join(DATA_DIR, "gdrive-token.json")
 AUTH_URL = "https://accounts.google.com/o/oauth2/v2/auth"

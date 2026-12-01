@@ -57,8 +57,9 @@ async function loadBackupStatus() {
 	try {
 		S.backup = await api().backup_status();
 		S.restoreStatus = await api().restore_status();
-		if (!S.driveSetup) S.driveSetup = await api().drive_setup_text();
 	} catch (e) { S.backup = S.backup || { backup: {}, drive: {} }; }
+	// the Drive setup guide on its own: a failing status call above mustn't leave it at "..."
+	if (!S.driveSetup) { try { S.driveSetup = await api().drive_setup_text(); } catch (e) { /* shown as "..." */ } }
 	if (S.route.name === "settings") render(false);
 }
 
