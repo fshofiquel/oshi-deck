@@ -4,6 +4,14 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.4.0 - 2026-11-30
+- **One notification per talent**: when a talent goes live on several channels at once (e.g. YouTube and Twitch together) you get one notification - "Kanata is live on YouTube and Twitch" - instead of one per channel or a "2 channels went live". The same for "about to go live".
+- **Home: a Karaoke box** at the top of the right side - karaoke streams live now first, then the next 7 days (today's with the time, later ones with the day). Click one to watch.
+- **Linking channels: a search box** instead of the long drop-down - type a name or handle, with pictures and platform icons; channels with the same name come first. Paste a channel's link or @handle you don't follow yet to follow and link it in one step.
+- **Talents: "Same talent?"** - channels you follow that aren't linked to a talent yet but are named like one (e.g. amanekanata_hololive on Twitch and @AmaneKanata on YouTube): Link with one click, or "Not the same" to hide the suggestion.
+- Linking a channel drops its old link to a channel you've since unfollowed (a wrong link from a mis-click no longer comes back).
+- Home's time column fits 12-hour times.
+
 ## 2.3.4 - 2026-11-30
 - **What's new** (Settings > About) shows one version at a time - pick a version from the drop-down (opens on the newest) instead of one long list.
 - **A thin bar along the top of the window** shows how far the channel check is, whatever page you're on.

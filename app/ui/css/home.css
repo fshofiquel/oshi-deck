@@ -116,7 +116,13 @@
 .hm-tl > div, .hm-col > div, .hm-date > div { min-width: 0; flex: 1; display: flex; flex-direction: column; }
 .hm-tl b, .hm-col b, .hm-date b { font-size: var(--fs-sm); font-weight: 700; color: var(--text-alt); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hm-tl span, .hm-col span, .hm-date span { font-size: var(--fs-xs); color: var(--text-hint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.hm-tlwhen { flex: none; width: 42px; font-size: var(--fs-sm) !important; font-weight: 700; color: var(--text-alt) !important; }
+.hm-tlwhen { flex: none; width: 62px; white-space: nowrap; font-size: var(--fs-sm) !important; font-weight: 700; color: var(--text-alt) !important; }
+.hm-tlwhen small { display: block; font-size: var(--fs-xs); font-weight: 400; color: var(--text-hint); }
+/* Home: the karaoke box (live now + the next 7 days) - in the karaoke pink */
+.hm-box.hm-karaoke { border-color: color-mix(in srgb, #d6337f 45%, var(--sep)); background: color-mix(in srgb, #d6337f 7%, var(--surf-1)); }
+.myday.home .hm-karaoke .hm-boxh h3 .fa { color: #d6337f; margin-right: 4px; }
+.hm-kara.live .hm-tlav { box-shadow: 0 0 0 2px #d6337f; }
+.hm-unarch { font-style: normal; color: #d6337f; }
 .hm-tlwhen.now { color: var(--live) !important; font-size: var(--fs-xs) !important; }
 .hm-tlav, .hm-dav { width: 34px; height: 34px; font-size: .8rem; }
 .hm-tl.live .hm-tlav { box-shadow: 0 0 0 2px var(--live); }

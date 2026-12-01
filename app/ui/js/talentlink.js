@@ -193,24 +193,141 @@ ACTIONS["unfollow-talent"] = async () => {
 	render(false);
 };
 
+// the link picker: a search box over every followed channel (avatars + platform), the same-name ones first;
+// a channel link / @handle you don't follow yet can be followed and linked in one go
+const LINK_MAX = 60;
+function linkLooksLikeChannel(q) { return /^(https?:\/\/|www\.|@|twitch:)|youtube\.com|youtu\.be|twitch\.tv/i.test(q.trim()); }
+function linkRow(f, guess) {
+	const k = followKey(f), main = S.talentMap[k], mainF = main && main !== k ? followOf(main) : null;
+	return `<li class="lk-row" data-action="link-pick" data-key="${esc(k)}" tabindex="0">
+		<span class="lk-av">${f.avatar || S.avatars[k] ? `<img src="${esc(avatarFor(k, f.avatar))}" alt="" loading="lazy">` : esc((f.name || "?").slice(0, 1))}</span>
+		<span class="lk-text"><b>${esc(f.name || f.id)}</b><small>${platIcon(f.provider)} ${esc(providerName(f.provider))}${f.handle ? ` &middot; ${esc(f.handle)}` : ""}${mainF ? ` &middot; linked to ${esc(mainF.name || main)}` : ""}</small></span>
+		${guess ? `<span class="lk-guess" title="Found by its name">same name?</span>` : ""}</li>`;
+}
+function linkResults(q) {
+	const src = followOf(S.linkKey) || {};
+	const others = S.follows.filter(f => followKey(f) !== S.linkKey);
+	const n = normName(q);
+	const guesses = others.filter(f => sameNameAs(src, f));
+	const gk = new Set(guesses.map(followKey));
+	let list;
+	if (n) {
+		const hit = f => [f.name, f.handle, f.id].some(x => normName(x).includes(n));
+		const starts = f => [f.name, f.handle].some(x => normName(x).startsWith(n));
+		list = others.filter(hit).sort((a, b) => (gk.has(followKey(b)) - gk.has(followKey(a))) || (starts(b) - starts(a)) || (a.name || "").localeCompare(b.name || ""));
+	} else {
+		list = guesses.concat(others.filter(f => !gk.has(followKey(f))).sort((a, b) => (a.name || "").localeCompare(b.name || "")));
+	}
+	const extra = q.trim() && linkLooksLikeChannel(q) ? `<li class="lk-row lk-new" data-action="link-follow" tabindex="0"><span class="lk-av"><i class="fa fa-plus"></i></span>
+		<span class="lk-text"><b>Follow and link &ldquo;${esc(q.trim())}&rdquo;</b><small>A channel you don't follow yet (YouTube link / @handle, twitch.tv/name, ...)</small></span></li>` : "";
+	const rows = list.slice(0, LINK_MAX).map(f => linkRow(f, gk.has(followKey(f)))).join("");
+	const more = list.length > LINK_MAX ? `<li class="lk-more">${list.length - LINK_MAX} more - type to narrow it down</li>` : "";
+	const none = !rows && !extra ? `<li class="lk-more">No followed channel matches. Paste the channel's link (or @handle) to follow and link it.</li>` : "";
+	return extra + rows + more + none;
+}
 function openLinkDialog(key, name) {
 	S.linkKey = key;
-	const others = S.follows.filter(f => followKey(f) !== key)
-		.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
 	confirmModal(`Link ${esc(name || key)}`,
-		`<p>Which followed channel is the same talent? They'll be shown as one, and the other platform takes its company, group, logo and profile.</p>
-		<select id="link-other" class="link-select">${others.map(f => `<option value="${esc(followKey(f))}">${esc(f.name || f.id)} (${esc(providerName(f.provider))})</option>`).join("")}</select>`,
-		`<button type="button" class="btn btn-primary icon-and-text" data-action="link-apply"><i class="fa fa-link"></i>Link</button>
-		 <button type="button" class="btn btn-default icon-and-text" data-action="modal-dismiss"><i class="fa fa-times"></i>Cancel</button>`);
+		`<p>Which channel is the same talent? They'll be shown as one, and the other platform takes its company, group, logo and profile.</p>
+		<input id="link-q" class="form-control" type="search" autocomplete="off" placeholder="Search your channels, or paste a channel link / @handle" aria-label="Search channels">
+		<ul id="link-results" class="link-results">${linkResults("")}</ul>
+		<p id="link-error" class="nc-error hidden"></p>`,
+		`<button type="button" class="btn btn-default icon-and-text" data-action="modal-dismiss"><i class="fa fa-times"></i>Cancel</button>`);
+	const q = document.getElementById("link-q");
+	if (q && q.focus) q.focus();
 }
-ACTIONS["link-apply"] = async () => {
-	const sel = document.getElementById("link-other");
-	if (!sel || !sel.value) return;
-	setTalents(await api().link_channels(S.linkKey, sel.value));
+document.addEventListener("input", e => {
+	if (!e.target.matches || !e.target.matches("#link-q") || S.linkBusy) return;
+	const ul = document.getElementById("link-results");
+	if (ul) ul.innerHTML = linkResults(e.target.value || "");
+});
+function linkDone(groups, label) {
+	setTalents(groups);
 	closeModal();
-	toast("Linked");
+	toast(label);
 	render(false);
+}
+ACTIONS["link-pick"] = async el => {
+	if (!el.dataset.key || !S.linkKey) return;
+	linkDone(await api().link_channels(S.linkKey, el.dataset.key), "Linked");
 };
+ACTIONS["link-follow"] = async el => {
+	const q = document.getElementById("link-q"), err = document.getElementById("link-error");
+	const text = q ? q.value.trim() : "";
+	if (!text || S.linkBusy) return;
+	S.linkBusy = true;
+	el.classList.add("busy");
+	if (q) q.disabled = true;
+	const label = el.querySelector("b");
+	label.textContent = "Looking it up...";
+	let r;
+	try { r = await api().follow_and_link(S.linkKey, text); } finally { S.linkBusy = false; if (q) q.disabled = false; }
+	if (r && r.follows) S.follows = r.follows;
+	if (r && r.ok) {
+		S.follows = r.follows || S.follows;
+		linkDone(r.talents, `Following and linked ${(r.entry && r.entry.name) || "the channel"}`);
+		return;
+	}
+	el.classList.remove("busy");
+	label.textContent = `Follow and link “${text}”`;
+	if (err) { err.textContent = (r && r.message) || "Couldn't find that channel"; err.classList.remove("hidden"); }
+};
+
+// Talents page: "Same talent?" - a non-YouTube channel that isn't linked yet whose name / handle starts like a
+// followed YouTube channel's (amanekanata_hololive ~ @AmaneKanata). Suggestions only: Link or Not the same.
+function linkSuggestions() {
+	const no = new Set(S.settings.link_suggest_dismissed || []);
+	const forms = f => [...new Set([normName(f.name), normName(f.handle)])].filter(x => x.length >= 5);
+	const yts = S.follows.filter(f => f.provider === "youtube").map(f => [f, forms(f)]);
+	const out = [];
+	for (const f of S.follows) {
+		const k = followKey(f);
+		if (f.provider === "youtube" || S.talentMap[k]) continue;
+		let best = null;
+		for (const a of forms(f)) for (const [y, ys] of yts) for (const b of ys) {
+			if (!(a.startsWith(b) || b.startsWith(a))) continue;
+			const len = Math.min(a.length, b.length);
+			if (!best || len > best.len) best = { len, y };
+		}
+		if (best && !no.has(k + "|" + followKey(best.y))) out.push({ from: f, to: best.y });
+	}
+	return out.sort((a, b) => (a.to.name || "").localeCompare(b.to.name || ""));
+}
+function linkSuggestPanel() {
+	const list = linkSuggestions();
+	if (!list.length) return "";
+	const shown = S.linkSuggestOpen ? list : list.slice(0, 4);
+	const who = f => `<span class="ls-ch">${platIcon(f.provider)} <b>${esc(f.name || f.id)}</b>${f.handle ? ` <small>${esc(f.handle)}</small>` : ""}</span>`;
+	const rows = shown.map(x => {
+		const a = followKey(x.from), b = followKey(x.to);
+		return `<li class="nc-row">
+		<span class="nc-text">${who(x.from)} <i class="fa fa-arrows-h ls-eq"></i> ${who(x.to)}</span>
+		<button type="button" class="btn btn-success icon-and-text small" data-action="ls-link" data-a="${esc(a)}" data-b="${esc(b)}"><i class="fa fa-link"></i>Link</button>
+		<button type="button" class="btn btn-default small icon-and-text" data-action="ls-no" data-a="${esc(a)}" data-b="${esc(b)}" title="Not the same talent - don't suggest it again"><i class="fa fa-times"></i>Not the same</button></li>`;
+	}).join("");
+	const more = list.length > 4 ? `<a class="nc-more" data-action="ls-toggle">${S.linkSuggestOpen ? "Show fewer" : `Show all ${list.length}`}</a>` : "";
+	return `<section class="new-channels link-suggest"><h3><i class="fa fa-link"></i> Same talent? <small>${list.length}</small></h3>
+		<p class="nc-hint">Channels you follow that aren't linked to a talent yet, matched by name. Link them to show them as one talent (for any other: right-click a talent &rsaquo; Link with another channel...).</p>
+		<ul>${rows}</ul>${more}</section>`;
+}
+addHook("page:user.followedChannels", html => {
+	const panel = linkSuggestPanel();
+	return panel ? html.replace(/<\/header>/, () => "</header>" + panel) : html;
+});
+Object.assign(ACTIONS, {
+	"ls-link": async el => {
+		el.disabled = true;
+		setTalents(await api().link_channels(el.dataset.a, el.dataset.b));
+		toast("Linked");
+		render(false);
+	},
+	"ls-no": async el => {
+		const pair = el.dataset.a + "|" + el.dataset.b;
+		S.settings = await api().save_settings({ link_suggest_dismissed: (S.settings.link_suggest_dismissed || []).concat([pair]) });
+		render(false);
+	},
+	"ls-toggle": () => { S.linkSuggestOpen = !S.linkSuggestOpen; render(false); },
+});
 ACTIONS["tp-open"] = el => {
 	const key = el.dataset.key;
 	const live = S.monitor.streams.find(s => s.channel_key === key && s.status === "live");

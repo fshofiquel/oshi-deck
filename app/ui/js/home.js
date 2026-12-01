@@ -254,13 +254,23 @@ function homeSide(all, dates) {
 	const sorted = (dates || []).slice().sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0) || oshiTier(b.key) - oshiTier(a.key)).slice(0, 6);
 	const dateRow = x => `<li class="hm-date ${x.date === todayKey ? "today" : ""}" data-action="open-talent" data-key="${esc(x.key)}" tabindex="0">${homeAv(x.key, x.name, "hm-dav")}
 		<div><b>${oshiTier(x.key) ? `<i class="fa fa-star oshi-badge t${oshiTier(x.key)}"></i>` : ""}${esc(x.name || x.key)}</b><span class="${esc(x.kind || "")}"><i class="fa ${x.kind === "birthday" ? "fa-birthday-cake" : "fa-star"}"></i> ${esc(label(x))}</span></div></li>`;
-	const events = all.filter(s => s.status === "upcoming" && s.scheduled_at && s.scheduled_at >= endOfDay && s.scheduled_at < now + 8 * 86400 && isBig(streamFlags(s)))
+	// karaoke: live now, then the next 7 days (its own box at the top - so not repeated under events)
+	const kara = all.filter(s => streamFlags(s).karaoke && (s.status === "live"
+		|| (s.status === "upcoming" && s.scheduled_at && s.scheduled_at > now - 3600 && s.scheduled_at < now + 7 * 86400)))
+		.sort((a, b) => (a.status === "live" ? 0 : 1) - (b.status === "live" ? 0 : 1) || (a.status === "live" ? oshiTier(b.channel_key) - oshiTier(a.channel_key) : a.scheduled_at - b.scheduled_at));
+	const karaWhen = s => s.status === "live" ? "LIVE" : s.scheduled_at <= now ? "SOON" : s.scheduled_at < endOfDay ? esc(hhmm(s.scheduled_at))
+		: `<small>${esc(new Date(s.scheduled_at * 1000).toLocaleDateString(undefined, { weekday: "short" }))}</small>${esc(hhmm(s.scheduled_at))}`;
+	const karaRow = s => `<li class="hm-tl hm-kara ${s.status}" data-action="cal-launch" data-key="${esc(s.key)}" tabindex="0">
+		<span class="hm-tlwhen ${s.status === "live" ? "now" : ""}">${karaWhen(s)}</span>${homeAv(s.channel_key || "", s.channel, "hm-tlav", s.avatar)}
+		<div><b title="${esc(s.title || "")}">${esc(s.title || "")}</b><span>${esc(s.channel || "")}${streamFlags(s).unarchived ? ` &middot; <em class="hm-unarch">unarchived</em>` : ""}</span></div></li>`;
+	const events = all.filter(s => s.status === "upcoming" && s.scheduled_at && s.scheduled_at >= endOfDay && s.scheduled_at < now + 8 * 86400 && streamFlags(s).events.length > 0)
 		.sort((a, b) => a.scheduled_at - b.scheduled_at).slice(0, 2);
 	const evRow = s => `<li class="hm-date" data-action="cal-launch" data-key="${esc(s.key)}" tabindex="0">${homeAv(s.channel_key || "", s.channel, "hm-dav", s.avatar)}
 		<div><b title="${esc(s.title || "")}">${esc(s.channel || "")}</b><span class="event"><i class="fa fa-microphone"></i> ${esc((s.title || "").slice(0, 28))} &middot; ${esc(new Date(s.scheduled_at * 1000).toLocaleDateString(undefined, { month: "short", day: "numeric" }))}</span></div></li>`;
 	const box = (title, n, link, inner) => `<section class="hm-box"><div class="hm-boxh"><h3>${title}${n != null ? ` <small>${n}</small>` : ""}</h3>${link ? `<a data-action="goto" data-route="${link}" tabindex="0">All</a>` : ""}</div>${inner}</section>`;
 	const dl = dates === null ? `<div class="loading-big"><span class="spinner"></span></div>` : "";
 	return `<aside class="hm-side">
+		${kara.length ? box(`<i class="fa fa-microphone"></i> Karaoke`, kara.length > 5 ? `5 of ${kara.length}` : kara.length,"live.big", `<ul>${kara.slice(0, 5).map(karaRow).join("")}</ul>`).replace('class="hm-box"', 'class="hm-box hm-karaoke"') : ""}
 		${box("Live &amp; later today", day.length, "user.followedStreams", tl.length ? `<ul>${tl.slice(0, 8).map(tlRow).join("")}</ul>` : `<p class="md-quiet">Nothing live or scheduled today.</p>`)}
 		${collabs.length ? box("Collabs today", collabs.length, "user.followedStreams", `<ul>${collabs.map(colRow).join("")}</ul>`) : ""}
 		${box("Birthdays &amp; events", null, "calendar", dl || (sorted.length || events.length ? `<ul>${sorted.map(dateRow).join("")}${events.map(evRow).join("")}</ul>` : `<p class="md-quiet">None this week.</p>`))}

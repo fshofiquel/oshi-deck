@@ -139,6 +139,24 @@ code += `
 		S.route = { name: "tweets", params: {} }; render(false); S.route = { name: "myday", params: {} };
 		const saved = +localStorage.getItem("homeSeenAt");
 		expectO("Home: going to another page and back keeps the last visit (saved only when the window hides / closes)", saved === seenAt && homeSeen() === seenAt);
+		// the karaoke box: live first, then the next 7 days; nothing past a week; absent with no karaoke
+		S.route = { name: "myday", params: {} };
+		{
+			const base = keep.streams[0];
+			const k = (key, extra) => Object.assign({}, base, { key, video_id: key, flags: { karaoke: true } }, extra);
+			S.monitor.streams = [k("kL", { status: "live", title: "Utawaku <3", flags: { karaoke: true, unarchived: true } }),
+				k("kT", { status: "upcoming", scheduled_at: now + 3 * 86400, title: "Later karaoke" }),
+				k("kX", { status: "upcoming", scheduled_at: now + 9 * 86400, title: "Too far karaoke" })];
+			const kh = drawPage("myday", {});
+			draw("Home with karaoke", () => kh);
+			const box = kh.slice(kh.indexOf("hm-box hm-karaoke"), kh.indexOf("</section>", kh.indexOf("hm-box hm-karaoke")));
+			expectO("Home karaoke box: live first (escaped, unarchived note), a later one with its weekday, nothing past 7 days", kh.includes("hm-box hm-karaoke")
+				&& box.indexOf("Utawaku &lt;3") > 0 && box.indexOf("Utawaku &lt;3") < box.indexOf("Later karaoke") && box.includes(">LIVE<") && box.includes("unarchived")
+				&& box.includes("<small>") && !box.includes("Too far karaoke") && box.includes('data-route="live.big"'));
+			expectO("Home karaoke: a later karaoke isn't repeated under Birthdays & events", (kh.match(/>Later karaoke</g) || []).length === 1);
+			S.monitor.streams = [Object.assign({}, base, { flags: {} })];
+			expectO("Home karaoke box: hidden when no karaoke", !drawPage("myday", {}).includes("hm-karaoke"));
+		}
 		// empty: nobody live, no news / uploads / posts
 		S.route = { name: "myday", params: {} };
 		S.monitor.streams = []; S.tweets.list = []; S.tweets.posts = []; S.tweets.outfits = []; S.home.news = []; S.home.uploads = []; S.myday.dates = [];
@@ -168,6 +186,33 @@ code += `
 		ok("changelog: picking an older version shows only its notes", h.includes("<h4>Big</h4>") && h.includes("<li>new</li>") && !h.includes("fix &lt;b&gt;") && h.includes('value="1" selected'));
 		S.changelogPick = 9; ok("changelog: an out-of-range pick falls back to the oldest", changelogHtml().includes("<li>new</li>"));
 		S.changelog = keep[0]; S.changelogPick = keep[1];
+	}
+	// the link picker (search + follow-and-link) and Talents' "Same talent?" suggestions
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const keep = { f: S.follows, tm: S.talentMap, tg: S.talentGroups, st: S.settings, lk: S.linkKey };
+		S.follows = keep.f.concat([{ provider: "twitch", id: "711", name: "amanekanata_hololive", handle: "amanekanata_hololive" },
+			{ provider: "youtube", id: "UCkanata", name: "Kanata Ch. <b>", handle: "@AmaneKanata" }]);
+		S.talentMap = {}; S.talentGroups = {};
+		S.linkKey = "twitch:711";
+		let h = linkResults("");
+		ok("link picker: every other channel, the same-name one first and marked, escaped, avatars", h.indexOf("Kanata Ch. &lt;b&gt;") > 0 && h.indexOf("Kanata Ch. &lt;b&gt;") < h.indexOf("Kronii")
+			&& h.includes("same name?") && (h.match(/data-action="link-pick"/g) || []).length === S.follows.length - 1 && !h.includes('data-key="twitch:711"') && h.includes("<img"));
+		h = linkResults("kron");
+		ok("link picker: typing filters by name / handle", h.includes("Kronii") && !h.includes("Pekora") && !h.includes('data-action="link-follow"'));
+		h = linkResults("https://www.twitch.tv/moonahoshinova");
+		ok("link picker: a pasted link offers Follow and link (escaped), 'no match' not shown", h.includes('data-action="link-follow"') && h.includes("Follow and link") && !h.includes("No followed channel"));
+		ok("link picker: nothing found and not a link -> the hint", linkResults("zzzzqqq").includes("No followed channel matches"));
+		const sg = linkSuggestions();
+		ok("suggestions: amanekanata_hololive ~ @AmaneKanata (only unlinked non-YouTube channels)", sg.some(x => x.from.id === "711" && x.to.id === "UCkanata") && sg.every(x => x.from.provider !== "youtube"));
+		const panel = drawPage("user.followedChannels", {});
+		ok("Talents: the Same talent? panel with Link / Not the same", panel.includes("link-suggest") && panel.includes('data-action="ls-link" data-a="twitch:711" data-b="youtube:UCkanata"') && panel.includes("Not the same"));
+		S.settings = Object.assign({}, keep.st, { link_suggest_dismissed: ["twitch:711|youtube:UCkanata"] });
+		ok("suggestions: a dismissed pair isn't suggested again", !linkSuggestions().some(x => x.from.id === "711"));
+		S.settings = keep.st;
+		S.talentMap = { "twitch:711": "youtube:UCkanata", "youtube:UCkanata": "youtube:UCkanata" };
+		ok("suggestions: a linked channel isn't suggested", !linkSuggestions().some(x => x.from.id === "711"));
+		S.follows = keep.f; S.talentMap = keep.tm; S.talentGroups = keep.tg; S.linkKey = keep.lk;
 	}
 	// the bottom Now playing bar: a chip per single session, one group chip for a multi-stream, and the group panel
 	{

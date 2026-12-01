@@ -40,10 +40,8 @@ class NotifyMixin:
         if err:                                  # logged outside the lock (logging reaches the window)
             self.log("app", "warning", f"Couldn't save the notified list: {err}")
 
-    def oshi_tier(self, channel_key):
-        """The star tier (0-3) of the talent a channel belongs to (core/desktop/oshi.py)."""
-        if not channel_key:
-            return 0
+    def _main_key(self, channel_key):
+        """The talent's main channel key (talent links / groups) - the channel itself when it has none."""
         memo = getattr(self, "_talent_map_memo", None)
         if memo is None or time.time() - memo[0] > 3:      # the grouping is rebuilt on each call: reuse it briefly
             try:
@@ -51,8 +49,41 @@ class NotifyMixin:
             except Exception:
                 memo = (time.time(), {})
             self._talent_map_memo = memo
-        main = memo[1].get(channel_key, channel_key)
-        return max(self.oshi.tier(main), self.oshi.tier(channel_key))
+        return memo[1].get(channel_key, channel_key)
+
+    def oshi_tier(self, channel_key):
+        """The star tier (0-3) of the talent a channel belongs to (core/desktop/oshi.py)."""
+        if not channel_key:
+            return 0
+        return max(self.oshi.tier(self._main_key(channel_key)), self.oshi.tier(channel_key))
+
+    def _by_talent(self, streams):
+        """One entry per talent: streams of the same talent starting together (a simulcast on YouTube + Twitch,
+        two channels at once) become one notification. The YouTube one leads; the rest ride along in "_also"."""
+        groups = {}
+        for s in streams:
+            k = s.get("channel_key")
+            groups.setdefault(self._main_key(k) if k else s["key"], []).append(s)
+        out = []
+        for g in groups.values():
+            out += self._bundle(g)
+        return out
+
+    def _bundle(self, streams):
+        """One talent's streams -> notification entries. Only a simulcast merges: each channel once, and all alike
+        (a karaoke / event stream is never folded under a plain one; two streams on one channel stay two)."""
+        bundles = []
+        for s in sorted(streams, key=lambda x: x.get("provider") != "youtube"):
+            f = self._karaoke(s)
+            kind = (bool(f["karaoke"]), tuple(f["events"]), bool(s.get("guests")), s.get("placeholder"), bool(s.get("premiere")))
+            ch = s.get("channel_key") or s["key"]
+            b = next((b for b in bundles if b[0] == kind and ch not in b[2]), None)
+            if b:
+                b[1].append(s)
+                b[2].add(ch)
+            else:
+                bundles.append((kind, [s], {ch}))
+        return [dict(b[0], _also=b[1:]) if len(b) > 1 else b[0] for _, b, _ in bundles]
 
     def _notifiable(self, streams):
         """Followed / not blocked / provider switched on (2+ star oshi come through the provider switches)."""
@@ -77,6 +108,7 @@ class NotifyMixin:
         if not group:
             return
         self._mark_notified(f"live:{s['key']}" for s in group)
+        group = self._by_talent(group)
         if len(group) == 1:
             self._notify_one(group[0])
         else:
@@ -108,7 +140,7 @@ class NotifyMixin:
         if not due:
             return
         self._mark_notified(f"soon:{s['key']}" for s in due)
-        for s in due:
+        for s in self._by_talent(due):
             self._notify_one(s, soon=max(1, round((s["scheduled_at"] - now) / 60)))
 
     def _notify_group(self, group, route):
@@ -128,7 +160,24 @@ class NotifyMixin:
         prio = max((self.oshi_tier(x.get("channel_key")) for x in group), default=0)
         system.notify(title, shown, icon, f"{system.PROTOCOL}://open/{route}", priority=prio)
         for s in group:
-            self.emit("notification", s)
+            self._emit_notified(s)
+
+    def _emit_notified(self, s):
+        """Tell the window about every stream a notification covered (the lead and any that rode along)."""
+        for x in [s] + list(s.get("_also") or []):
+            self.emit("notification", {k: v for k, v in x.items() if k != "_also"})
+
+    def _where(self, s):
+        """ "" (YouTube only), " on Twitch", " on YouTube and Twitch" - every platform this talent is live on."""
+        from core.sources import platforms
+        names = []
+        for x in [s] + list(s.get("_also") or []):
+            n = platforms.name(x["provider"]) if x["provider"] != "youtube" else "YouTube"
+            if n not in names:
+                names.append(n)
+        if names == ["YouTube"]:
+            return ""
+        return " on " + (" and ".join(names) if len(names) <= 2 else ", ".join(names[:-1]) + " and " + names[-1])
 
     def _karaoke(self, s):
         """Karaoke / big event / unarchived flags, including the Holodex topic if it's known by now."""
@@ -151,21 +200,20 @@ class NotifyMixin:
             kind = ("Unarchived " + kind[0].lower() + kind[1:]) if f["unarchived"] else kind
             title = (f"{kind} about to start: {s['channel']}{when}" if s["status"] == "upcoming" else f"{kind}: {s['channel']}")
             system.notify(title, s.get("title") or "", icon, f"{system.PROTOCOL}://launch/{quote(s['key'], safe='')}", priority=prio)
-            self.emit("notification", s)
+            self._emit_notified(s)
             return
         if s.get("guests"):
             who = ", ".join(s["guests"][:3]) + (" and more" if len(s["guests"]) > 3 else "")
             title = (f"{who}: guest on {s['channel']}'s stream" + (f" - about to start{when}" if s["status"] == "upcoming" else ""))
             system.notify(title, s.get("title") or "", icon, f"{system.PROTOCOL}://launch/{quote(s['key'], safe='')}", priority=prio)
-            self.emit("notification", s)
+            self._emit_notified(s)
             return
         if s.get("placeholder") == "event":
             title = (f"{s['channel']}: event about to start{when}" if s["status"] == "upcoming" else f"{s['channel']}: event now")
             system.notify(title, s.get("title") or "", icon, f"{system.PROTOCOL}://launch/{quote(s['key'], safe='')}", priority=prio)
-            self.emit("notification", s)
+            self._emit_notified(s)
             return
-        from core.sources import platforms
-        where = "" if s["provider"] == "youtube" else f" on {platforms.name(s['provider'])}"
+        where = self._where(s)
         if s["status"] == "upcoming":
             title = f"{s['channel']} is about to go live{where}{when}" if not s.get("premiere") else f"{s['channel']}: premiere about to start{when}"
         elif s.get("premiere"):
@@ -173,4 +221,4 @@ class NotifyMixin:
         else:
             title = f"{s['channel']} is live{where}"
         system.notify(title, s.get("title") or "", icon, f"{system.PROTOCOL}://launch/{quote(s['key'], safe='')}", priority=prio)
-        self.emit("notification", s)
+        self._emit_notified(s)

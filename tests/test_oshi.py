@@ -39,6 +39,7 @@ try:
     class Stub:
         _notifiable = main.App._notifiable
         oshi_tier = main.App.oshi_tier
+        _main_key = main.App._main_key
     app = Stub()
     app.settings = {"notify_youtube": False, "notify_twitch": True}
     app.monitor = type("M", (), {"blocked_keys": lambda self: set()})()

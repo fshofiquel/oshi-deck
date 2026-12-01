@@ -106,6 +106,24 @@ class VTuberApi:
         self._app._emit_talents()
         return self._app.talents.groups()
 
+    def follow_and_link(self, key, text):
+        """The link picker's "Follow and link": follow a channel by its link / @handle, then link it to `key`."""
+        r = self.add_channel(text)
+        if not r.get("ok"):
+            return r
+        e = r.get("entry") or {}
+        if not e.get("provider") or not e.get("id"):
+            return {"ok": False, "message": "Couldn't read that channel."}
+        other = f"{e['provider']}:{e['id']}"
+        if other == key:
+            return {"ok": False, "message": "That's the same channel."}
+        if not self._app.talents.link(key, other):
+            return {"ok": False, "follows": r.get("follows"),
+                    "message": f"Followed {e.get('name') or other}, but couldn't link it (is the first channel still followed?)"}
+        self._app._emit_talents()
+        r["talents"] = self._app.talents.groups()
+        return r
+
     def unlink_channel(self, key):
         self._app.talents.unlink(key)
         self._app._emit_talents()

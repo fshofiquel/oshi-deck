@@ -109,7 +109,26 @@ main.content > header h2.with-logo img.talent-logo { height: 2.8rem; max-width: 
 .channel-item .talent-platform .tp-live i { font-size: max(.75rem, .7em); }
 .channel-item .talent-platform .tp-up { color: var(--accent-light); }
 .channel-item .talent-platform .tp-off { color: var(--text-hint); }
-.link-select { width: 100%; height: 2.4rem; font: inherit; color: var(--text-alt); background: var(--input-bg); border: 1px solid var(--input-border); }
+/* the link picker (talentlink.js openLinkDialog): search box + a scrolling list of channels */
+.link-results { list-style: none; margin: .5rem 0 0; padding: 0; max-height: 50vh; overflow-y: auto; border: 1px solid var(--border-4); border-radius: var(--r-sm); }
+.lk-row { display: flex; align-items: center; gap: .6rem; padding: .4rem .6rem; border-top: 1px solid var(--border-1b); cursor: pointer; }
+.lk-row:first-child { border-top: 0; }
+.lk-row:hover, .lk-row:focus-visible { background: var(--hover-bg); outline: none; }
+.lk-row.busy { opacity: .6; pointer-events: none; }
+.lk-av { flex: none; width: 32px; height: 32px; border-radius: 50%; overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--surf-2); color: var(--text-alt); font-weight: 700; }
+.lk-av img { width: 100%; height: 100%; object-fit: cover; }
+.lk-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.lk-text b { color: var(--text-alt); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lk-text small { color: var(--text-hint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lk-text small .tp-icon { width: 12px; height: 12px; vertical-align: -1px; }
+.lk-guess { flex: none; font-size: .78rem; color: var(--accent-light); }
+.lk-new .lk-av { background: var(--accent); color: #fff; }
+.lk-more { padding: .5rem .6rem; color: var(--text-hint); font-size: .85rem; }
+/* Talents: "Same talent?" suggestions */
+.link-suggest .ls-ch b { color: #fff; font-weight: 500; }
+.link-suggest .ls-ch small { color: var(--text-hint); }
+.link-suggest .ls-ch .tp-icon { width: 14px; height: 14px; vertical-align: -2px; }
+.link-suggest .ls-eq { margin: 0 .4rem; color: var(--text-hint); }
 
 /* new channels of followed talents (js/discover.js) */
 .new-channels { margin: .5rem 0 1rem; padding: .6rem .8rem; border: 1px solid var(--border-4); border-left: 3px solid var(--accent); background: var(--surf-e); }

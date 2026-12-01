@@ -132,6 +132,9 @@ class Talents:
             return False
         with self._lock:
             self.unlinked = [k for k in self.unlinked if k not in (a, b)]
+            # an old link of a or b to a channel you've since unfollowed (e.g. a mis-click, then unfollowed) goes:
+            # it would otherwise come back the day that channel is followed again
+            self.links = [p for p in self.links if not ((a in p or b in p) and any(k not in followed for k in p))]
             if [a, b] not in self.links and [b, a] not in self.links:
                 self.links.append([a, b])
             self._save()

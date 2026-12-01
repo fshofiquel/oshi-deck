@@ -66,7 +66,12 @@ try:
     check(t2.mapping().get(SOLO) == CHOCO, "Link with any followed channel")
     check(t2.link(SOLO, "youtube:notfollowed") is False and all("youtube:notfollowed" not in p for p in t2.links),
           "a channel that isn't followed can't be linked")
-    empty = talents.Talents(VT(), lambda: [], path=path)
+    # a mis-click link (SOLO <-> GONE), then GONE unfollowed: linking SOLO properly drops the stale pair
+    t2.links.append([SOLO, "youtube:gone"])
+    t2.link(SOLO, MIKO_YT)
+    check([SOLO, "youtube:gone"] not in t2.links and [SOLO, MIKO_YT] in t2.links and [SOLO, CHOCO] in t2.links,
+          "linking drops its old links to unfollowed channels (keeps the followed ones)")
+    empty =talents.Talents(VT(), lambda: [], path=path)
     before = open(path, encoding="utf-8").read()
     empty._last = {"x": ["a", "b"]}
     check(empty.groups() == {"x": ["a", "b"]} and open(path, encoding="utf-8").read() == before,
