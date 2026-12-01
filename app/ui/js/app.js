@@ -110,6 +110,17 @@ function updateChrome() {
 	document.body.classList.toggle("theme-grey", S.settings.theme === "grey");
 	$("#search-input").placeholder = "Search talents, streams";
 	runHooks("chrome", null);   // the rail + Followed list + active nav item (js/rail.js)
+	topProgress();
+}
+// the thin bar at the very top while the channel check runs, whatever page is open (same % as the Activity panel)
+function topProgress() {
+	const el = document.getElementById("top-progress");
+	if (!el) return;
+	const m = S.monitor, on = !!m.checking;
+	const pct = on ? Math.max(m.percent || 0, S.checkPct || 0) : 0;
+	if (on) S.checkPct = pct;
+	el.classList.toggle("on", on);
+	if (el.firstElementChild) el.firstElementChild.style.width = (on ? Math.max(pct, 2) : 100) + "%";
 }
 
 function bindImages(root) {

@@ -155,6 +155,20 @@ code += `
 		if (name === "settings" || name === "channel" || name === "profile" || name === "talent") continue;
 		route(name);
 	}
+	// Settings > About "What's new": one version at a time, picked from a drop-down (newest first)
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const keep = [S.changelog, S.changelogPick];
+		S.changelog = parseChangelog("# Changelog\\r\\n\\r\\nintro\\r\\n\\r\\n## 2.0.1 - x\\r\\n- fix <b>\\r\\n\\r\\n## 2.0.0 - y\\r\\n### Big\\r\\n- new\\r\\n");
+		S.changelogPick = 0;
+		let h = changelogHtml();
+		ok("changelog: a version drop-down, newest shown, escaped, the older one not shown", S.changelog.length === 2 && h.includes('class="form-control cl-version"')
+			&& (h.match(/<option /g) || []).length === 2 && h.includes("fix &lt;b&gt;") && !h.includes("<li>new</li>") && !h.includes("intro"));
+		S.changelogPick = 1; h = changelogHtml();
+		ok("changelog: picking an older version shows only its notes", h.includes("<h4>Big</h4>") && h.includes("<li>new</li>") && !h.includes("fix &lt;b&gt;") && h.includes('value="1" selected'));
+		S.changelogPick = 9; ok("changelog: an out-of-range pick falls back to the oldest", changelogHtml().includes("<li>new</li>"));
+		S.changelog = keep[0]; S.changelogPick = keep[1];
+	}
 	// the bottom Now playing bar: a chip per single session, one group chip for a multi-stream, and the group panel
 	{
 		const saveS = S.sessions, saveC = S.collabs, saveG = S.npGroup;

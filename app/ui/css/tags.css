@@ -58,7 +58,13 @@
 
 /* Settings > About: What's new (ui/CHANGELOG.md) */
 .content-about .changelog { margin-top: 1.5rem; max-width: 60rem; color: var(--text-alt); }
-.content-about .changelog h2 { font-size: 1.3em; margin: 0 0 .6rem; }
+.content-about .changelog h2 { font-size: 1.3em; margin: 0; }
+.content-about .changelog .cl-head { display: flex; align-items: center; gap: .8rem; flex-wrap: wrap; margin-bottom: .6rem; }
+.content-about .changelog .cl-version { width: auto; max-width: 100%; }
+/* thin bar along the top of the window while the channel check runs - on every page (app.js topProgress) */
+#top-progress { position: fixed; top: 0; left: 0; right: 0; height: 3px; z-index: 9999; pointer-events: none; opacity: 0; transition: opacity .3s; }
+#top-progress.on { opacity: 1; }
+#top-progress > div { height: 100%; width: 0; background: var(--accent); transition: width .4s ease; }
 .content-about .changelog h3 { font-weight: 300; font-size: 1.1em; margin: 1.2rem 0 .3rem; color: var(--text-alt); }
 .content-about .changelog h4 { font-weight: 300; font-size: max(.75rem, .95em); margin: .7rem 0 .2rem; color: var(--text-hint); text-transform: uppercase; letter-spacing: .04em; }
 .content-about .changelog ul { margin: 0; padding-left: 1.2rem; }

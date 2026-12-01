@@ -346,32 +346,57 @@ function renderAbout() {
 		<dt>Last check</dt><dd>${S.monitor.last_check ? esc(fmtDate(S.monitor.last_check)) : "never"}</dd>
 		<dt>Log</dt><dd><button type="button" class="btn btn-default small icon-and-text" data-action="goto" data-route="log"><i class="fa fa-file-text-o"></i>Open the log</button></dd>
 	</dl>
-	<section class="changelog" id="changelog">${S.changelogHtml || '<span class="spinner"></span>'}</section></main-about>`;
+	<section class="changelog" id="changelog">${S.changelog ? changelogHtml() : '<span class="spinner"></span>'}</section></main-about>`;
 }
-// "What's new": ui/CHANGELOG.md, rendered (headings + bullet lists only)
+// "What's new": ui/CHANGELOG.md, rendered (headings + bullet lists only) - one version at a time, picked from a drop-down
+function mdBlock(lines) {
+	let html = "", inList = false;
+	const close = () => { if (inList) { html += "</ul>"; inList = false; } };
+	for (const raw of lines) {
+		const line = raw.trimEnd();
+		if (/^### /.test(line)) { close(); html += `<h4>${esc(line.slice(4))}</h4>`; }
+		else if (/^- /.test(line)) { if (!inList) { html += "<ul>"; inList = true; } html += `<li>${esc(line.slice(2))}</li>`; }
+		else if (line.trim()) { close(); html += `<p class="hint">${esc(line)}</p>`; }
+		else close();
+	}
+	close();
+	return html;
+}
+function parseChangelog(md) {
+	const versions = [];
+	let cur = null;
+	for (const line of md.split(/\r?\n/)) {
+		if (/^# /.test(line)) continue;
+		if (/^## /.test(line)) { cur = { title: line.slice(3).trim(), lines: [] }; versions.push(cur); }
+		else if (cur) cur.lines.push(line);
+	}
+	return versions.map(v => ({ title: v.title, html: mdBlock(v.lines) }));
+}
+function changelogHtml() {
+	const vs = S.changelog || [];
+	if (!vs.length) return "";
+	const i = Math.min(S.changelogPick || 0, vs.length - 1);
+	return `<div class="cl-head"><h2>What's new</h2>
+		<select class="form-control cl-version" aria-label="Version">${vs.map((v, n) => `<option value="${n}"${n === i ? " selected" : ""}>${esc(v.title)}</option>`).join("")}</select></div>
+		<div class="cl-body">${vs[i].html}</div>`;
+}
 async function loadChangelog() {
-	if (S.changelogHtml) return;
-	try {
-		const md = await (await fetch("CHANGELOG.md?v=" + encodeURIComponent(S.version || ""))).text();
-		let html = "", inList = false;
-		for (const raw of md.split(/\r?\n/)) {
-			const line = raw.trimEnd();
-			const close = () => { if (inList) { html += "</ul>"; inList = false; } };
-			if (/^# /.test(line)) continue;
-			if (/^## /.test(line)) { close(); html += `<h3>${esc(line.slice(3))}</h3>`; }
-			else if (/^### /.test(line)) { close(); html += `<h4>${esc(line.slice(4))}</h4>`; }
-			else if (/^- /.test(line)) { if (!inList) { html += "<ul>"; inList = true; } html += `<li>${esc(line.slice(2))}</li>`; }
-			else if (line.trim()) { close(); html += `<p class="hint">${esc(line)}</p>`; }
-			else close();
+	if (!S.changelog) {
+		try {
+			S.changelog = parseChangelog(await (await fetch("CHANGELOG.md?v=" + encodeURIComponent(S.version || ""))).text());
+		} catch (e) {
+			S.changelog = [];
 		}
-		if (inList) html += "</ul>";
-		S.changelogHtml = `<h2>What's new</h2>${html}`;
-	} catch (e) {
-		S.changelogHtml = "";
 	}
 	const el = document.getElementById("changelog");
-	if (el) el.innerHTML = S.changelogHtml;
+	if (el) el.innerHTML = changelogHtml();
 }
+document.addEventListener("change", e => {
+	if (!e.target.matches(".cl-version")) return;
+	S.changelogPick = Number(e.target.value) || 0;
+	const el = document.getElementById("changelog");
+	if (el) el.innerHTML = changelogHtml();
+});
 
 function renderLog() {
 	const lines = S.log.slice(-800).reverse();

@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.3.4 - 2026-11-30
+- **What's new** (Settings > About) shows one version at a time - pick a version from the drop-down (opens on the newest) instead of one long list.
+- **A thin bar along the top of the window** shows how far the channel check is, whatever page you're on.
+
 ## 2.3.3 - 2026-11-30
 - **Volume slider** (player bar): now changes the volume while you drag, and stays where you left it instead of jumping back.
 - **Times follow your system's clock format** (12-hour where that's your setting) on Home, the timelines and Calendar.
