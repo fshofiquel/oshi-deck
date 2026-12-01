@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.4.1 - 2026-11-30
+- **Home: the Karaoke box is always there** (top of the right side) - with "No karaoke live or coming up this week" when there is none, instead of only appearing when there is.
+
 ## 2.4.0 - 2026-11-30
 - **One notification per talent**: when a talent goes live on several channels at once (e.g. YouTube and Twitch together) you get one notification - "Kanata is live on YouTube and Twitch" - instead of one per channel or a "2 channels went live". The same for "about to go live".
 - **Home: a Karaoke box** at the top of the right side - karaoke streams live now first, then the next 7 days (today's with the time, later ones with the day). Click one to watch.

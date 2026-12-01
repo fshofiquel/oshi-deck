@@ -270,7 +270,8 @@ function homeSide(all, dates) {
 	const box = (title, n, link, inner) => `<section class="hm-box"><div class="hm-boxh"><h3>${title}${n != null ? ` <small>${n}</small>` : ""}</h3>${link ? `<a data-action="goto" data-route="${link}" tabindex="0">All</a>` : ""}</div>${inner}</section>`;
 	const dl = dates === null ? `<div class="loading-big"><span class="spinner"></span></div>` : "";
 	return `<aside class="hm-side">
-		${kara.length ? box(`<i class="fa fa-microphone"></i> Karaoke`, kara.length > 5 ? `5 of ${kara.length}` : kara.length,"live.big", `<ul>${kara.slice(0, 5).map(karaRow).join("")}</ul>`).replace('class="hm-box"', 'class="hm-box hm-karaoke"') : ""}
+		${box(`<i class="fa fa-microphone"></i> Karaoke`, kara.length > 5 ? `5 of ${kara.length}` : kara.length || null, "live.big",
+			kara.length ? `<ul>${kara.slice(0, 5).map(karaRow).join("")}</ul>` : `<p class="md-quiet">No karaoke live or coming up this week.</p>`).replace('class="hm-box"', 'class="hm-box hm-karaoke"')}
 		${box("Live &amp; later today", day.length, "user.followedStreams", tl.length ? `<ul>${tl.slice(0, 8).map(tlRow).join("")}</ul>` : `<p class="md-quiet">Nothing live or scheduled today.</p>`)}
 		${collabs.length ? box("Collabs today", collabs.length, "user.followedStreams", `<ul>${collabs.map(colRow).join("")}</ul>`) : ""}
 		${box("Birthdays &amp; events", null, "calendar", dl || (sorted.length || events.length ? `<ul>${sorted.map(dateRow).join("")}${events.map(evRow).join("")}</ul>` : `<p class="md-quiet">None this week.</p>`))}

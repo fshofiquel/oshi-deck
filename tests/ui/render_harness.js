@@ -155,7 +155,7 @@ code += `
 				&& box.includes("<small>") && !box.includes("Too far karaoke") && box.includes('data-route="live.big"'));
 			expectO("Home karaoke: a later karaoke isn't repeated under Birthdays & events", (kh.match(/>Later karaoke</g) || []).length === 1);
 			S.monitor.streams = [Object.assign({}, base, { flags: {} })];
-			expectO("Home karaoke box: hidden when no karaoke", !drawPage("myday", {}).includes("hm-karaoke"));
+			{ const e0 = drawPage("myday", {}); expectO("Home karaoke box: always there, with a quiet line when no karaoke", e0.includes("hm-karaoke") && e0.includes("No karaoke live or coming up this week")); }
 		}
 		// empty: nobody live, no news / uploads / posts
 		S.route = { name: "myday", params: {} };
