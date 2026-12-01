@@ -132,7 +132,7 @@ check(embed.VideoPanel(lambda: None, None, host=FakeHost()).hwnd() is None, "no 
 
 # ---- mpv args
 a = embed.mpv_args(777)
-check(a[:5] == ["--wid=777", "--keep-open=yes", "--force-window=yes", "--no-border", "--osc=no"]
+check(a[:6] == ["--wid=777", "--keep-open=yes", "--force-window=yes", "--no-border", "--osc=no", "--window-dragging=no"]
       and any(x.startswith("--script-opts-append=uosc-disable_elements=") and "timeline" in x and "controls" in x for x in a),
       f"mpv args (uosc's on-screen bar off): {a}")
 check("--input-vo-keyboard=no" not in a and "--input-cursor=no" not in a, "mpv gets the mouse + keyboard (the overlay needs them)")

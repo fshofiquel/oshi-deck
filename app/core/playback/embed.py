@@ -30,7 +30,10 @@ def mpv_args(hwnd, vod=False):
     for YouTube's subtitle tracks (the overlay's CC menu lists them)."""
     # uosc (the owner's mpv UI script) draws its own bar inside the video: its on-screen parts are switched off here
     # (the overlay has the controls) - the script itself stays loaded, as do the clip scripts
+    # --window-dragging=no: mpv drags its own window on a click-and-move; embedded, that moved the video around
+    # inside the page (once 2.7.1 let real clicks through)
     args = [f"--wid={int(hwnd)}", "--keep-open=yes", "--force-window=yes", "--no-border", "--osc=no",
+            "--window-dragging=no",
             f"--script={osc_dir().replace(chr(92), '/')}",
             "--script-opts-append=uosc-disable_elements=timeline,controls,volume,top_bar,speed,buffer_indicator,"
             "pause_indicator,window_border,idle_indicator,audio_indicator"]
