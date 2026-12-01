@@ -623,6 +623,32 @@ code += `
 		} finally { mvPovsOf = povsBefore; }
 	}
 	// Talents list: oshi stars + "Oshi only"; a settings cog on Live / Upcoming / Talents / Posts / My day
+	// the Talents list's search box (2.8.1, backlog 22)
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const keepQ = S.talentQuery, keepR = S.route, keepG = S.channelGroups;
+		S.route = { name: "user.followedChannels", params: {} };
+		S.talentQuery = "";
+		const all = drawPage("user.followedChannels", {});
+		draw("talents list with the search box", () => all);
+		const n = h => (h.match(/class="channel-item/g) || []).length;
+		ok("talents search: the box is there, nothing filtered when empty", all.includes('id="talent-search"') && all.includes('id="tl-body"') && !all.includes("tl-matches"));
+		const byName = talentsBody(talentsList()), one = (S.talentQuery = "kronii", talentsBody(talentsList()));
+		ok("talents search: by name", n(one) === 1 && one.includes("Kronii") && one.includes("tl-matches") && n(one) < n(byName));
+		S.talentQuery = "@usadapekora";
+		ok("talents search: by @handle (with or without the @)", n(talentsBody(talentsList())) === 1 && (S.talentQuery = "usadapekora", n(talentsBody(talentsList())) === 1));
+		S.talentQuery = "ぺこら";
+		ok("talents search: Japanese names", n(talentsBody(talentsList())) === 1);
+		S.talentQuery = "zzznotthere";
+		const none = talentsBody(talentsList());
+		ok("talents search: no match says so (escaped)", none.includes("No talent matches") && (S.talentQuery = "<b>", talentsBody(talentsList()).includes("&lt;b&gt;")));
+		const pek = S.follows[0], g = channelGroup(pek.id);
+		if (g) { S.talentQuery = g.label.split(" ")[0]; ok("talents search: by group / company", n(talentsBody(talentsList())) >= 1); }
+		S.channelGroups = true; S.talentQuery = "kronii";
+		ok("talents search: works in the grouped view too", n(talentsBody(talentsList())) === 1);
+		ok("talents search: group headings can't be folded while searching", talentsBody(talentsList()).includes(" disabled ") && !talentsBody(talentsList()).includes("toggle-talent-group"));
+		S.talentQuery = keepQ; S.route = keepR; S.channelGroups = keepG;
+	}
 	if (typeof talentKeyFor === "function" && typeof settingsCog === "function") {
 		const key = S.follows.map(f => f.provider + ":" + f.id).find(k => talentKeyFor(k));
 		const oshiBefore = S.oshi;

@@ -54,3 +54,10 @@
 .tl-av { flex: none; width: 20px; height: 20px; border-radius: 50%; object-fit: cover; background: var(--chip-bg); font-size: 11px; line-height: 20px; text-align: center; }
 .tl-row .pills { display: flex; gap: 4px; flex: none; }
 @media (max-width: 760px) { .tl-thumb { width: 96px; } .tl-row .pills { display: none; } .md-date { width: 100%; } }
+
+/* 2.8.1: the Talents list's search box (same look as the music page's) */
+.tl-search { display: flex; align-items: center; gap: var(--sp-2); width: min(26rem, 100%); padding: 0 var(--sp-3); height: 2.2rem; margin: var(--sp-2) 0 var(--sp-3); border-radius: var(--r-pill); background: var(--input-bg); border: 1px solid var(--input-border); }
+.tl-search:focus-within { border-color: var(--accent); }
+.tl-search input { flex: 1; min-width: 0; border: 0; background: transparent; color: var(--text-alt); font: inherit; outline: none; }
+.tl-search .fa { color: var(--text-hint); }
+.tl-matches { margin: 0 0 var(--sp-2); font-size: .85em; color: var(--text-hint); }

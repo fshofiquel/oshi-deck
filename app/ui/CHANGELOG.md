@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.8.1 - 2026-12-01
+- **Search on the Talents page**: a search box above the list filters as you type - by name (also Japanese names), @handle, a linked channel's name, company or group (e.g. "myth", "holox", "@kanata", "nijisanji luxiem"); works with the grouped view, Oshi only and the platform chips. Esc clears it.
+- The Talents list's "open the group page" button now sits on the group's heading line.
+
 ## 2.8.0 - 2026-12-01
 - **Company, branch and group pages.** On a talent's page the "company › group" label is now links: open the company (e.g. hololive production), its branch (hololive, HOLOSTARS, HOLOSTARS English) or the group (Myth, holoX, ReGLOSS...). Each page has the logo and banner, the official links, a short summary from the VTuber wiki, who of them is live or streaming soon, and **every talent** of it - not just the ones you follow - with a **Follow** button. Graduated talents are in a folded "Alumni" section at the bottom.
 - **Up to date with hololive's new structure**: the Japanese, Indonesian, English and DEV_IS branches merged into one "hololive" in September 2026 - units are listed like hololive's own site (Gen 0 ... ASOBI★MAWARI-TAI!); HOLOSTARS and HOLOSTARS English stay separate branches.

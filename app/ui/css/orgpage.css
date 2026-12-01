@@ -64,5 +64,7 @@
 .op-alumni .op-grid { opacity: .6; margin-top: .5rem; }
 .tp-group a.op-crumb { color: inherit; }
 .tp-group a.op-crumb:hover { color: var(--accent-light); }
+.tg-head { display: flex; align-items: center; }            /* the group page icon sits right after the heading */
+.tg-head .tg-btn { flex: 1; width: auto; }
 .tg-open { background: none; border: 0; color: var(--text-hint); cursor: pointer; padding: 0 .4rem; }
 .tg-open:hover { color: var(--accent-light); }

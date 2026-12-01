@@ -95,22 +95,67 @@ function talentFolded() {
 	return S._tgFolded;
 }
 
+// the Talents list's search box: name, @handle, a linked channel's name, company, branch / group (backlog 22)
+function talentSearchNorm(t) { return String(t || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/^@/, "").trim(); }
+function talentSearchText(c) {
+	const { org, g } = talentInfo(c);
+	const pth = (g && (S.orgPaths[org] || {})[g.value]) || {};
+	const chans = [c, ...(c._linked || [])];
+	const parts = [org, g && g.label, g && g.value, pth.branch, pth.group];
+	for (const x of chans) parts.push(x.name, x.handle, x.handle && x.handle.replace(/^@/, ""), x.id);
+	return talentSearchNorm(parts.filter(Boolean).join(" | "));
+}
+function talentMatches(c, q) {
+	const words = talentSearchNorm(q).split(/\s+/).filter(Boolean).map(w => w.replace(/^@/, ""));
+	if (!words.length) return true;
+	const text = talentSearchText(c);
+	return words.every(w => text.includes(w));          // every word somewhere: "myth gura", "holox", "@kanata"
+}
+function talentsBody(list) {
+	const q = S.talentQuery || "";
+	const shown = q.trim() ? list.filter(c => talentMatches(c, q)) : list;
+	if (!list.length) return `<p>The returned list of followed channels is empty.</p>
+		<ul class="list-empty"><li><a data-action="goto" data-route="settings" data-tab="channels"><i class="fa fa-caret-right"></i>Import or add channels</a></li></ul>`;
+	if (!shown.length) return `<p class="cal-empty"><i class="fa fa-search"></i> No talent matches "${esc(q.trim())}".</p>`;
+	const note = q.trim() ? `<p class="tl-matches">${shown.length} of ${list.length} talents</p>` : "";
+	return note + channelHead() + (S.channelGroups ? groupedChannels(shown, !!q.trim()) : `<ul class="content-list channels rows">${shown.map(c => channelItem(c)).join("")}</ul>`);
+}
+function talentsList() { return sortChannels(mergeTalents(filtered(S.follows))); }     // one entry per talent
+
 function renderFollowedChannels() {
-	let list = filtered(S.follows);
-	list = sortChannels(mergeTalents(list));     // one entry per talent
+	const list = talentsList();
 	const groupBtn = `<button type="button" class="btn ${S.channelGroups ? "btn-primary active" : "btn-default"}" data-action="toggle-channel-groups" title="${S.channelGroups ? "Grouped by company and generation - click for one list" : "Group by company and generation"}"><i class="fa fa-sitemap"></i></button>`;
 	const addBtn = `<button type="button" class="btn btn-default" data-action="goto" data-route="settings" data-tab="channels" title="Add / import channels"><i class="fa fa-plus"></i></button>`;
 	return `<header><h2>Talents</h2>${headlineTotals(list.length)}
 		${quickBar(groupBtn + addBtn + settingsCog("channels", "Settings: channels (add, import, blocked)"))}</header>
 		${filterChips()}${checkingLine()}
-		${list.length ? channelHead() + (S.channelGroups ? groupedChannels(list) : `<ul class="content-list channels rows">${list.map(c => channelItem(c)).join("")}</ul>`)
-		: `<p>The returned list of followed channels is empty.</p>
-		<ul class="list-empty"><li><a data-action="goto" data-route="settings" data-tab="channels"><i class="fa fa-caret-right"></i>Import or add channels</a></li></ul>`}`;
+		${list.length ? `<div class="tl-search"><i class="fa fa-search"></i><input type="search" id="talent-search" placeholder="Search name, @handle, company, group" title="Search talents by name, @handle, company or group" value="${esc(S.talentQuery || "")}" autocomplete="off" spellcheck="false" aria-label="Search talents"></div>` : ""}
+		<div id="tl-body">${talentsBody(list)}</div>`;
 }
+// typing filters in place (the box keeps focus); Esc clears it
+document.addEventListener("input", e => {
+	if (e.target.id !== "talent-search") return;
+	S.talentQuery = e.target.value;
+	const body = document.getElementById("tl-body");
+	if (body) { body.innerHTML = talentsBody(talentsList()); if (typeof bindImages === "function") bindImages(body); }
+});
+// live data while the box has focus: render() leaves a page with a focused input alone, so refresh just the list
+function talentsRefreshInPlace() {
+	const box = document.getElementById("talent-search"), body = document.getElementById("tl-body");
+	if (!box || !body || document.activeElement !== box || S.route.name !== "user.followedChannels") return;
+	body.innerHTML = talentsBody(talentsList());
+	if (typeof bindImages === "function") bindImages(body);
+}
+document.addEventListener("keydown", e => {
+	if (e.key === "Escape" && e.target.id === "talent-search" && e.target.value) {
+		e.preventDefault(); e.stopPropagation();
+		e.target.value = ""; e.target.dispatchEvent(new Event("input", { bubbles: true }));
+	}
+}, true);
 
 // Followed Channels by company (Holodex org, else the VTuber wiki's) and group / generation (Holodex,
 // in Holodex's order): one heading per company + generation (click = fold it); inside, the order of the column headers
-function groupedChannels(list) {
+function groupedChannels(list, searching) {
 	const orgs = new Map();
 	for (const c of list) {
 		const { org, g } = talentInfo(c);
@@ -126,7 +171,7 @@ function groupedChannels(list) {
 	const rank = name => !name ? 2 : /independent/i.test(name) ? 1 : 0;      // companies, independents, the rest
 	const byCode = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 	const flip = S.channelSort === "company" && S.channelSortRev;
-	const folded = talentFolded();
+	const folded = searching ? new Set() : talentFolded();      // a search shows its matches even in folded groups
 	const sections = [...orgs.values()].sort((a, b) => rank(a.name) - rank(b.name) || a.name.localeCompare(b.name));
 	if (flip) sections.reverse();
 	return sections.map(o => {
@@ -136,7 +181,7 @@ function groupedChannels(list) {
 			const id = `${o.name.toLowerCase()}|${x.g ? x.g.key : ""}`, off = folded.has(id);
 			const pth = (x.g && (S.orgPaths[o.name] || {})[x.g.value]) || {};
 			const label = (o.name || "Other channels") + (x.g ? " \u00b7 " + x.g.label : "");
-			return `<section class="org-section tg-section ${off ? "folded" : ""}"><h3 class="tg-head"><button type="button" class="tg-btn" data-action="toggle-talent-group" data-id="${esc(id)}" aria-expanded="${off ? "false" : "true"}" title="${off ? "Show" : "Fold"} ${esc(label)}${x.g && x.g.label !== x.g.value ? ` (Holodex: ${esc(x.g.value)})` : ""}"><i class="fa fa-caret-${off ? "right" : "down"}"></i><span class="tg-name">${esc(label)}</span><small>${x.items.length}</small></button>${o.name && x.g && typeof opGoAttrs === "function" ? `<button type="button" class="tg-open" ${opGoAttrs(o.name, pth.branch, pth.group || x.g.label)} title="Open the ${esc(pth.group || x.g.label)} page"><i class="fa fa-external-link"></i></button>` : ""}</h3>
+			return `<section class="org-section tg-section ${off ? "folded" : ""}"><h3 class="tg-head"><button type="button" class="tg-btn" ${searching ? "disabled" : `data-action="toggle-talent-group" data-id="${esc(id)}"`} aria-expanded="${off ? "false" : "true"}" title="${off ? "Show" : "Fold"} ${esc(label)}${x.g && x.g.label !== x.g.value ? ` (Holodex: ${esc(x.g.value)})` : ""}"><i class="fa fa-caret-${off ? "right" : "down"}"></i><span class="tg-name">${esc(label)}</span><small>${x.items.length}</small></button>${o.name && x.g && typeof opGoAttrs === "function" ? `<button type="button" class="tg-open" ${opGoAttrs(o.name, pth.branch, pth.group || x.g.label)} title="Open the ${esc(pth.group || x.g.label)} page"><i class="fa fa-external-link"></i></button>` : ""}</h3>
 			${off ? "" : `<ul class="content-list channels rows">${x.items.map(c => channelItem(c)).join("")}</ul>`}</section>`;
 		}).join("");
 	}).join("");

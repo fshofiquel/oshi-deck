@@ -131,3 +131,5 @@ onEvt("talent-logos", data => {          // only the new / changed ones
 	render(false);
 });
 onEvt("monitor", () => { if (!S._talentLogosAsked) { S._talentLogosAsked = true; loadTalentLogos(); } });
+// the Talents list's search box keeps its list live while it has focus (pages.js; onEvt exists from app.js on)
+onEvt("monitor", () => talentsRefreshInPlace());
