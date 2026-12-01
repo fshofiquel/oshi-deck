@@ -54,7 +54,7 @@ def _art_map(v):
 
 
 class SongLibrary(BackgroundJob):
-    name = "songs"
+    name = "Music library"        # shown in Settings > General > Health (and the Log)
 
     def __init__(self, holodex, follows_fn, tier_fn, log, on_event=None, path=None, clock=time.time):
         """holodex: the Holodex client (key(), tags(), _get()). follows_fn() -> followed channels (not graduated).

@@ -402,6 +402,9 @@ class MusicPlayer:
         self._died_once = False
         self.urls = urls or AudioUrls(lambda: self.settings.get("ytdlp_path"), self.cookies_path, self._tmp)
         self._next_url = None        # the address the appended next song was queued with (None = watch page)
+        from core.common import watchdog
+        self._beat = watchdog.register("Music player", 120)     # Settings > General > Health
+        self._beat.waiting(None)
 
     def _tmp(self):
         if self.tmp_dir is not None:
@@ -427,6 +430,8 @@ class MusicPlayer:
             return 100
 
     def _payload(self):
+        """The state for the window. Under the lock - so the Health row below is updated in order, too."""
+        self._health(self.state_name)
         song = self.q.current()
         dur = song_length(song) if song else 0
         if song and not dur:
@@ -459,6 +464,18 @@ class MusicPlayer:
             self._emit_fn("music", payload)
         except Exception:
             pass
+
+    def _health(self, st):
+        """Settings > General > Health row: working while a song loads / plays (stuck = loading over the limit),
+        a planned wait while paused / idle / ended. Called under the lock (from _payload)."""
+        beat = self._beat
+        if st == "loading":
+            if beat.doing != "loading a song":
+                beat.tick("loading a song")
+        elif st == "playing":
+            beat.tick("playing")
+        else:
+            beat.waiting(None)
 
     def _fail(self, message):
         """Called under the lock."""
@@ -718,7 +735,6 @@ class MusicPlayer:
     # --------------------------------------------------------- mpv events
     def on_mpv_event(self, ev):
         """One event / property change from mpv's pipe (reader thread)."""
-        emit_now = False
         cmds = []
         self._send_lock.acquire()
         try:

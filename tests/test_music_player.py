@@ -381,6 +381,15 @@ r.p.play([song(1), song(2)], 1)
 r.p.remove(1)
 check(r.p.state()["state"] == "ended" and r.sent[-1] == ["stop"], "remove the playing last song: stops, doesn't jump back")
 
+# Health row (Settings > General > Health)
+from core.common import watchdog  # noqa: E402
+r = Rig()
+r.p.play([song(1), song(2)], 0)
+b = watchdog._beats.get("Music player")
+check(b is not None and b.doing == "loading a song" and b.state()[0] == "working", "Health: a 'Music player' row, working while a song loads")
+r.p.stop()
+check(b.state()[0] == "waiting", "Health: stopped / idle = a planned wait (never 'stuck')")
+
 # ------------------------------------------------- direct audio addresses (AudioUrls)
 calls, t = [], [0.0]
 au = M.AudioUrls(lambda: "", lambda: "", lambda: tempfile.gettempdir(), run=lambda v: calls.append(v) or f"http://a/{v}",

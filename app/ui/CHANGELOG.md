@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.5.1 - 2026-11-30
+- **Settings > General > Health** names the song collecting "Music library" and has a row for the **Music player** (working while a song loads / plays; stuck if a song never finishes loading).
+- **Clips without the silent end** (outside the app, for mpv): a new mpv script, clip-autotrim, cuts each clip streamsave saves down to where its sound ends - the video used to run on up to ~2 s (sometimes 6 s) past the audio, because it ends on the stream's next keyframe. A lossless copy; the untrimmed original goes to the Recycle Bin. Source in tools/mpv/clip-autotrim.
+
 ## 2.5.0 - 2026-11-30
 - **Music** (new, in the menu under Talents): the songs your talents sang in their karaoke and singing streams, from Holodex's setlists - each song plays just its part of the stream, audio only, in the background (a hidden player - no window).
 - The Music page: **Oshi radio** (an endless shuffle of your oshi's songs - more stars, more often), **New setlists** (karaoke streams with their songs; Play all), **Your playlists** (make your own; Liked songs), **Most sung**, and **All songs** with a talent filter and sorting. Search by song, artist, talent or stream.
