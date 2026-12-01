@@ -205,6 +205,20 @@ code += `
 		ok("top bar: the channel check comes first; Holodex tags without a total = no % (sliding stripe)", j[0].name === "Checking followed channels" && j[0].pct === 40 && j.some(x => x.name === "Loading Holodex tags" && x.pct == null));
 		S.monitor = keep.m; S.holodex = keep.h; S.wikiActivity = keep.w; S.music.lib = keep.ml; S.tweets.pactivity = keep.pa; S.tweets.activity = keep.ta; S.checkPct = keep.cp;
 	}
+	// "Copy sign-in link" (Google sign-in in a browser with too many cookies -> private window)
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const keep = { l: S.signLinks, a: S.ytAccount };
+		S.signLinks = {};
+		S.ytAccount = { configured: true, signed_in: false };
+		ok("sign-in link: nothing to copy before Sign in", !ytAccountSection().includes("sign-copy"));
+		S.signLinks = { yt: "https://accounts.google.com/o/oauth2/v2/auth?x=1" };
+		const h = ytAccountSection();
+		ok("sign-in link: after Sign in a Copy button (the link itself isn't put in the page)", h.includes('data-action="sign-copy" data-which="yt"') && !h.includes("accounts.google.com"));
+		S.ytAccount = { configured: true, signed_in: true };
+		ok("sign-in link: gone once signed in", !ytAccountSection().includes("sign-copy"));
+		S.signLinks = keep.l; S.ytAccount = keep.a;
+	}
 	// the link picker (search + follow-and-link) and Talents' "Same talent?" suggestions
 	{
 		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });

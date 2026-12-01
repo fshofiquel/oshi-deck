@@ -40,6 +40,7 @@ function backupSection() {
 			`<div class="input-group"><input type="text" data-setting="gdrive_client_id" value="${esc(S.draft.gdrive_client_id || "")}" placeholder="Client ID (...apps.googleusercontent.com)"></div>
 			<div class="input-group"><input type="password" data-setting="gdrive_client_secret" value="${esc(S.draft.gdrive_client_secret || "")}" placeholder="Client secret"><button type="button" class="btn btn-default" data-action="toggle-secret" title="Show / hide"><i class="fa fa-eye"></i></button></div>
 			<div class="bk-row">${driveBtn} ${driveState}</div>
+			${!d.signed_in && typeof signLinkHtml === "function" ? signLinkHtml("drive") : ""}
 			${d.error ? `<div class="bk-err"><i class="fa fa-exclamation-triangle"></i> ${esc(d.error)}</div>` : ""}
 			<details class="bk-setup"><summary>How to set it up (about 10 minutes, once)</summary><pre>${esc(S.driveSetup || "...")}</pre></details>`)}
 	</fieldset>`;
@@ -89,6 +90,7 @@ Object.assign(ACTIONS, {
 		if (JSON.stringify(S.draft) !== JSON.stringify(S.settings)) S.settings = await api().save_settings(S.draft);
 		const r = await api().drive_sign_in();
 		if (r.error) toast(r.error); else toast("Sign in to Google in your browser - this updates by itself afterwards");
+		if (!r.error && r.url && typeof signLinkSet === "function") { signLinkSet("drive", r.url); render(false); }
 	},
 	"drive-out": async () => {
 		const r = await api().drive_sign_out();
@@ -100,6 +102,7 @@ Object.assign(ACTIONS, {
 
 onEvt("backup", data => {
 	S.backup = data || S.backup;
+	if (S.backup && S.backup.drive && S.backup.drive.signed_in && S.signLinks) delete S.signLinks.drive;
 	if (S.route.name === "settings") render(false);
 });
 

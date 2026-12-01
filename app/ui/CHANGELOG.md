@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.6.1 - 2026-12-01
+- **Copy sign-in link** (Settings > Accounts, YouTube and Google Drive): after pressing Sign in, a button copies Google's sign-in link - for when your browser shows Google's "400 - malformed" error page (it sends Google more cookies than it accepts). Paste the link into a private window (Ctrl+Shift+P) and sign in there; the app picks it up by itself.
+
 ## 2.6.0 - 2026-12-01
 - **Videos play inside the app**: clicking a video or past stream opens its own page - your mpv draws the video right in the page (same quality, cookies, watch progress and controls as before), with the title, channel, description, **likes and comments** below and **More from <talent>** / **Chat replay** on the right. Timestamps in the description and comments jump to that moment.
 - **Mini player**: leave the page and the video keeps playing in a small box in the bottom-right corner - click its title to go back, x to stop. **Fullscreen** fills the window (Esc to leave).

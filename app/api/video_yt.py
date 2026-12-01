@@ -24,7 +24,9 @@ class YouTubeApi:
         r = self._app.ytdata.sign_in()
         if r.get("error"):
             return {"ok": False, "message": r["error"]}
-        return {"ok": True, "message": "Sign in to Google in your browser - this updates by itself afterwards"}
+        # url: for the "Copy sign-in link" button (a browser with too many Google cookies shows Google's 400 page -
+        # the link then works in a private window)
+        return {"ok": True, "url": r.get("url") or "", "message": "Sign in to Google in your browser - this updates by itself afterwards"}
 
     def yt_sign_out(self):
         r = self._app.ytdata.sign_out()
