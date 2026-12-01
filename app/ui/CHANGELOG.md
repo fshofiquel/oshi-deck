@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.7.1 - 2026-12-01
+- **Fix: the in-app player's controls didn't react** to clicks or keys. mpv switches its own window off when it plays inside another app, so Windows never handed it the mouse or keyboard. The app now switches it back on when the video loads, and clicking the video gives it the keyboard (YouTube keys and your clip keys). Clicking the page gives the keyboard back to the page.
+
 ## 2.7.0 - 2026-12-01
 - **The in-app video gets a YouTube-style player** drawn right on the video: a soft dark fade at the bottom, the title on top, a red seek bar split into the video's chapters (hover shows the time, the chapter name and a thumbnail preview; click or drag to seek), play / next / volume (slider on hover, scroll wheel) / time with the chapter name, and on the right captions, the settings gear (subtitles, playback speed, quality, clip), mini player, theater mode and fullscreen. The controls fade out when the mouse is still (and stay while paused).
 - **Keyboard like YouTube** (click the video first): Space / K play-pause, J / L 10 s back / forward, arrows 5 s and volume, F fullscreen, M mute, Shift+C captions, 0-9 jump to 0-90 %, < > speed, , . frame by frame (paused), T theater, Shift+I mini player, Esc leaves fullscreen. **Your clip keys keep working** in the app: z (A-B loop), e (save clip), mpv-cut's c and i, Alt+z / Ctrl+x / Alt+x.

@@ -600,7 +600,9 @@ local function mouse_xy()
 end
 
 local function on_click(e)
-	if e.event == "down" then handle_down(mouse_xy())
+	if e.event == "down" then
+		send("focus") -- the app gives mpv's window the keyboard (an embedded mpv never takes it by itself)
+		handle_down(mouse_xy())
 	elseif e.event == "up" then handle_up()
 	end
 end

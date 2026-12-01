@@ -99,6 +99,40 @@ class _WinFormsHost:
         if visible:
             panel.BringToFront()
 
+    def enable_children(self, panel, focus=False):
+        """mpv disables its own window when embedded (w32_common.c: `if (w32->parent) EnableWindow(w32->window, 0)`) -
+        a disabled window gets no real mouse / keyboard input, so the overlay never saw a click. Turn mpv's window(s)
+        back on; focus: also give mpv's window the keyboard (mpv never takes the focus itself; parent and child share
+        one input queue, so SetFocus works across the two processes). -> number of windows found"""
+        import ctypes
+        from ctypes import wintypes as W
+        u32 = ctypes.WinDLL("user32")              # own instance: the restypes below don't touch other callers
+        enum_proc = ctypes.WINFUNCTYPE(W.BOOL, W.HWND, W.LPARAM)
+        u32.EnumChildWindows.argtypes = [W.HWND, enum_proc, W.LPARAM]
+        for name in ("GetParent", "GetFocus", "SetFocus", "GetForegroundWindow", "GetAncestor"):
+            getattr(u32, name).restype = W.HWND
+        u32.GetParent.argtypes = u32.SetFocus.argtypes = [W.HWND]
+        u32.GetAncestor.argtypes = [W.HWND, W.UINT]
+        u32.IsWindowEnabled.argtypes = [W.HWND]
+        u32.EnableWindow.argtypes = [W.HWND, W.BOOL]
+        found = []
+        cb = enum_proc(lambda h, _l: found.append(h) or True)
+        parent = int(panel.Handle.ToInt64())
+        u32.EnumChildWindows(parent, cb, 0)
+        kids = [h for h in found if (u32.GetParent(h) or 0) == parent]      # mpv's own window, not its children
+        for h in kids:
+            if not u32.IsWindowEnabled(h):
+                u32.EnableWindow(h, True)
+        if kids and not focus:
+            # a new mpv window (quality change restarts mpv): the old one had the keyboard -> the focus is now
+            # nowhere (or on the panel); give it to the new one - only while the app is the active window
+            cur = u32.GetFocus() or 0
+            fg = u32.GetForegroundWindow() or 0
+            focus = cur in (0, parent) and fg != 0 and fg == (u32.GetAncestor(parent, 2) or 0)    # GA_ROOT
+        if focus and kids:
+            u32.SetFocus(kids[0])
+        return len(kids)
+
 
 class VideoPanel:
     def __init__(self, form_getter, log=None, host=None, min_interval=MIN_INTERVAL):
@@ -152,6 +186,25 @@ class VideoPanel:
                 self._visible = True
             self._poke()
         return True
+
+    def claim_input(self, focus=False):
+        """Let mpv's window get the mouse (and with focus=True the keyboard) - see _WinFormsHost.enable_children.
+        Waits for the UI thread: call it off the IPC reader thread. -> number of mpv windows found (0: none yet)"""
+        with self._lock:
+            panel = self._panel
+        form = self._form_getter()
+        fn = getattr(self._host, "enable_children", None)
+        if panel is None or form is None or fn is None:
+            return 0
+        box = {"n": 0}
+
+        def run():
+            box["n"] = fn(panel, focus)
+        try:
+            self._host.invoke(form, run)
+        except Exception as e:
+            self._log("app", "warning", f"Video panel input: {e}")
+        return box["n"]
 
     def is_full(self):
         with self._lock:

@@ -50,6 +50,10 @@ class FakeHost:
     def set_visible(self, panel, v):
         self.calls.append(("visible", bool(v)))
 
+    def enable_children(self, panel, focus=False):
+        self.calls.append(("enable", bool(focus)))
+        return 1
+
 
 def make(iv=0):
     host = FakeHost()
@@ -299,6 +303,8 @@ streaming.send = lambda pipe, *cmd: sent.append((pipe,) + cmd) or True
 mgr2 = streaming.StreamManager(Settings(quality="best", accent="red"), lambda d: None, lambda *a, **k: None, lambda s: None,
                                lambda: None, None, FakeProgress())
 mgr2._async = lambda fn: fn()                       # inline instead of a thread
+mgr2._claim_start = lambda fn: fn()
+mgr2._sleep_claim = lambda sec: None
 mgr2.emit = lambda name, data: evs.append((name, data))
 p2, h2 = make()
 mgr2.panel = p2
@@ -344,6 +350,43 @@ msg("oshideck", "theater")
 check(evs == [("player-action", {"sid": sess_id, "action": "theater"})], "theater -> event (the page toggles its layout)")
 msg("oshideck", "next")
 check(evs == [("player-action", {"sid": sess_id, "action": "next"})], "next -> event")
+h2.calls.clear()
+msg("oshideck", "focus")
+check(h2.calls == [("enable", True)] and not evs, f"focus (video clicked) -> mpv's window enabled + keyboard focus: {h2.calls}")
+h2.calls.clear()
+sent.clear()
+mgr2.player_ready(vs)
+check(("enable", False) in h2.calls, f"file loaded -> mpv's window enabled (mouse), no focus grab: {h2.calls}")
+p_none = embed.VideoPanel(lambda: None, None, host=FakeHost(), min_interval=0)
+check(p_none.claim_input(True) == 0, "claim_input without a panel / window: nothing, no error")
+# mpv's window not there yet -> retried, then logged
+logged = []
+mgr2.log = lambda *a: logged.append(a)
+tries = []
+real_claim = p2.claim_input
+p2.claim_input = lambda focus=False: tries.append(focus) or (1 if len(tries) >= 3 else 0)
+mgr2._claim_input(False)
+check(tries == [False, False, False] and not logged, f"window found on the 3rd look -> 3 tries, no warning: {tries}")
+tries.clear()
+p2.claim_input = lambda focus=False: tries.append(focus) or 0
+mgr2._claim_input(True)
+check(len(tries) == streaming.CLAIM_TRIES and all(tries) and len(logged) == 1, f"never found -> {streaming.CLAIM_TRIES} tries + one warning: {logged}")
+# requests while one runs are merged; a focus request wins
+tries.clear()
+started = []
+mgr2._claim_start = lambda fn: started.append(fn)
+p2.claim_input = lambda focus=False: tries.append(focus) or 1
+mgr2._claim_input(False)
+mgr2._claim_input(True)
+mgr2._claim_input(False)
+check(len(started) == 1, f"three quick requests -> one worker: {len(started)}")
+started[0]()
+check(tries == [True], f"...doing one pass, with the keyboard focus: {tries}")
+mgr2._claim_input(False)
+check(len(started) == 2, "after the worker finished, a new request starts a new one")
+started[1]()
+mgr2._claim_start = lambda fn: fn()
+p2.claim_input = real_claim
 msg("oshideck", "quality", "1080p60")
 check(calls == ["1080p60"] and not evs, "quality -> change_quality")
 msg("oshideck", "quality", "720p")

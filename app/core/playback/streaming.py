@@ -52,6 +52,7 @@ QUALITY_BY_ID = {q["id"]: q for q in QUALITIES}
 LEGACY_QUALITY = {"source": "best", "high": "720p", "medium": "480p", "low": "360p"}
 OSC_SCRIPT = "oshi_osc"                  # the in-app overlay's script name in mpv (folder oshi-osc)
 OSC_ACCENT, OSC_ACCENT_RED = "#6441a5", "#ff0033"
+CLAIM_TRIES, CLAIM_RETRY = 10, 0.2       # mpv's embedded window not there yet: look again for ~2 s
 _RE_AVAILABLE = re.compile(r"^Available streams: (.+)$")
 _RE_OPENING = re.compile(r"^Opening stream: (\S+)")
 
@@ -628,6 +629,9 @@ class StreamManager:
         self.emit = lambda name, data: None   # fn(event name, data) -> the page (set by the app)
         self._async = self._queue_send          # tests replace it; the real one keeps the order of sends
         self._launch_lock = threading.RLock()  # find / replace / register a session as one step (no two at once)
+        self._claim_lock = threading.Lock()    # mpv's window input (see _claim_input)
+        self._claim_want = None                # None = nothing asked, False = enable, True = enable + keyboard
+        self._claim_busy = False
 
     def _queue_send(self, fn):
         """Run fn on ONE background sender, in the order queued (overlay state messages, a quality restart): never
@@ -686,6 +690,44 @@ class StreamManager:
         """mpv loaded the file (again after a quality change): give the overlay everything it shows."""
         if getattr(sess, "embed", False) and self.sessions.get(sess.id) is sess:
             self._osc_send(sess, "oshi-osc-setup", self._osc_payload(sess))
+            self._claim_input(focus=False)            # mpv's (new) window: mouse on, so the overlay gets clicks
+
+    def _claim_input(self, focus):
+        """mpv disables its embedded window (no real clicks / keys): turn it on, optionally with the keyboard focus.
+        On its own short thread (it waits for the UI thread - never on the overlay's send queue); requests that come
+        while one runs are merged (a burst of clicks = one more pass). mpv's window not there yet -> a few retries."""
+        panel = self.panel
+        if panel is None or not hasattr(panel, "claim_input"):
+            return
+        with self._claim_lock:
+            self._claim_want = bool(self._claim_want) or bool(focus)    # a focus request wins
+            if self._claim_busy:
+                return
+            self._claim_busy = True
+
+        def run():
+            while True:
+                with self._claim_lock:
+                    want = self._claim_want
+                    if want is None:
+                        self._claim_busy = False
+                        return
+                    self._claim_want = None
+                found = 0
+                for i in range(CLAIM_TRIES):
+                    found = panel.claim_input(focus=want)
+                    if found:
+                        break
+                    self._sleep_claim(CLAIM_RETRY)
+                if not found:
+                    self.log("player", "warning", "In-app video: mpv's window wasn't found - its controls may not react")
+        self._claim_start(run)
+
+    def _claim_start(self, fn):
+        threading.Thread(target=fn, name="video-input", daemon=True).start()
+
+    def _sleep_claim(self, sec):
+        time.sleep(sec)
 
     def osc_state(self, **state):
         """A partial update (theater / fullscreen / quality ...) for the embedded session's overlay."""
@@ -717,7 +759,9 @@ class StreamManager:
         action = str(args[1])
         arg = str(args[2]) if len(args) > 2 and args[2] is not None else ""
         full = bool(self.panel and self.panel.is_full())
-        if action == "fullscreen":
+        if action == "focus":                         # the video was clicked: mpv gets the keyboard (YouTube + clip keys)
+            self._claim_input(focus=True)
+        elif action == "fullscreen":
             on = (not full) if arg in ("", "toggle") else arg == "on"
             self.set_fullscreen(on)
             self.emit("player-action", {"sid": sess.id, "action": "fullscreen", "on": on})
