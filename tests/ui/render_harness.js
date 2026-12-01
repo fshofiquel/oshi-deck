@@ -933,7 +933,9 @@ code += `
 		let h = "";
 		draw("video page signed in", () => (h = page()));
 		ok("video page: title (details), channel + oshi stars + stats, escaped", h.includes("Castle &lt;i&gt;walls&lt;/i&gt; (details)") && h.includes("Pekora &lt;b&gt;Ch.&lt;/b&gt;") && h.includes("oshi-stars") && h.includes("2,600,000 subscribers") && h.includes("412,000 views") && h.includes("2 days ago") && !h.includes("<i>walls"));
-		ok("video page: player box + controls (pause, volume, seek with time, mini player, full screen)", h.includes('id="vd-box"') && h.includes('data-action="np-pause"') && h.includes("fa-pause") && h.includes('class="np-volume vd-vol"') && h.includes('class="np-seek vd-seek"') && h.includes('max="6730"') && h.includes('value="75"') && h.includes("1:15") && h.includes("1:52:10") && h.includes('data-action="vd-mini"') && h.includes('data-action="vd-fs"'));
+		ok("video page: player box, NO control row under it (the overlay inside the video has it), no theater class by default", h.includes('id="vd-box"') && !h.includes("vd-ctl") && !h.includes('data-action="np-pause"') && !h.includes("np-volume") && !h.includes("np-seek") && !h.includes('data-action="vd-fs"') && !h.includes("vd-theater"));
+		S.video.theater = true; const ht = page(); S.video.theater = false;
+		ok("video page: theater layout class (video full width, right column below)", /class="vd +vd-theater"/.test(ht) && !/class="vd +vd-theater"/.test(h));
 		ok("video page: Like on with count, Chat replay, Open on YouTube", h.includes('class="vd-like on"') && h.includes("48K") && h.includes('data-action="vd-chat"') && h.includes("Chat replay") && h.includes('data-action="vd-yt"'));
 		ok("video page: description folded, timestamps seek, links open-url, text escaped", h.includes('class="vd-desc ') && !h.includes("vd-desc open") && h.includes('data-action="vd-seek" data-t="1360"') && h.includes('data-t="3735"') && h.includes('data-url="https://example.com/a?b=1"') && h.includes("&lt;b&gt;ok&lt;/b&gt;") && h.includes("99:99") && !h.includes('data-t="5999"') && h.includes("...more"));
 		ok("video page: comments - count, Top / Newest, add box, names and text escaped, timestamp in a comment seeks", h.includes("1,284 comments") && h.includes('data-order="relevance"') && h.includes('data-order="time"') && h.includes('data-vd-draft="new"') && h.includes("&lt;b&gt;Mallory&lt;/b&gt;") && !h.includes("<b>Mallory") && h.includes("&lt;script&gt;x()") && !h.includes("<script>x()") && h.includes("2.1K") && h.includes("1 day ago"));
@@ -963,13 +965,13 @@ code += `
 		S.sessions = { vd1: sess({ vod: false, duration: null, pos: null }, { status: "live", key: "youtube:vdlive", video_id: "vdlive" }) };
 		S.video = fresh({ vid: "vdlive", info: { ok: true, title: "Live <b>now</b>", description: "", published: now - 600, views: 5321, likes: 90, comments: 12, channel: "Pekora" }, rating: "" });
 		draw("video page live", () => (h = page()));
-		ok("video page live: LIVE badge, no seek bar, Live chat tab first, watching count", h.includes("vd-live") && h.includes("np-livemark") && !h.includes("np-seek") && h.includes("Live chat") && h.includes("The live chat opens in its own window") && h.includes("5,321 watching") && h.includes("Live &lt;b&gt;now&lt;/b&gt;"));
+		ok("video page live: live layout, no seek bar, Live chat tab first, watching count", h.includes("vd-live") && !h.includes("np-seek") && h.includes("Live chat") && h.includes("The live chat opens in its own window") && h.includes("5,321 watching") && h.includes("Live &lt;b&gt;now&lt;/b&gt;"));
 		// session states + no session
 		S.video = fresh(); S.sessions = { vd1: sess({ state: "error", error: { kind: "internal", message: "mpv <b>died</b>" } }) };
 		draw("video page error", () => (h = page()));
 		ok("video page error: message escaped, Try again + Open on YouTube", h.includes("Couldn't play it in the app") && h.includes("mpv &lt;b&gt;died&lt;/b&gt;") && h.includes('data-action="vd-retry"') && h.includes('data-action="vd-yt"'));
 		S.sessions = { vd1: sess({ state: "ended" }) };
-		ok("video page ended: Replay button instead of pause", page().includes('data-action="vd-replay"') && !page().includes('data-action="np-pause"'));
+		ok("video page ended: Replay button inside the video box", page().includes('data-action="vd-replay"') && !page().includes('data-action="np-pause"'));
 		S.sessions = { vd1: sess({ state: "launching" }) };
 		ok("video page launching: Starting the player", page().includes("Starting the player..."));
 		S.sessions = {}; S.video = fresh({ vid: "vdvid1" });
@@ -995,6 +997,12 @@ code += `
 		ok("settings: Videos in the app (on without a saved value) + Live streams in the app (off)", /checked" data-action="toggle-setting" data-key="video_in_app"/.test(h) && /check-box " data-action="toggle-setting" data-key="live_in_app"/.test(h) && h.includes("Videos in the app") && h.includes("Live streams in the app") && !("video_in_app" in S.draft));
 		S.draft = Object.assign({}, S.draft, { video_in_app: false, live_in_app: true }); h = drawPage("settings", { tab: "player" });
 		ok("settings: saved values show (videos off, live on)", /check-box " data-action="toggle-setting" data-key="video_in_app"/.test(h) && /checked" data-action="toggle-setting" data-key="live_in_app"/.test(h));
+		// the overlay's player-actions (pure state changes; vcall / render are stubs here)
+		S.video = fresh({ sid: "vd1", theater: false, fs: false }); S.route = { name: "video", params: { sid: "vd1" } };
+		ok("player-action theater: toggles the wide layout (twice = back), remembered", vdPlayerAction({ sid: "vd1", action: "theater" }) === "theater" && S.video.theater === true && (vdPlayerAction({ sid: "vd1", action: "theater" }), S.video.theater === false));
+		ok("player-action fullscreen: the page's state follows on / off", vdPlayerAction({ sid: "vd1", action: "fullscreen", on: true }) === "fullscreen" && S.video.fs === true && (vdPlayerAction({ sid: "vd1", action: "fullscreen", on: false }), S.video.fs === false));
+		ok("player-action: another session's action is ignored, next is a no-op, unknown ignored", vdPlayerAction({ sid: "other", action: "theater" }) === "" && S.video.theater === false && vdPlayerAction({ sid: "vd1", action: "next" }) === "next" && vdPlayerAction({ sid: "vd1", action: "zzz" }) === "" && vdPlayerAction(null) === "");
+		S.video.theater = false;
 		ok("video: comment / timestamp helpers", vdRich("a 5:07 b").includes('data-t="307"') && !vdRich("12:99").includes("vd-ts") && vdRich("<x>\\n&").includes("&lt;x&gt;<br>&amp;"));
 		S.sessions = keep.sessions; S.video = keep.video; S.route = keep.route; S.oshi = keep.oshi; S.draft = keep.draft; S.tpVideos.cache = keep.tpc;
 	}

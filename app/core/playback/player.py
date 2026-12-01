@@ -240,7 +240,7 @@ class VodSession:
                f"--ytdl-format={vod_format(self.quality)}"]
         if self.embed and self.wid:
             from core.playback.embed import mpv_args
-            cmd += mpv_args(self.wid)
+            cmd += mpv_args(self.wid, vod=True)
         if title:
             cmd.append(f"--force-media-title={title}")
         if start:
@@ -333,6 +333,10 @@ class VodSession:
                     if self.state == "launching":
                         self._set("watching")
                         sync.start(self.pos or 0, self.duration)
+                if self.embed and ev.get("event") == "file-loaded":
+                    self.manager.player_ready(self)              # the overlay gets its setup (title, qualities, ...)
+                elif self.embed and ev.get("event") == "client-message":
+                    self.manager.player_message(self, ev.get("args"))
                 if ev.get("event") == "property-change":
                     name, data = ev.get("name"), ev.get("data")
                     if name == "time-pos" and data is not None:

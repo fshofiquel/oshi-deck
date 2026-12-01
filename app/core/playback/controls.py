@@ -77,10 +77,11 @@ def send(pipe, *command):
 
 class PlayerObserver:
     """Reads mpv's IPC events and calls on_props({"pos"|"duration"|"paused"|"volume"|"muted": value}).
-    The callback runs on the observer thread, never under a lock of ours."""
+    The callback runs on the observer thread, never under a lock of ours.
+    on_event(event dict) gets the "file-loaded" and "client-message" events (the in-app overlay's messages)."""
 
-    def __init__(self, pipe, on_props, opener=None, clock=time.monotonic, sleep=time.sleep, tries=150):
-        self.pipe, self.on_props = pipe, on_props
+    def __init__(self, pipe, on_props, opener=None, clock=time.monotonic, sleep=time.sleep, tries=150, on_event=None):
+        self.pipe, self.on_props, self.on_event = pipe, on_props, on_event
         self._open = opener or (lambda p: open(p, "r+b", buffering=0))
         self._clock, self._sleep, self._tries = clock, sleep, tries
         self._stop = threading.Event()
@@ -143,6 +144,11 @@ class PlayerObserver:
                     ev = json.loads(line)
                 except ValueError:
                     continue
+                if self.on_event and ev.get("event") in ("file-loaded", "client-message") and not self._stop.is_set():
+                    try:
+                        self.on_event(ev)
+                    except Exception:
+                        pass
                 key = _KEYS.get(ev.get("name")) if ev.get("event") == "property-change" else None
                 if key and ev.get("data") is not None:
                     changes[key] = ev["data"]

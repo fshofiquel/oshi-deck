@@ -5,7 +5,8 @@
  * Likes / comments: the official YouTube Data API through yt_* calls (the owner's own Google sign-in). */
 "use strict";
 
-S.video = { sid: null, vid: null, seen: {}, auto: {}, acct: null, acctAsked: false, info: null, infoState: "", cm: null, rep: {}, draft: {}, descOpen: false,
+function vdLoadTheater() { try { return localStorage.getItem("vd-theater") === "1"; } catch (e) { return false; } }
+S.video = { theater: vdLoadTheater(), theaterFor: "", sid: null, vid: null, seen: {}, auto: {}, acct: null, acctAsked: false, info: null, infoState: "", cm: null, rep: {}, draft: {}, descOpen: false,
 	tab: "", fs: false, reply: null, posting: false, rating: "", likeBusy: false, err: "" };
 
 /* ---------------------------------------------------------------- api (a missing method = an error state, never a throw) */
@@ -169,8 +170,8 @@ function renderVideo(p) {
 	const live = vdLive(sess) || st.status === "live", info = V.info || {};
 	const title = vdPick(info, "title") || st.title || "";
 	const tab = V.tab || (live ? "chat" : "more");
-	return `<div class="vd ${live ? "vd-live" : ""}"><div class="vd-col">
-		${vdBox(sess, st)}${vdControls(sess, live)}
+	return `<div class="vd ${live ? "vd-live" : ""} ${V.theater ? "vd-theater" : ""}"><div class="vd-col">
+		${vdBox(sess, st)}
 		<h1 class="vd-title" data-selectable>${esc(title)}</h1>
 		${vdChannelRow(sess, st, info, live)}
 		${vdDescription(st, info)}
@@ -188,28 +189,14 @@ function vdBox(sess, st) {
 			<span><button type="button" class="btn btn-success icon-and-text small" data-action="vd-retry" data-session="${esc(sess.id)}"><i class="fa fa-repeat"></i>Try again</button>
 			<button type="button" class="btn btn-default icon-and-text small" data-action="vd-window"><i class="fa fa-window-maximize"></i>Play in a separate window</button>
 			<button type="button" class="btn btn-default icon-and-text small" data-action="vd-yt"><i class="fa fa-external-link"></i>Open on YouTube</button></span></div>`;
+	} else if (state === "ended") {
+		inner = `<div class="vd-msg"><i class="fa fa-check-circle-o"></i><b>Finished</b><span><button type="button" class="btn btn-success icon-and-text small" data-action="vd-replay" data-session="${esc(sess.id)}"><i class="fa fa-repeat"></i>Replay</button></span></div>`;
 	} else if (!sess || state === "none") {
 		inner = `<div class="vd-msg"><i class="fa fa-pause-circle-o"></i><b>The player is closed</b><span><button type="button" class="btn btn-success icon-and-text small" data-action="vd-reopen"><i class="fa fa-play"></i>Play again</button></span></div>`;
 	} else {
 		inner = `<div class="vd-msg quiet">${["preparing", "launching", "choosing"].includes(state) ? `<span class="spinner"></span><span>Starting the player...</span>` : `<i class="fa fa-film"></i><span>mpv video</span>`}</div>`;
 	}
 	return `<div class="vd-box" id="vd-box" data-state="${esc(state)}">${st.thumbnail && state !== "error" ? `<img class="vd-poster" src="${esc(st.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ""}${inner}</div>`;
-}
-
-function vdControls(sess, live) {
-	if (!sess) return "";
-	const id = esc(sess.id), paused = !!sess.paused, muted = !!sess.muted, dur = Math.max(0, Math.round(sess.duration || 0)), pos = Math.max(0, Math.round(sess.pos || 0));
-	const vol = sess.volume == null ? 100 : sess.volume;
-	const b = (act, icon, tip, extra) => `<button type="button" class="vd-b ${extra || ""}" data-action="${act}" data-session="${id}" title="${tip}" aria-label="${tip}"><i class="fa ${icon}"></i></button>`;
-	const seek = live || !dur ? `<span class="vd-seekwrap">${live ? `<span class="np-livemark">LIVE</span>` : `<span class="np-time vd-t">${fmtTime(pos)}</span>`}<span class="vd-fill"></span></span>`
-		: `<span class="vd-seekwrap"><span class="np-time vd-t">${fmtTime(pos)}</span><input type="range" class="np-seek vd-seek" data-session="${id}" min="0" max="${dur}" step="1" value="${Math.min(pos, dur)}" aria-label="Seek"><span class="vd-t vd-dur">${fmtTime(dur)}</span></span>`;
-	return `<div class="vd-ctl" id="vd-ctl" data-session="${id}">
-		${sess.state === "ended" ? b("vd-replay", "fa-repeat", "Replay") : b("np-pause", paused ? "fa-play" : "fa-pause", paused ? "Play" : "Pause", "vd-pp")}
-		${b("np-mute", muted || !vol ? "fa-volume-off" : "fa-volume-up", muted ? "Unmute" : "Mute", "vd-mute")}
-		<input type="range" class="np-volume vd-vol" data-session="${id}" min="0" max="100" step="1" value="${vol}" title="Volume" aria-label="Volume">
-		${seek}
-		${b("vd-mini", "fa-window-restore", "Mini player (keeps playing in the corner)")}${b("vd-fs", "fa-expand", "Full screen (Esc leaves)")}
-	</div>`;
 }
 
 function vdChannelRow(sess, st, info, live) {
@@ -431,7 +418,7 @@ function vdOpenFor(sess) {
 }
 onEvt(["session", "open-session"], (data, name) => {
 	if (!data) return;
-	if (data.patch) { vdSync(); return; }
+	if (data.patch) return;
 	if (data.removed) {
 		if (S.video.sid === data.id) {
 			S.video.sid = null; S.video.fs = false; _vdLast = "";
@@ -445,18 +432,30 @@ onEvt(["session", "open-session"], (data, name) => {
 		vdOpenFor(data);
 		if (!first && S.route.name === "video" && S.video.sid === data.id) vdRedraw();       // state changed (error / ended)
 	}
-	vdSync();
+	vdTellTheater(data);
 });
-// position / volume / pause change in place (a seek bar ticking each second must not rebuild the page)
-function vdSync() {
-	const box = typeof document !== "undefined" && document.getElementById("vd-ctl");
-	const sess = vdSession();
-	if (!box || !sess || !box.querySelector) return;
-	const seek = box.querySelector(".vd-seek"), t = box.querySelector(".np-time"), vol = box.querySelector(".vd-vol"), pp = box.querySelector(".vd-pp i"), mu = box.querySelector(".vd-mute i");
-	if (seek && !S.seeking && sess.pos != null) { seek.value = Math.round(sess.pos); if (t) t.textContent = fmtTime(sess.pos); }
-	if (vol && !S.draggingVolume && sess.volume != null) npVolumeSync(sess.id, sess.volume, null);
-	if (pp) pp.className = "fa " + (sess.paused ? "fa-play" : "fa-pause");
-	if (mu) mu.className = "fa " + (sess.muted || !sess.volume ? "fa-volume-off" : "fa-volume-up");
+// the overlay inside the video (app/mpv/oshi-osc) asked for something: fullscreen on/off (already done by the app),
+// theater layout, mini player, next video. Pure state changes + one redraw; returns what it did (tests).
+onEvt("player-action", d => { vdPlayerAction(d); });
+function vdPlayerAction(d) {
+	const V = S.video;
+	if (!d || (d.sid && V.sid && d.sid !== V.sid)) return "";
+	if (d.action === "theater") { vdSetTheater(!V.theater); return "theater"; }
+	if (d.action === "mini") { if (S.route.name === "video") vdGoBackFromPage(); return "mini"; }
+	if (d.action === "fullscreen") { V.fs = !!d.on; _vdLast = ""; vdScheduleReport(); return "fullscreen"; }
+	return d.action === "next" ? "next" : "";          // next: nothing to play next yet
+}
+function vdSetTheater(on) {
+	const V = S.video;
+	V.theater = !!on;
+	try { localStorage.setItem("vd-theater", V.theater ? "1" : "0"); } catch (e) { /* private mode: not remembered */ }
+	vcall("video_theater", V.theater);
+	vdRedraw();
+}
+// a new embedded session starts with the wide layout off: tell the app (-> the overlay's button) when the page wants it on
+function vdTellTheater(sess) {
+	const V = S.video;
+	if (sess && sess.embed && V.theater && V.theaterFor !== sess.id) { V.theaterFor = sess.id; vcall("video_theater", true); }
 }
 
 /* ---------------------------------------------------------------- actions */
@@ -470,7 +469,7 @@ Object.assign(ACTIONS, {
 		if (!s) return;
 		let t = Math.max(0, +el.dataset.t || 0);
 		if (s.duration > 1 && t >= s.duration) { toast("That time is past the end of this video"); return; }
-		s.pos = t; vcall("player_seek", s.id, t); vdSync();
+		s.pos = t; vcall("player_seek", s.id, t);
 	},
 	"vd-tab": el => { S.video.tab = el.dataset.tab; render(false); },
 	"vd-desc": () => { S.video.descOpen = !S.video.descOpen; render(false); },
@@ -539,7 +538,6 @@ Object.assign(ACTIONS, {
 	"vd-mini": () => vdGoBackFromPage(),
 	"vd-return": el => { const sid = el.dataset.session || S.video.sid; go("video", sid ? { sid } : {}); },
 	"vd-close": async () => { const id = S.video.sid; S.video.fs = false; await vcall("video_close"); if (id) { delete S.sessions[id]; } S.video.sid = null; _vdLast = ""; updateChrome(); if (S.route.name === "video") vdRedraw(); else vdScheduleReport(); },
-	"vd-fs": () => { S.video.fs = true; vcall("video_fullscreen", true); },
 	"vd-retry": async el => { await ACTIONS["vd-replay"](el); },
 	// the fallback when the in-app player can't be used: the old separate mpv window
 	"vd-window": async () => { const { st } = vdStreamFor(S.route.params || {}); if (st && (st.key || st.video_id)) { await vcall("video_close"); await vcall("launch", st, null, null, false); } },

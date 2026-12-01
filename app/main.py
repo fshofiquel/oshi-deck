@@ -170,6 +170,7 @@ class App(AccountsMixin, EventsMixin, NotifyMixin, TalentDataMixin, WindowMixin)
         from core.playback.embed import VideoPanel
         self.video_panel = VideoPanel(lambda: getattr(self.window, "native", None) if self.window else None, self.log)
         self.streams.panel = self.video_panel
+        self.streams.emit = lambda name, data: self.emit(name, data)        # the overlay's "player-action"s -> the page
 
 
 def _wait_for_exit(pid, timeout_ms=60000):

@@ -50,6 +50,8 @@ QUALITIES = [
 QUALITY_BY_ID = {q["id"]: q for q in QUALITIES}
 # settings from before the switch to resolutions
 LEGACY_QUALITY = {"source": "best", "high": "720p", "medium": "480p", "low": "360p"}
+OSC_SCRIPT = "oshi_osc"                  # the in-app overlay's script name in mpv (folder oshi-osc)
+OSC_ACCENT, OSC_ACCENT_RED = "#6441a5", "#ff0033"
 _RE_AVAILABLE = re.compile(r"^Available streams: (.+)$")
 _RE_OPENING = re.compile(r"^Opening stream: (\S+)")
 
@@ -259,7 +261,8 @@ class Session:
         """Follow mpv's pause / volume / mute / position over its IPC pipe (mpv players only)."""
         self._stop_observer()
         if self.ipc:
-            self._observer = PlayerObserver(self.ipc_pipe, self._on_props).start()
+            self._observer = PlayerObserver(self.ipc_pipe, self._on_props,
+                                            on_event=self._on_event if self.embed else None).start()
 
     def _stop_observer(self):
         obs, self._observer = self._observer, None
@@ -269,6 +272,13 @@ class Session:
     def _on_props(self, props):
         if apply_props(self, props):
             self.manager.player_changed(self)
+
+    def _on_event(self, ev):
+        """The in-app overlay: its messages, and "mpv loaded the stream" (-> the overlay's setup)."""
+        if ev.get("event") == "file-loaded":
+            self.manager.player_ready(self)
+        else:
+            self.manager.player_message(self, ev.get("args"))
 
     def change_quality(self, quality):
         """Twitch GUI behaviour: changing the quality restarts streamlink with the new quality."""
@@ -615,7 +625,28 @@ class StreamManager:
         self.progress = progress
         self.sessions = {}
         self.panel = None                     # core.playback.embed.VideoPanel (set by the app)
+        self.emit = lambda name, data: None   # fn(event name, data) -> the page (set by the app)
+        self._async = self._queue_send          # tests replace it; the real one keeps the order of sends
         self._launch_lock = threading.RLock()  # find / replace / register a session as one step (no two at once)
+
+    def _queue_send(self, fn):
+        """Run fn on ONE background sender, in the order queued (overlay state messages, a quality restart): never
+        on the IPC reader / page thread, and two quick toggles can't overtake each other."""
+        with self._launch_lock:
+            q = getattr(self, "_sendq", None)
+            if q is None:
+                import queue
+                q = self._sendq = queue.Queue()
+
+                def run():
+                    while True:
+                        job = q.get()
+                        try:
+                            job()
+                        except Exception:
+                            pass
+                threading.Thread(target=run, name="osc-send", daemon=True).start()
+        q.put(fn)
 
     def changed(self, session):
         # an embedded session that ended / failed hides the panel - only while it's still THE session (an old one
@@ -634,6 +665,84 @@ class StreamManager:
             self._on_change({"id": session.id, "patch": {k: getattr(session, k, None) for k in PATCH_KEYS}})
         except Exception:
             pass
+
+    # ---- the in-app overlay (app/mpv/oshi-osc): mpv -> app messages, app -> script setup / state
+    def _osc_payload(self, sess):
+        red = self.settings.get("accent") == "red"
+        return {"title": " - ".join(x for x in (sess.stream.get("channel"), sess.stream.get("title")) if x)
+                or sess.stream.get("title") or "",
+                "qualities": [{"id": q["id"], "label": q["label"]} for q in QUALITIES],
+                "quality": normalize_quality(sess.quality), "accent": OSC_ACCENT_RED if red else OSC_ACCENT,
+                "theater": bool(getattr(sess, "theater", False)),
+                "fullscreen": bool(self.panel and self.panel.is_full()), "has_next": False}
+
+    def _osc_send(self, sess, name, data):
+        """script-message-to the overlay, on a short-lived thread (the IPC reader / the UI never wait for the pipe)."""
+        msg = json.dumps(data, ensure_ascii=False)
+        pipe = sess.ipc_pipe
+        self._async(lambda: send(pipe, "script-message-to", OSC_SCRIPT, name, msg))
+
+    def player_ready(self, sess):
+        """mpv loaded the file (again after a quality change): give the overlay everything it shows."""
+        if getattr(sess, "embed", False) and self.sessions.get(sess.id) is sess:
+            self._osc_send(sess, "oshi-osc-setup", self._osc_payload(sess))
+
+    def osc_state(self, **state):
+        """A partial update (theater / fullscreen / quality ...) for the embedded session's overlay."""
+        for sess in list(self.sessions.values()):
+            if getattr(sess, "embed", False) and sess.ipc:
+                self._osc_send(sess, "oshi-osc-state", state)
+
+    def set_theater(self, on):
+        """The page's theater layout changed: remember it and tell the overlay."""
+        on = bool(on)
+        for sess in list(self.sessions.values()):
+            if getattr(sess, "embed", False) and bool(getattr(sess, "theater", False)) != on:
+                sess.theater = on
+                self.osc_state(theater=on)
+
+    def set_fullscreen(self, on):
+        """Panel fullscreen + the overlay's state; the page is told by the caller (an event) when the overlay asked."""
+        changed = bool(self.panel and self.panel.fullscreen(bool(on)))
+        if changed:
+            self.osc_state(fullscreen=bool(on))
+        return changed
+
+    def player_message(self, sess, args):
+        """A `script-message oshideck <action> <arg>` from the overlay (on the IPC reader thread: nothing slow here)."""
+        if not isinstance(args, list) or len(args) < 2 or args[0] != "oshideck" or not getattr(sess, "embed", False):
+            return
+        if self.sessions.get(sess.id) is not sess:
+            return
+        action = str(args[1])
+        arg = str(args[2]) if len(args) > 2 and args[2] is not None else ""
+        full = bool(self.panel and self.panel.is_full())
+        if action == "fullscreen":
+            on = (not full) if arg in ("", "toggle") else arg == "on"
+            self.set_fullscreen(on)
+            self.emit("player-action", {"sid": sess.id, "action": "fullscreen", "on": on})
+        elif action == "escape":
+            if full:
+                self.set_fullscreen(False)
+                self.emit("player-action", {"sid": sess.id, "action": "fullscreen", "on": False})
+        elif action == "mini":
+            if full:
+                self.set_fullscreen(False)
+                self.emit("player-action", {"sid": sess.id, "action": "fullscreen", "on": False})
+            self.emit("player-action", {"sid": sess.id, "action": "mini"})
+        elif action in ("theater", "next"):
+            self.emit("player-action", {"sid": sess.id, "action": action})
+        elif action == "quality" and arg in QUALITY_BY_ID and arg != normalize_quality(sess.quality)                 and arg != getattr(sess, "_quality_asked", None):
+            # the restart (kills mpv, starts it again at the current position, same panel) is slow: not on this thread;
+            # claimed right away so a double click doesn't start two restarts
+            sess._quality_asked = arg
+
+            def go():
+                try:
+                    sess.change_quality(arg)
+                finally:
+                    sess._quality_asked = None
+            self._async(go)
 
     def player_command(self, sid, *command):
         """One mpv command for a session; False when it has no IPC pipe (other player) or mpv doesn't answer."""
@@ -704,7 +813,8 @@ class StreamManager:
                 sess.wid = wid
             else:
                 from core.playback.embed import mpv_args
-                sess.extra_player_args = " ".join(mpv_args(wid))
+                # streamlink splits --player-args itself: an argument with a space (the overlay's folder) is quoted
+                sess.extra_player_args = " ".join(f'"{a}"' if " " in a else a for a in mpv_args(wid))
         if setup:
             setup(sess)                    # e.g. collab options, before the session starts
         self.sessions[sess.id] = sess

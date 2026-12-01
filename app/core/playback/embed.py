@@ -10,21 +10,34 @@ Airspace: HTML can't be drawn over the panel; the page hides it (visible=False) 
 mpv's own fullscreen doesn't apply with --wid, so "fullscreen" = the panel covers the whole client area.
 """
 import math
+import os
 import threading
 import time
+
+from core.desktop.settings import APP_DIR
 
 MIN_INTERVAL = 1 / 60           # at most this many rect updates per second reach the window
 
 
-def mpv_args(hwnd):
-    """The mpv arguments of an embedded player (the page has its own controls)."""
-    # input off: the panel is disabled (see create) so mpv never takes the keyboard - Esc etc. stay with the page
+def osc_dir():
+    """The overlay script's folder (app/mpv/oshi-osc; in the packaged exe inside _MEIPASS)."""
+    return os.path.join(APP_DIR, "mpv", "oshi-osc")
+
+
+def mpv_args(hwnd, vod=False):
+    """The mpv arguments of an embedded player. The controls are the oshi-osc overlay script drawn inside the video
+    (mouse + keyboard go to mpv while the video has focus; clicking the page gives them back). vod: also ask yt-dlp
+    for YouTube's subtitle tracks (the overlay's CC menu lists them)."""
     # uosc (the owner's mpv UI script) draws its own bar inside the video: its on-screen parts are switched off here
-    # (the page has the controls) - the script itself stays loaded, as do the clip scripts
-    return [f"--wid={int(hwnd)}", "--keep-open=yes", "--force-window=yes", "--no-border", "--osc=no",
-            "--input-vo-keyboard=no", "--input-cursor=no",
+    # (the overlay has the controls) - the script itself stays loaded, as do the clip scripts
+    args = [f"--wid={int(hwnd)}", "--keep-open=yes", "--force-window=yes", "--no-border", "--osc=no",
+            f"--script={osc_dir().replace(chr(92), '/')}",
             "--script-opts-append=uosc-disable_elements=timeline,controls,volume,top_bar,speed,buffer_indicator,"
             "pause_indicator,window_border,idle_indicator,audio_indicator"]
+    if vod:
+        args += ["--ytdl-raw-options-append=write-subs=", "--ytdl-raw-options-append=write-auto-subs=",
+                 "--ytdl-raw-options-append=sub-langs=en.*,ja.*"]
+    return args
 
 
 def css_to_device(x, y, w, h, dpr):
@@ -58,7 +71,7 @@ class _WinFormsHost:
         p = Panel()
         p.BackColor = Color.Black
         p.Visible = False
-        p.Enabled = False        # a disabled panel (and mpv's window inside it) never gets focus / clicks: keys stay with the page
+        p.Enabled = True         # clicking the video gives mpv (the overlay) the mouse + keyboard; clicking the page takes them back
         form.Controls.Add(p)
         p.BringToFront()
         return p
@@ -140,6 +153,10 @@ class VideoPanel:
             self._poke()
         return True
 
+    def is_full(self):
+        with self._lock:
+            return self._full
+
     def wait_idle(self, timeout=2.0):
         """Block until everything asked for is on screen (tests, and callers that must be sure)."""
         with self._cv:
@@ -177,6 +194,8 @@ class VideoPanel:
             return ("hidden",)
         if self._full:
             return ("full",)
+        if self._rect is None:               # fullscreen left before the page ever sent its box
+            return ("hidden",)
         return ("rect",) + tuple(self._rect)
 
     def _ensure_panel(self, form):

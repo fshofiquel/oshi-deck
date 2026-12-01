@@ -24,7 +24,14 @@ class VideoApi:
 
 
     def video_fullscreen(self, on):
-        return self._app.video_panel.fullscreen(bool(on))
+        """The page's own fullscreen change (Esc on the page): the panel + the overlay's state."""
+        return self._app.streams.set_fullscreen(bool(on))
+
+
+    def video_theater(self, on):
+        """The page's theater layout (wide video) changed: the overlay's button follows."""
+        self._app.streams.set_theater(bool(on))
+        return True
 
 
     def video_close(self):

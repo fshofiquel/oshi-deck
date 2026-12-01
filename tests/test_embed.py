@@ -128,9 +128,54 @@ check(embed.VideoPanel(lambda: None, None, host=FakeHost()).hwnd() is None, "no 
 
 # ---- mpv args
 a = embed.mpv_args(777)
-check(a[:7] == ["--wid=777", "--keep-open=yes", "--force-window=yes", "--no-border", "--osc=no", "--input-vo-keyboard=no", "--input-cursor=no"]
+check(a[:5] == ["--wid=777", "--keep-open=yes", "--force-window=yes", "--no-border", "--osc=no"]
       and any(x.startswith("--script-opts-append=uosc-disable_elements=") and "timeline" in x and "controls" in x for x in a),
-      f"mpv args (no mpv input: keys stay with the page; uosc's on-screen bar off): {a}")
+      f"mpv args (uosc's on-screen bar off): {a}")
+check("--input-vo-keyboard=no" not in a and "--input-cursor=no" not in a, "mpv gets the mouse + keyboard (the overlay needs them)")
+osc = [x for x in a if x.startswith("--script=")]
+check(len(osc) == 1 and osc[0][9:] == embed.osc_dir().replace(chr(92), "/") and osc[0].endswith("mpv/oshi-osc"), f"--script points at app/mpv/oshi-osc: {osc}")
+check(not any("sub-langs" in x for x in a), "live / plain embedded player: no subtitle options")
+av = embed.mpv_args(777, vod=True)
+check("--ytdl-raw-options-append=write-auto-subs=" in av and "--ytdl-raw-options-append=sub-langs=en.*,ja.*" in av, "embedded VOD: asks yt-dlp for en / ja subtitles")
+
+# the real host's create(): System.Windows.Forms replaced by fakes
+import types as _t  # noqa: E402
+_made = {}
+
+
+class _Panel:
+    def __init__(self):
+        _made["p"] = self
+        self.Enabled = "untouched"
+
+    def BringToFront(self):
+        pass
+
+
+class _Form:
+    class Controls:
+        @staticmethod
+        def Add(x):
+            pass
+
+
+_swf = _t.ModuleType("System.Windows.Forms")
+_swf.Panel = _Panel
+_draw = _t.ModuleType("System.Drawing")
+_draw.Color = _t.SimpleNamespace(Black=0)
+_sysm = _t.ModuleType("System")
+_names = ("System", "System.Windows", "System.Windows.Forms", "System.Drawing")
+_saved = {k: sys.modules.get(k) for k in _names}
+sys.modules.update({"System": _sysm, "System.Windows": _t.ModuleType("System.Windows"), "System.Windows.Forms": _swf, "System.Drawing": _draw})
+try:
+    embed._WinFormsHost().create(_Form())
+    check(_made["p"].Enabled is True, "the panel is enabled (clicking the video gives mpv the keyboard)")
+finally:
+    for k, v in _saved.items():
+        if v is None:
+            sys.modules.pop(k, None)
+        else:
+            sys.modules[k] = v
 
 
 # ---- sessions
@@ -237,7 +282,7 @@ try:
         v._play()
         c = seen["cmd"]
         if emb:
-            check(all(x in c for x in embed.mpv_args(99)) and "--force-window=immediate" in c,
+            check(all(x in c for x in embed.mpv_args(99, vod=True)) and "--force-window=immediate" in c,
                   "embedded VOD: the extra args are on the mpv command")
         else:
             check(not any(x.startswith("--wid") or x in ("--keep-open=yes", "--osc=no") for x in c),
@@ -246,9 +291,161 @@ try:
 finally:
     player.subprocess.Popen, player.find_mpv = real_popen, real_find
 
+# ---- the overlay's messages (mpv -> app) and setup (app -> script), with fakes
+import json  # noqa: E402
+
+sent, evs = [], []
+streaming.send = lambda pipe, *cmd: sent.append((pipe,) + cmd) or True
+mgr2 = streaming.StreamManager(Settings(quality="best", accent="red"), lambda d: None, lambda *a, **k: None, lambda s: None,
+                               lambda: None, None, FakeProgress())
+mgr2._async = lambda fn: fn()                       # inline instead of a thread
+mgr2.emit = lambda name, data: evs.append((name, data))
+p2, h2 = make()
+mgr2.panel = p2
+sv = mgr2.launch(vid("o"))
+vs = mgr2.sessions[sv["id"]]
+vs.stream = dict(vs.stream, channel="Chan", title="Title")
+vs.quality = "720p"
+calls = []
+vs.change_quality = lambda q: calls.append(q)
+sess_id = vs.id
+
+
+def msg(*args):
+    sent.clear()
+    evs.clear()
+    calls.clear()
+    mgr2.player_message(vs, list(args))
+    p2.wait_idle()
+
+
+msg("oshideck", "fullscreen", "toggle")
+check(p2.is_full() and evs == [("player-action", {"sid": sess_id, "action": "fullscreen", "on": True})], f"fullscreen toggle -> panel fullscreen + page event: {evs}")
+check(sent and sent[0][1:4] == ("script-message-to", "oshi_osc", "oshi-osc-state") and json.loads(sent[0][4]) == {"fullscreen": True},
+      f"...and the overlay's state follows: {sent}")
+msg("oshideck", "fullscreen", "toggle")
+check(not p2.is_full() and evs[0][1]["on"] is False, "toggle again -> back")
+msg("oshideck", "fullscreen", "on")
+check(p2.is_full() and evs[0][1]["on"] is True, "fullscreen on")
+msg("oshideck", "fullscreen", "on")
+check(p2.is_full() and evs[0][1]["on"] is True and not sent, "fullscreen on twice: nothing changes, no extra state")
+msg("oshideck", "escape")
+check(not p2.is_full() and evs == [("player-action", {"sid": sess_id, "action": "fullscreen", "on": False})], "escape leaves fullscreen")
+msg("oshideck", "escape")
+check(not evs and not sent, "escape outside fullscreen: nothing")
+msg("oshideck", "fullscreen", "off")
+check(not p2.is_full(), "fullscreen off")
+msg("oshideck", "mini")
+check(evs == [("player-action", {"sid": sess_id, "action": "mini"})], "mini -> event for the page (back to the previous page)")
+p2.fullscreen(True)
+msg("oshideck", "mini")
+check(not p2.is_full() and evs[-1][1]["action"] == "mini" and evs[0][1] == {"sid": sess_id, "action": "fullscreen", "on": False}, "mini from fullscreen leaves fullscreen first")
+msg("oshideck", "theater")
+check(evs == [("player-action", {"sid": sess_id, "action": "theater"})], "theater -> event (the page toggles its layout)")
+msg("oshideck", "next")
+check(evs == [("player-action", {"sid": sess_id, "action": "next"})], "next -> event")
+msg("oshideck", "quality", "1080p60")
+check(calls == ["1080p60"] and not evs, "quality -> change_quality")
+msg("oshideck", "quality", "720p")
+check(not calls, "the current quality again -> nothing")
+msg("oshideck", "quality", "bogus")
+check(not calls, "an unknown quality id is ignored")
+msg("other", "mini")
+msg("oshideck")
+mgr2.player_message(vs, None)
+check(not evs and not calls, "foreign / short / broken messages are ignored")
+other_sess = player.VodSession(mgr2, vid("zz"), "best")
+other_sess.embed = True
+mgr2.player_message(other_sess, ["oshideck", "mini"])
+check(not evs, "a message from a session that is no longer registered is ignored")
+
+# setup JSON
+sent.clear()
+mgr2.player_ready(vs)
+st = sent[0]
+setup = json.loads(st[4])
+check(st[1:4] == ("script-message-to", "oshi_osc", "oshi-osc-setup") and st[0] == vs.ipc_pipe, f"setup goes to oshi_osc over the session's pipe: {st[:4]}")
+check(setup["title"] == "Chan - Title" and setup["quality"] == "720p" and setup["accent"] == "#ff0033"
+      and setup["theater"] is False and setup["fullscreen"] is False and setup["has_next"] is False, f"setup values: {setup}")
+check(setup["qualities"][0] == {"id": "best", "label": "Best"} and {"id": "1080p60", "label": "1080p60"} in setup["qualities"]
+      and len(setup["qualities"]) == len(streaming.QUALITIES), "setup lists the app's qualities")
+mgr2.settings.update({"accent": "purple"})
+sent.clear()
+mgr2.set_theater(True)
+check(vs.theater is True and json.loads(sent[0][4]) == {"theater": True} and sent[0][3] == "oshi-osc-state", "the page's theater -> sess.theater + state message")
+sent.clear()
+mgr2.player_ready(vs)
+setup = json.loads(sent[0][4])
+check(setup["accent"] == "#6441a5" and setup["theater"] is True, "purple accent; theater remembered in the next setup")
+sent.clear()
+mgr2.set_theater(True)
+check(not sent, "theater unchanged -> no message")
+mgr2.close(vs.id)
+sent.clear()
+mgr2.player_ready(vs)
+check(not sent, "no setup for a closed session")
+
+# the observer hands file-loaded / client-message events on
+from core.playback import controls  # noqa: E402
+got = []
+data = (b'{"event":"file-loaded"}\n{"event":"client-message","args":["oshideck","mini",""]}\n'
+        b'{"event":"property-change","name":"pause","data":true}\n')
+
+
+class _Pipe:
+    def __init__(self):
+        self.n = 0
+
+    def write(self, b):
+        pass
+
+    def read(self, n):
+        self.n += 1
+        return data if self.n == 1 else b""
+
+    def close(self):
+        pass
+
+
+props = []
+controls.PlayerObserver("x", props.append, opener=lambda p: _Pipe(), on_event=got.append).run()
+check([e["event"] for e in got] == ["file-loaded", "client-message"] and got[1]["args"][1] == "mini" and props == [{"paused": True}],
+      f"PlayerObserver reports file-loaded / client-message to on_event: {got}")
+
 # ---- settings defaults
 dflt = settings_mod._defaults()
 check(dflt.get("video_in_app") is True and dflt.get("live_in_app") is False, "settings defaults: video_in_app True, live_in_app False")
+
+# review fixes: the overlay sender keeps order; a quality double click restarts once
+m2 = streaming.StreamManager(Settings(quality="best"), lambda *a: None, lambda *a, **k: None, lambda s: None,
+                             lambda: None, None, None)
+order, done = [], threading.Event()
+for i in range(20):
+    m2._queue_send(lambda i=i: order.append(i))
+m2._queue_send(done.set)
+check(done.wait(3) and order == list(range(20)), "overlay sends run one after another, in the order asked")
+
+
+class QSess:
+    embed, quality, id = True, "best", "q1"
+
+    def __init__(self):
+        self.calls = []
+
+    def change_quality(self, q):
+        time.sleep(0.2)
+        self.calls.append(q)
+
+
+qs = QSess()
+m3 = streaming.StreamManager(Settings(quality="best"), lambda *a: None, lambda *a, **k: None, lambda s: None,
+                             lambda: None, None, None)
+m3.sessions[qs.id] = qs
+m3.player_message(qs, ["oshideck", "quality", "720p60"])
+m3.player_message(qs, ["oshideck", "quality", "720p60"])        # double click while the first restart runs
+fin = threading.Event()
+m3._queue_send(fin.set)
+check(fin.wait(3) and qs.calls == ["720p60"], f"a quality double click restarts once ({qs.calls})")
 
 print("ALL OK" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)

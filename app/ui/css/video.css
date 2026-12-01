@@ -10,15 +10,10 @@
 .vd-msg.quiet > i.fa { color: var(--text-hint); }
 .vd-msg span { color: var(--text-hint); }
 .vd-msg .btn { margin: 0 .25rem; }
-.vd-ctl { display: flex; align-items: center; gap: var(--sp-2); padding: var(--sp-2) .25rem; color: var(--text-alt); }
-.vd-b { flex: 0 0 auto; width: 2.3rem; height: 2.3rem; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font: inherit; color: var(--text-alt); background: transparent; border: 1px solid transparent; border-radius: 50%; }
-.vd-b:hover { background: var(--surf-1); border-color: var(--border-5); }
+/* theater: the video takes the whole content width, the right column sits below the comments */
+.vd.vd-theater { grid-template-columns: minmax(0, 1fr); }
+.vd-theater .vd-box { max-height: calc(100vh - 9rem); }
 .vd-b:focus-visible, .vd-in:focus-visible, .vd-like:focus-visible, .vd-tab:focus-visible, .vd-it:focus-visible, .vd-ts:focus-visible, .vd-more:focus-visible, .vm-t:focus-visible { outline: 2px solid var(--accent-light); outline-offset: 2px; }
-.vd-vol { flex: 0 0 5.5rem; width: 5.5rem; accent-color: var(--accent); }
-.vd-seekwrap { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--sp-2); }
-.vd-seek { flex: 1; min-width: 4rem; accent-color: var(--yt-red); }
-.vd-fill { flex: 1; }
-.vd-t { flex: 0 0 auto; font-size: var(--fs-xs); color: var(--text-hint); font-variant-numeric: tabular-nums; min-width: 2.4rem; }
 .vd-title { margin: var(--sp-2) 0 var(--sp-3); font-size: 1.25rem; font-weight: 700; line-height: 1.3; color: #fff; }
 .vd-row { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-3); }
 .vd-av { flex: none; width: 2rem; height: 2rem; border-radius: 50%; object-fit: cover; background: var(--surf-3); display: inline-flex; align-items: center; justify-content: center; color: #fff; font-size: .8rem; font-weight: 700; }

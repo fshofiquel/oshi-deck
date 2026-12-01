@@ -4,6 +4,13 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.7.0 - 2026-12-01
+- **The in-app video gets a YouTube-style player** drawn right on the video: a soft dark fade at the bottom, the title on top, a red seek bar split into the video's chapters (hover shows the time, the chapter name and a thumbnail preview; click or drag to seek), play / next / volume (slider on hover, scroll wheel) / time with the chapter name, and on the right captions, the settings gear (subtitles, playback speed, quality, clip), mini player, theater mode and fullscreen. The controls fade out when the mouse is still (and stay while paused).
+- **Keyboard like YouTube** (click the video first): Space / K play-pause, J / L 10 s back / forward, arrows 5 s and volume, F fullscreen, M mute, Shift+C captions, 0-9 jump to 0-90 %, < > speed, , . frame by frame (paused), T theater, Shift+I mini player, Esc leaves fullscreen. **Your clip keys keep working** in the app: z (A-B loop), e (save clip), mpv-cut's c and i, Alt+z / Ctrl+x / Alt+x.
+- **Theater mode**: the video takes the full width (the side column moves below); remembered. **Quality** can be changed from the gear menu and keeps your place.
+- Captions: YouTube's subtitles (English / Japanese, also automatic ones) are offered in the menu when the video has them.
+- The old control row under the video is gone (everything is on the player now).
+
 ## 2.6.3 - 2026-12-01
 - **Home: upcoming oshi streams show the day**, not just the time - "Next: Kanata tomorrow 9:00 PM", "on Sat 9:00 PM", "on Dec 12, 9:00 PM" (today's keep just the time) - on the big card, the oshi cards and members streams.
 - **Activity button** in the title bar (next to your account): it pulses while the app works in the background; click it for the details - every running job with its own progress bar and current step (e.g. "Collecting songs - 30 of 120 talents"), the last full check, and a link to Health. Click outside or Esc to close.
