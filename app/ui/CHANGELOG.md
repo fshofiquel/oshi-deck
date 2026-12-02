@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.8.4 - 2026-12-02
+- **The Talents page's wall of filter chips is folded**: the ~50 "Company > Group" chips sit behind a **Groups** button (click to open / close - remembered); All, Oshi only, the companies, languages and YouTube / Twitch stay in one short row. A group you picked stays visible while folded. Pages with only a few groups (e.g. Live) show them as before.
+- Company, group and platform logos aren't part of the source code any more (they're trademarks): without the image files the app shows the names, and platform icons from its icon font.
+
 ## 2.8.3 - 2026-12-02
 - **Talent name logos found for many more talents** (Tokino Sora, AZKi, Mori Calliope, holoX, ReGLOSS, FUWAMOCO, HOLOSTARS...): the Hololive Fan Wiki marks talents with YouTube's artist badge differently, and the app didn't recognise that, so it noted "no logo". It's recognised now (still only when the page's channel is exactly yours), and the talents it missed are looked up again right away - the logos fill in over the next few minutes.
 - **Smoother Live page**: it no longer redraws when an update changes nothing you can see (Holodex tags, Spaces, other platforms...), a real change waits until you stop scrolling, and live thumbnails refresh every 10 minutes instead of re-downloading on every check.

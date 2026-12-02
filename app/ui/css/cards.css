@@ -86,6 +86,11 @@
 
 /* the chip row (cards.js filterChips) */
 .chip-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; margin: 0 0 20px; padding: 2px 2px 8px; }   /* wraps: every chip stays visible */
+/* 2.8.4: the folded 'Company > Group' chips: right under the main row; the toggle looks like a quiet chip */
+.chip-row + .chip-groups { margin-top: -12px; }
+.chip-groups-toggle { background: transparent; border: 1px dashed var(--border-5, #3c3c3c); color: var(--text-hint); }
+.chip-groups-toggle small { opacity: .75; margin-left: 2px; }
+.chip-groups-toggle .fa { width: .8em; }
 .sc-pills .flag-pill.lang { background: var(--lang); }
 .fchip {
 	appearance: none; flex: none; display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border: 1px solid transparent;

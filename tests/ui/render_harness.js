@@ -624,6 +624,22 @@ code += `
 		} finally { mvPovsOf = povsBefore; }
 	}
 	// Talents list: oshi stars + "Oshi only"; a settings cog on Live / Upcoming / Talents / Posts / My day
+	// many group chips fold behind a 'Groups (N)' toggle; a picked group stays visible (2.8.4)
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const keepT = tagFilterControl;
+		tagFilterControl = () => '<option value="org:x">Org: Hololive</option>' + [1, 2, 3, 4, 5, 6, 7, 8].map(i => '<option value="group:g' + i + '"' + (i === 3 ? ' selected' : '') + '>Group: Hololive G' + i + '</option>').join("");
+		localStorage.removeItem("chipGroupsOpen");
+		const shut = filterChipsBase();
+		ok("tag wall: 8 groups fold behind 'Groups 8', only the picked one shows", shut.includes('data-action="chips-groups"') && shut.includes("<small>8</small>") && shut.includes('data-value="group:g3"') && !shut.includes('data-value="group:g5"') && shut.includes('data-value="org:x"'));
+		ACTIONS["chips-groups"]();
+		const open = filterChipsBase();
+		ok("tag wall: opened (remembered) shows all groups", open.includes('data-value="group:g5"') && open.includes('aria-expanded="true"') && lsGet("chipGroupsOpen", false) === true);
+		localStorage.removeItem("chipGroupsOpen");
+		tagFilterControl = () => '<option value="group:a">Group: A</option><option value="group:b">Group: B</option>';
+		ok("tag wall: a few groups stay in the row, no toggle", !filterChipsBase().includes("chips-groups") && filterChipsBase().includes('data-value="group:b"'));
+		tagFilterControl = keepT;
+	}
 	// logos are optional (not in the repository): without the files, text names / Font Awesome icons instead
 	{
 		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });

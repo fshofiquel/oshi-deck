@@ -160,18 +160,28 @@ function fchip(cls, attrs, inner, on, title) {
 function filterChips() { return runHooks("filterChips", filterChipsBase(), filterSource()); }
 function filterChipsBase() {
 	const sel = tagFilterControl(filterSource());
-	let chips = "";
+	let chips = "", groups = [];
 	const re = /<option value="([^"]+)"([^>]*)>([^<]*)<\/option>/g;
 	let m;
 	while ((m = re.exec(sel))) {
 		const label = m[3].replace(/^(Topic|Org|Group|Language): /, "").replace(/^\u2605 /, "");
 		const star = m[3].startsWith("\u2605") ? `<i class="fa fa-star"></i>` : "";
 		const plain = label.replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, "&");
-		chips += fchip("tag", `data-action="tag-filter" data-value="${m[1]}"`, star + label, / selected/.test(m[2]), "Show only: " + plain);
+		const chip = fchip("tag", `data-action="tag-filter" data-value="${m[1]}"`, star + label, / selected/.test(m[2]), "Show only: " + plain);
+		if (m[1].startsWith("group:")) groups.push({ chip, on: / selected/.test(m[2]) }); else chips += chip;
 	}
 	// "All" = no tag filter AND every provider (the YouTube / Twitch chips are the provider filter)
-	return `<div class="chip-row" role="group" aria-label="Filter">${fchip("all", 'data-action="chip-all"', "All", !S.tagFilter && S.filter === "all")}${chips}${providerFilterButtons()}</div>`;
+	const row = `<div class="chip-row" role="group" aria-label="Filter">${fchip("all", 'data-action="chip-all"', "All", !S.tagFilter && S.filter === "all")}${chips}${groups.length <= GROUP_FOLD_MIN ? groups.map(g => g.chip).join("") : ""}${providerFilterButtons()}</div>`;
+	if (groups.length <= GROUP_FOLD_MIN) return row;
+	// 2.8.4: many "Company > Group" chips (the Talents page has ~50) fold away behind one button (remembered);
+	// a picked group stays visible while folded
+	const open = !!lsGet("chipGroupsOpen", false);
+	const shown = open ? groups : groups.filter(g => g.on);
+	return row + `<div class="chip-row chip-groups ${open ? "open" : ""}" role="group" aria-label="Groups">`
+		+ `<button type="button" class="fchip chip-groups-toggle" data-action="chips-groups" aria-expanded="${open}" title="${open ? "Hide" : "Show"} the groups">`
+		+ `<i class="fa fa-caret-${open ? "down" : "right"}"></i> Groups <small>${groups.length}</small></button>${shown.map(g => g.chip).join("")}</div>`;
 }
+const GROUP_FOLD_MIN = 6;          // up to this many group chips just stay in the row
 
 function channelItem(c, opts = {}) { return runHooks("channelItem", channelItemBase(c, opts), c, opts); }
 // the company (Holodex org, else the VTuber wiki's) and the generation / group of a talent: the Company column + the group headings
