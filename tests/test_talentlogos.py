@@ -289,14 +289,27 @@ def test_class():
         hit = t.cache["youtube:" + PEKORA_ID]
         check("hit entry", {k: v for k, v in hit.items() if k != "fetched"},
               {"page": "Usada Pekora", "file": "talent_youtube_" + PEKORA_ID + ".png", "light": False,
-               "source": "https://hololive.wiki/wiki/File:Channel_Logo_-_Usada_Pekora_01.png", "miss": False})
+               "source": "https://hololive.wiki/wiki/File:Channel_Logo_-_Usada_Pekora_01.png", "miss": False,
+               "v": talentlogos.PARSER})
         path = os.path.join(talentlogos.LOGO_DIR, hit["file"])
         check("logo file written (trimmed, 160 high)", Image.open(path).size, (533, 160))
         check("no .tmp left", os.path.exists(path + ".tmp"), False)
         miss = t.cache["youtube:" + MIKO_ID]
         check("miss entry (wrong channel)", {k: v for k, v in miss.items() if k != "fetched"},
-              {"page": "Sakura Miko", "file": None, "light": False, "source": None, "miss": True})
+              {"page": "Sakura Miko", "file": None, "light": False, "source": None, "miss": True, "v": talentlogos.PARSER})
         check("on_update only for the hits", updates, [1, 1])
+        # 2.8.3: the wiki's {{Official Artist Channel|UC...}} (talents with YouTube's artist badge) counts like Verified
+        oac = "| YouTube = <span>{{Official Artist Channel|UCp6993wxpyDPHUpavwDFqgg|Sora}}</span>"
+        check("Official Artist Channel template accepted", talentlogos.channel_ids(oac), ["UCp6993wxpyDPHUpavwDFqgg"])
+        sora_page = oac + "\n{{TOC Logo|Logo=Sora 01.png}}"
+        check("... still strict: another channel is not", talentlogos.parse_page(sora_page, [], "UC" + "x" * 22), None)
+        check("... and gives its logo", talentlogos.parse_page(sora_page, [], "UCp6993wxpyDPHUpavwDFqgg"), "File:Channel Logo - Sora 01.png")
+        check("a fresh miss is not due", t._due(), None)
+        old = dict(t.cache["youtube:" + MIKO_ID])
+        old.pop("v", None)
+        t.cache["youtube:" + MIKO_ID] = old
+        check("a fresh miss from the old parser is looked up again", t._due() is not None, True)
+        t.cache["youtube:" + MIKO_ID] = dict(old, v=talentlogos.PARSER)
         check("Fandom asked for Miko (no own logo) and the Twitch follow", fcalls,
               ["images", "images", "imageinfo", "https://static.example/Someone_Logo.png"])
         tw = t.cache["twitch:5"]

@@ -55,6 +55,23 @@ function restoreScroll() {
 }
 
 // a page's HTML: its route + the features' "page:<name>" hooks
+// what the list pages show from a "monitor" update (not the progress / percent, which tick during a check);
+// the live thumbnails' refresh slot (every 10 min, see cards.js) is part of it
+function monitorSig(d) {
+	try { return JSON.stringify([d.streams, d.channel_status, d.channel_langs, d.error, d.mode, !!d.checking, Math.floor((d.last_check || 0) / 600)]); }
+	catch (e) { return String(Math.random()); }
+}
+let _lastScroll = 0, _idleTimer = 0;
+document.addEventListener("scroll", () => { _lastScroll = Date.now(); }, true);
+// a redraw of live data, held back while you're scrolling (a full page redraw mid-scroll is what stutters)
+function renderWhenIdle(route) {
+	route = route || S.route.name;
+	clearTimeout(_idleTimer);
+	if (S.route.name !== route) return;              // you went to another page meanwhile: it draws itself
+	const wait = 700 - (Date.now() - _lastScroll);
+	if (wait > 0) { _idleTimer = setTimeout(() => renderWhenIdle(route), wait); return; }
+	render(false);
+}
 function drawPage(name, params) { return runHooks("page:" + name, ROUTES[name](params), params); }
 
 // features that act around every redraw: aroundRender(routeChanged => { before; return () => { after }; })
@@ -374,8 +391,12 @@ function coreEvt(name, data) {
 	}
 	if (name === "monitor") {
 		if (!data.checking) S.checkPct = 0;
+		// 2.8.3: many "monitor" updates change nothing on screen (Holodex tags, Spaces, other platforms...) - those
+		// don't redraw the list pages any more; a real change waits until you stop scrolling
+		const sig = monitorSig(data), same = sig === S._monSig;
+		S._monSig = sig;
 		S.monitor = data;
-		if (["myday", "live.big", "user.followedStreams", "user.followedUpcoming", "user.followedChannels", "about"].includes(S.route.name)) render(false);
+		if (["myday", "live.big", "user.followedStreams", "user.followedUpcoming", "user.followedChannels", "about"].includes(S.route.name) && !same) renderWhenIdle();
 		else updateChrome();
 	} else if (name === "session") {
 		if (data.patch) {      // player controls: pause / volume / position, no full session

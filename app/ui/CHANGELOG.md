@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.8.3 - 2026-12-02
+- **Talent name logos found for many more talents** (Tokino Sora, AZKi, Mori Calliope, holoX, ReGLOSS, FUWAMOCO, HOLOSTARS...): the Hololive Fan Wiki marks talents with YouTube's artist badge differently, and the app didn't recognise that, so it noted "no logo". It's recognised now (still only when the page's channel is exactly yours), and the talents it missed are looked up again right away - the logos fill in over the next few minutes.
+- **Smoother Live page**: it no longer redraws when an update changes nothing you can see (Holodex tags, Spaces, other platforms...), a real change waits until you stop scrolling, and live thumbnails refresh every 10 minutes instead of re-downloading on every check.
+
 ## 2.8.2 - 2026-12-02
 - **Tweets and community posts are checked much faster**: a full round of tweets now takes ~18 minutes instead of over an hour (5 s between X accounts instead of 25 s - each read only takes ~1 s), community posts ~11 minutes instead of ~22. How often a round runs is unchanged. If X or YouTube ever says "too many requests", the app goes back to the old, slower pace for the next 6 hours by itself.
 - **Smoother scrolling on Posts and Home**: new tweets / posts no longer redraw the whole feed every time they arrive - only when something you can see changed (while you're scrolled down they wait behind the "new posts" button, without a redraw).

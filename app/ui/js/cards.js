@@ -103,7 +103,9 @@ function streamItemBase(s) {
 	const opened = isWatchingKey(s.key);
 	const live = s.status === "live";
 	const video = s.status === "video";
-	const thumb = s.thumbnail ? s.thumbnail + (live ? (s.thumbnail.includes("?") ? "&" : "?") + "t=" + (S.monitor.last_check || 0) : "") : "";
+	// live thumbnails change while it runs: fetched again every 10 min (2.8.3: was on every check - all of them
+	// re-downloaded every 2 minutes)
+	const thumb = s.thumbnail ? s.thumbnail + (live ? (s.thumbnail.includes("?") ? "&" : "?") + "t=" + Math.floor((S.monitor.last_check || 0) / 600) : "") : "";
 	const external = s.provider === "twitch" && S.settings.twitch_click !== "streamlink";
 	let badge, br, when;
 	if (live) {

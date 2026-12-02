@@ -48,6 +48,7 @@ API = "https://hololive.wiki/w/api.php"
 CACHE_FILE = os.path.join(DATA_DIR, "talentlogos.json")
 UA = "OshiDeck/2.0 (personal desktop app; talent name logos)"
 HIT_TTL = 60 * 86400
+PARSER = 2                   # 2.8.3: misses recorded by an older parser are looked up again right away
 MISS_TTL = 14 * 86400
 MAX_H = 160                  # px; never upscaled
 MAX_W = 800                  # px; only very wide logos hit this
@@ -67,10 +68,12 @@ def _norm(title):
 
 
 def channel_ids(wikitext):
-    """The YouTube channel ids in the infobox's `YouTube =` field ({{Verified|UC...|...}})."""
+    """The YouTube channel ids in the infobox's `YouTube =` field: any template whose first value is the id -
+    {{Verified|UC...|...}} and (2.8.3) {{Official Artist Channel|UC...|...}}, which the wiki uses for talents with
+    YouTube's artist badge (Tokino Sora, Mori Calliope... - their logos were all missed before)."""
     out = []
     for m in re.finditer(r"^\|[ \t]*YouTube[ \t]*=[ \t]*(.*)$", wikitext or "", re.M):
-        out += re.findall(r"\{\{\s*Verified\s*\|\s*(UC[\w-]{22})\s*[|}]", m.group(1))
+        out += re.findall(r"\{\{[^{}|]+\|\s*(UC[\w-]{22})\s*[|}]", m.group(1))
     return out
 
 
@@ -352,6 +355,8 @@ class TalentLogos(LookupJob):
             c = cache.get(k)
             if not isinstance(c, dict):
                 return True
+            if c.get("miss") and (c.get("v") or 1) < PARSER:
+                return True
             return now - (c.get("fetched") or 0) > (MISS_TTL if c.get("miss") else HIT_TTL)
 
         order = (sorted((k for k in cands if k not in cache), key=lambda k: -(cands[k][0].get("added") or 0))
@@ -424,7 +429,7 @@ class TalentLogos(LookupJob):
         """The talent's own name logo from their VTuber Fandom wiki page or its Gallery tab
         (own_logo()); `prev` = the Hololive Fan Wiki miss, kept when nothing is found here."""
         now = time.time()
-        none = prev or {"fetched": now, "page": None, "file": None, "light": False, "source": None, "miss": True}
+        none = prev or {"fetched": now, "page": None, "file": None, "light": False, "source": None, "miss": True, "v": PARSER}
         r = self._fs.get(FANDOM_API, params={"action": "query", "format": "json", "prop": "images", "imlimit": "max",
                                              "titles": f"{page}|{page}/Gallery"}, timeout=20)
         r.raise_for_status()
@@ -451,7 +456,7 @@ class TalentLogos(LookupJob):
             return none
         return {"fetched": now, "page": page, "file": file_name(key), "light": light,
                 "source": info.get("descriptionurl") or "https://virtualyoutuber.fandom.com/wiki/File:" + quote(_norm(cands[0]).replace(" ", "_")),
-                "miss": False, "_png": png}
+                "miss": False, "v": PARSER, "_png": png}
 
     def _api(self, **params):
         r = self._s.get(API, params={**params, "format": "json", "formatversion": 2}, timeout=20)
@@ -464,7 +469,7 @@ class TalentLogos(LookupJob):
         now = time.time()
 
         def miss(title=None):
-            return {"fetched": now, "page": title, "file": None, "light": False, "source": None, "miss": True}
+            return {"fetched": now, "page": title, "file": None, "light": False, "source": None, "miss": True, "v": PARSER}
 
         d = self._api(action="parse", page=page, prop="wikitext|images", redirects=1)
         if "error" in d:
@@ -496,4 +501,4 @@ class TalentLogos(LookupJob):
             return miss(title)
         source = info.get("descriptionurl") or "https://hololive.wiki/wiki/" + quote(logo.replace(" ", "_"))
         return {"fetched": now, "page": title, "file": file_name(f"youtube:{channel_id}"), "light": light,
-                "source": source, "miss": False, "_png": png}
+                "source": source, "miss": False, "v": PARSER, "_png": png}

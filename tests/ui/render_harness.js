@@ -623,6 +623,14 @@ code += `
 		} finally { mvPovsOf = povsBefore; }
 	}
 	// Talents list: oshi stars + "Oshi only"; a settings cog on Live / Upcoming / Talents / Posts / My day
+	// the list pages redraw on a 'monitor' update only when what they show changed (2.8.3)
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const m = { streams: [{ key: "a", status: "live", viewers: 10 }], channel_status: { x: "live" }, error: "", mode: "api", checking: false, last_check: 1000, percent: 0, steps: [] };
+		const tick = Object.assign({}, m, { percent: 40, steps: [{ id: "feeds" }], progress: [1] });
+		const newer = Object.assign({}, m, { streams: [{ key: "a", status: "live", viewers: 12 }] });
+		ok("monitor: progress ticks don't count as a change, new data does", monitorSig(m) === monitorSig(tick) && monitorSig(m) !== monitorSig(newer) && monitorSig(m) !== monitorSig(Object.assign({}, m, { last_check: 1000 + 700 })));
+	}
 	// the Posts feed redraws only when what it shows changed (2.8.2)
 	{
 		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
