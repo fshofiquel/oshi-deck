@@ -1,7 +1,7 @@
 """Recent tweets of followed talents, read with gallery-dl (as a library, metadata only - no media is downloaded).
 
 Needs the user's signed-in X cookies (Netscape cookies.txt, data/x-cookies.txt) and settings["tweets_enabled"].
-One account per lookup, every ~25 s; each account is re-read every ~3 h. gallery-dl is asked for the
+One account per lookup, every ~5 s (25 s for a while after X says "too many requests"); each account is re-read every ~3 h. gallery-dl is asked for the
 account's ~20 newest posts ("post-range"), never retweets, quotes included (merged into the quoting tweet),
 replies only to the account itself unless settings["tweets_replies"].
 
@@ -220,7 +220,11 @@ def parse_job_data(data, Message):
 class Tweets(LookupJob):
     name = "Tweets"
     WATCHDOG_LIMIT = 1200        # one account's read (+ filling a gap) may take a few minutes
-    SPACING = 25.0
+    # 2.8.2: a read takes ~1 s, the pause was the whole round (174 accounts x 26 s = 72 min). Now 5 s (a round in
+    # ~18 min, rounds still every TTL); after X says "too many requests" the old 25 s for SLOW_FOR.
+    FAST_SPACING = 5.0
+    SLOW_SPACING = 25.0
+    SLOW_FOR = 6 * 3600
     IDLE_WAIT = 300
     FAIL_WAIT = 900
     CLEAR_ACTION = True
@@ -231,6 +235,11 @@ class Tweets(LookupJob):
         self._handles_fn, self._cookies = handles_fn, cookies_path
         self._started = False
         self._new = 0
+        self._slow_until = 0.0
+
+    @property
+    def SPACING(self):
+        return self.SLOW_SPACING if time.time() < self._slow_until else self.FAST_SPACING
 
     # ------------------------------------------------------------------ api
     def start(self):
@@ -252,6 +261,10 @@ class Tweets(LookupJob):
 
     def _fail_wait(self, error):
         # only X pushing back (rate limit / sign-in) gets the long pause; other errors move on
+        if str(error) == LIMIT_MSG:
+            if time.time() >= self._slow_until:
+                self.log("tweets", "warning", f"X limited the requests: reading slower ({self.SLOW_SPACING:.0f} s per account) for the next {self.SLOW_FOR // 3600} h")
+            self._slow_until = time.time() + self.SLOW_FOR
         return self.FAIL_WAIT if str(error) in (LIMIT_MSG, AUTH_MSG) else self.SPACING
 
     def official_handles(self):

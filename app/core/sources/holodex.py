@@ -37,7 +37,7 @@ PLACEHOLDER_PAGES = {"Independents": 4}   # big orgs need a few pages of 50 (fil
 
 
 class Holodex(BackgroundJob):
-    name = "holodex"
+    name = "Holodex"              # shown in Settings > General > Health (2.8.2: was lower case)
 
     def __init__(self, settings, log, on_update):
         # the whole file is the cache: {"channels": {...}, "videos": {...}}

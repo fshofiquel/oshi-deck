@@ -623,6 +623,17 @@ code += `
 		} finally { mvPovsOf = povsBefore; }
 	}
 	// Talents list: oshi stars + "Oshi only"; a settings cog on Live / Upcoming / Talents / Posts / My day
+	// the Posts feed redraws only when what it shows changed (2.8.2)
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const keep = { list: S.tweets.list, posts: S.tweets.posts, sig: S.feed.sig, pending: S.feed.pending, route: S.route };
+		S.route = { name: "myday", params: {} };
+		const d1 = { list: [{ id: "1" }, { id: "2" }], posts: [{ id: "p" }], activity: {}, pactivity: {}, n: 0 };
+		S.feed.sig = null;
+		const a = feedData(d1), b = feedData(Object.assign({}, d1)), c = feedData(Object.assign({}, d1, { list: [{ id: "3" }, { id: "1" }, { id: "2" }] }));
+		ok("feed: new data -> redraw, the same posts again -> no redraw, a new tweet -> redraw", a === true && b === false && c === true);
+		S.tweets.list = keep.list; S.tweets.posts = keep.posts; S.feed.sig = keep.sig; S.feed.pending = keep.pending; S.route = keep.route;
+	}
 	// the Talents list's search box (2.8.1, backlog 22)
 	{
 		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });

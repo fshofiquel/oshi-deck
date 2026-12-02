@@ -216,6 +216,13 @@ try:
         f.write('{"channels": [], "posts": 5}')
     job4 = ps.Posts(None, None, it, lambda: follows, cache_file=CACHE)
     check(job4.cache == {"channels": {}, "posts": {}}, "wrong-typed cache -> empty")
+    # pacing (2.8.2): 2 s between channels; a 429 from YouTube -> 10 min pause, then the old 6 s for a while
+    jp = ps.Posts(None, None, it, lambda: follows, cache_file=CACHE)
+    class _R: status_code = 429
+    class _E(Exception): response = _R()
+    check(jp.SPACING == 2, "posts: 2 s between channels")
+    check(jp._fail_wait(_E()) == 600 and jp.SPACING == 6, "posts: after a 429 the long pause, then 6 s")
+    check(jp._fail_wait(Exception('x')) == jp.FAIL_WAIT, "posts: other errors keep the normal failure wait")
 finally:
     shutil.rmtree(tmp, ignore_errors=True)
 

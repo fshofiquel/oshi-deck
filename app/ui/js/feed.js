@@ -27,6 +27,7 @@ function loadTweets(force) {
 async function loadTweetsNow(force) {
 	if (!force && Date.now() - S.tweets.loadedAt < 30000) return;
 	S.tweets.loadedAt = Date.now();
+	const first = !Array.isArray(S.tweets.posts);         // nothing shown yet (the spinner): always draw
 	let d = null;
 	try {
 		const [list, posts, activity, pactivity, spaces, outfits] = await Promise.all([api().tweets(null), api().posts(), api().tweets_activity(), api().posts_activity(), api().space_states(),
@@ -35,8 +36,10 @@ async function loadTweetsNow(force) {
 		S.spaceStates = spaces || {};
 		d = { list: list || [], posts: posts || [], activity, pactivity, n: 0 };
 	} catch (e) { S.tweets.list = S.tweets.list || []; S.tweets.posts = S.tweets.posts || []; }
-	if (d) feedData(d);
-	if (S.route.name === "tweets") render(false);
+	// redraw only when what the page shows changed: held back behind the "new posts" pill (scrolled down) or the
+	// same posts again = no full redraw (2.8.2: every new batch redrew ~600 cards, even mid-scroll)
+	const changed = d ? feedData(d) : true;
+	if (S.route.name === "tweets" && (changed || first)) render(false);
 }
 function countNew(d) {
 	const known = S.feedById;
@@ -46,6 +49,7 @@ function videoPlaying() {
 	return [...document.querySelectorAll("#content video.fd-vid:not(.fd-gif)")].some(v => !v.paused && !v.ended);
 }
 // new posts while scrolled down (or a video playing) are held back; the pill offers them
+// -> true when the shown data changed (the page should redraw)
 function feedData(d) {
 	const first = S.tweets.posts === null, content = $("#content");
 	if (!first && S.route.name === "tweets" && content) {
@@ -53,14 +57,20 @@ function feedData(d) {
 		if (fresh && (content.scrollTop > 200 || videoPlaying())) {
 			S.feed.pending = Object.assign(d, { n: fresh });
 			updatePill();
-			return;
+			return false;
 		}
 	}
-	applyData(d);
+	return applyData(d);
 }
+// ids + a cheap "did it change" part (text length, media count, quote / thread): an edited post redraws too
+const feedSigOf = x => `${x.id}:${(x.text || "").length}:${(x.media || x.images || []).length}:${x.quote ? 1 : 0}:${(x.thread || []).length}`;
+function feedSig(d) { return (d.list || []).map(feedSigOf).join(",") + "|" + (d.posts || []).map(feedSigOf).join(","); }
 function applyData(d) {
+	const sig = feedSig(d), changed = sig !== S.feed.sig;
 	S.tweets.list = d.list; S.tweets.posts = d.posts; S.tweets.activity = d.activity; S.tweets.pactivity = d.pactivity;
 	S.feed.pending = null;
+	S.feed.sig = sig;
+	return changed;
 }
 function pillHtml() {
 	const n = S.feed.pending ? S.feed.pending.n : 0;
@@ -339,7 +349,7 @@ document.addEventListener("error", e => {
 Object.assign(ACTIONS, {
 	"tw-enable": async () => { S.settings = await api().save_settings({ tweets_enabled: !S.settings.tweets_enabled }); loadTweets(true); render(false); },
 	"tw-replies": async () => { S.settings = await api().save_settings({ tweets_replies: !S.settings.tweets_replies }); render(false); },
-	"tw-refresh": () => loadTweets(true),
+	"tw-refresh": () => Promise.resolve(loadTweets(true)).then(() => { if (S.route.name === "tweets") render(false); }),
 	"tw-org": el => { S.tweets.org = el.dataset.org || ""; render(false); },
 	"tw-src": el => { S.tweets.src = el.dataset.src || ""; render(false); },
 	"feed-noop": () => { },
@@ -386,7 +396,10 @@ Object.assign(ACTIONS, {
 onEvt(["tweets", "posts"], () => {
 	S.tweets.loadedAt = 0;
 	if (S.route.name === "tweets") loadTweets(true);
-	else if (S.route.name === "myday") Promise.resolve(loadTweets(true)).then(() => { if (S.route.name === "myday") render(false); }).catch(() => {});
+	else if (S.route.name === "myday") {
+		const before = S.feed.sig;
+		Promise.resolve(loadTweets(true)).then(() => { if (S.route.name === "myday" && S.feed.sig !== before) render(false); }).catch(() => {});
+	}
 });
 onEvt("spaces", data => { S.spaceStates = data || {}; if (S.route.name === "tweets") render(false); });
 onEvt(["tweets-activity", "posts-activity"], (data, name) => {

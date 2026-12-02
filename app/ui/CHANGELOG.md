@@ -4,6 +4,11 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.8.2 - 2026-12-02
+- **Tweets and community posts are checked much faster**: a full round of tweets now takes ~18 minutes instead of over an hour (5 s between X accounts instead of 25 s - each read only takes ~1 s), community posts ~11 minutes instead of ~22. How often a round runs is unchanged. If X or YouTube ever says "too many requests", the app goes back to the old, slower pace for the next 6 hours by itself.
+- **Smoother scrolling on Posts and Home**: new tweets / posts no longer redraw the whole feed every time they arrive - only when something you can see changed (while you're scrolled down they wait behind the "new posts" button, without a redraw).
+- Settings > Health: "holodex" is now written "Holodex".
+
 ## 2.8.1 - 2026-12-01
 - **Search on the Talents page**: a search box above the list filters as you type - by name (also Japanese names), @handle, a linked channel's name, company or group (e.g. "myth", "holox", "@kanata", "nijisanji luxiem"); works with the grouped view, Oshi only and the platform chips. Esc clears it.
 - The Talents list's "open the group page" button now sits on the group's heading line.

@@ -1,6 +1,6 @@
 """Community posts of followed YouTube channels (the channel's "Community" tab), read through InnerTube.
 
-One channel per lookup, every ~6 s; each channel is re-read every ~2 h. The request is signed in (the app's
+One channel per lookup, every ~2 s (6 s for a while after YouTube says "too many requests"); each channel is re-read every ~2 h. The request is signed in (the app's
 YouTube session) when there is one, so members-only posts show up; if that fails with an auth error the same
 lookup is repeated signed out.
 
@@ -164,7 +164,11 @@ def _status(error):
 # ------------------------------------------------------------------ the job
 class Posts(LookupJob):
     name = "Community posts"
-    SPACING = 6.0
+    # 2.8.2: a read takes ~0.2 s - the pause was the round (215 channels x 6 s = 22 min); now 2 s (~11 min a round,
+    # rounds still every TTL). After a 429 from YouTube: the old 6 s for SLOW_FOR.
+    FAST_SPACING = 2.0
+    SLOW_SPACING = 6.0
+    SLOW_FOR = 6 * 3600
     IDLE_WAIT = 300
     FAIL_WAIT = 60
     CLEAR_ACTION = True
@@ -174,6 +178,11 @@ class Posts(LookupJob):
         self.log, self.on_update, self._it, self._follows_fn = log, on_update, innertube, follows_fn
         self._started = False
         self._new = []
+        self._slow_until = 0.0
+
+    @property
+    def SPACING(self):
+        return self.SLOW_SPACING if time.time() < self._slow_until else self.FAST_SPACING
 
     # ------------------------------------------------------------------ api
     def start(self):
@@ -324,4 +333,9 @@ class Posts(LookupJob):
         self._save()
 
     def _fail_wait(self, error):
-        return 600 if _status(error) == 429 else self.FAIL_WAIT
+        if _status(error) == 429:
+            if time.time() >= self._slow_until and self.log:
+                self.log("posts", "warning", f"YouTube limited the requests: reading community posts slower ({self.SLOW_SPACING:.0f} s per channel) for the next {self.SLOW_FOR // 3600} h")
+            self._slow_until = time.time() + self.SLOW_FOR
+            return 600
+        return self.FAIL_WAIT

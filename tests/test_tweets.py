@@ -147,7 +147,11 @@ try:
         check(str(e) == tw.LIMIT_MSG, "rate limit raises with the activity message")
         job._failed("@pekora", e)
         check(job.cache["accounts"]["pekora"]["error"] == tw.LIMIT_MSG, "error remembered")
-    check(job.FAIL_WAIT == 900 and job.SPACING == 25 and job.IDLE_WAIT == 300, "timings")
+    check(job.FAIL_WAIT == 900 and job.SPACING == 5 and job.IDLE_WAIT == 300, "timings (2.8.2: 5 s between accounts)")
+    check(job._fail_wait(Exception(tw.LIMIT_MSG)) == 900 and job.SPACING == 25, "after a rate limit: the long pause, then the old 25 s pace")
+    job._slow_until = time.time() - 1
+    check(job.SPACING == 5, "... and back to 5 s after SLOW_FOR")
+    check(job._fail_wait(Exception("odd error")) == 5, "other errors: just the normal pace")
 
     # locked / suspended
     def gone(handle, ck, replies=False):
