@@ -84,6 +84,7 @@ code += `
 	const results = [];
 	const now = Math.floor(Date.now() / 1000);
 	fillFixtures(S, now, __defaults);
+	if (__nologos) S.logoFiles = { orgs: [], groups: [], platforms: [] };   // screenshots as a fresh checkout looks (no trademark logos)
 	const draw = (name, fn) => {
 		try {
 			const out = fn();
@@ -1167,7 +1168,7 @@ code += `
 let results;
 const __snapshots = [];          // optional: the drawn HTML of every page (3rd argument: a folder) for reviews
 try {
-	results = new Function("__defaults", "__snapshots", code)(defaults, __snapshots);
+	results = new Function("__defaults", "__snapshots", "__nologos", code)(defaults, __snapshots, Deno.args.includes("--no-logos"));
 } catch (e) {
 	console.log("FAIL loading the UI scripts: " + String(e && e.stack || e).split("\n").slice(0, 5).join("\n   "));
 	Deno.exit(1);
