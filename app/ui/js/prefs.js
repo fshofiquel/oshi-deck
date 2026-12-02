@@ -45,7 +45,7 @@ function renderSettings(p) {
 	let body = "";
 	if (tab === "main") {
 		body = `<fieldset><legend>YouTube monitoring</legend>
-			${row("fa-key", "YouTube API key", `Optional, recommended. With your own free <b>YouTube Data API v3</b> key the live checks use YouTube's official API, the same way Livestream Monitor does (about 5,000 of the free 10,000 daily units at a 2 minute interval). It also detects members-only streams reliably. Without a key a light check is used. The key is not linked to your YouTube account. <a data-action="open-url" data-url="https://console.cloud.google.com/apis/library/youtube.googleapis.com">Get a key</a>`,
+			${row("fa-key", "YouTube API key", `Optional, recommended. With your own free <b>YouTube Data API v3</b> key the live checks use YouTube's official API (about 5,000 of the free 10,000 daily units at a 2 minute interval). It also detects members-only streams reliably. Without a key a light check is used. The key is not linked to your YouTube account. <a data-action="open-url" data-url="https://console.cloud.google.com/apis/library/youtube.googleapis.com">Get a key</a>`,
 			`<div class="input-group"><input type="password" data-setting="youtube_api_key" value="${esc(S.draft.youtube_api_key || "")}" placeholder="AIza... (leave empty for the light check)">
 			<button type="button" class="btn btn-default" data-action="toggle-secret" title="Show / hide"><i class="fa fa-eye"></i></button><button type="button" class="btn btn-default" data-action="test-api-key" title="Test key"><i class="fa fa-check"></i></button></div><div class="result" id="api-key-result"></div>`)}
 		</fieldset>
@@ -182,7 +182,7 @@ function renderSettings(p) {
 				: `<div class="hint">No blocked channels.</div>`)}
 		</fieldset>
 		<fieldset><legend>Import</legend>
-			${row("fa-download", "Livestream Monitor", "Import channels from a Livestream Monitor <code>livestreams.json</code> file (YouTube and Twitch). Channels you already follow are skipped.",
+			${row("fa-download", "Livestream Monitor", "Import channels from a <a data-action=\"open-url\" data-url=\"https://github.com/laurencee/Livestream.Monitor\">Livestream Monitor</a> <code>livestreams.json</code> file (YouTube and Twitch). Channels you already follow are skipped.",
 			`<div class="input-group"><input type="text" id="lsm-path" value="${esc(S.lsmFile)}" placeholder="livestreams.json"><button type="button" class="btn btn-default" data-action="browse-lsm" title="Browse"><i class="fa fa-folder-open"></i></button></div>
 			<div><button type="button" class="btn btn-primary icon-and-text small" data-action="import-lsm"><i class="fa fa-download"></i>Import</button><div class="result" id="lsm-result"></div></div>`)}
 			${row("fa-youtube-play", "YouTube subscriptions", "Import the channels your YouTube account is subscribed to. Uses the <code>cookies.txt</code> set in Settings > Streaming (must be signed in).",

@@ -41,6 +41,15 @@ in this repository itself is MIT.
 
 Streamlink (BSD-2-Clause), mpv (GPL-2.0+ / LGPL-2.1+), yt-dlp, deno (MIT), ffmpeg (LGPL / GPL) - each under its own licence.
 
+## Test data
+
+- `tests/fixtures/wiki_*.txt` - wikitext of two talent pages from the Virtual YouTuber Fandom wiki
+  (https://virtualyoutuber.fandom.com), CC BY-SA 3.0.
+- `tests/fixtures/hololive_*.html`, `holostars_*.html` - page extracts from the Hololive Fan Wiki
+  (https://hololive.wiki), CC BY-SA 4.0.
+- `tests/holodex_titles.json` - stream titles with the topics Holodex's editors gave them, from the Holodex API
+  (https://holodex.net), used to test topic / karaoke detection.
+
 ## Services and trademarks
 
 Data comes from official APIs and pages: the YouTube Data API, YouTube's public feeds, Twitch, Holodex

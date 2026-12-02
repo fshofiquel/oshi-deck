@@ -112,8 +112,8 @@ def _defaults():
         "cookies_path": _first_existing(os.path.join(os.path.expanduser("~"), "cookies.txt")),
         # monitoring / notifications
         "check_interval": 2,          # minutes
-        "youtube_api_key": "",
-        "holodex_key": "",            # optional Holodex API key: tags for channels Holodex tracks        # optional YouTube Data API v3 key (like Livestream Monitor)
+        "youtube_api_key": "",        # optional YouTube Data API v3 key: faster, cheaper live checks
+        "holodex_key": "",            # optional Holodex API key: tags, collabs, company pages, songs
         "notify": True,
         "notify_youtube": True,
         "notify_twitch": True,

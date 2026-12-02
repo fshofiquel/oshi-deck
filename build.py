@@ -7,8 +7,9 @@ Result (next to this file):
     _internal\       <- the exe's libraries (keep next to the exe)
     data\            <- your settings, followed channels, account session
 PyInstaller's temporary build files are deleted afterwards.
-It stops when the app (old or new name) is running. After the build, the old "Streamlink YouTube GUI.exe" is
-removed and its shortcuts / autostart entry are moved over to Oshi Deck.exe (core/desktop/system.migrate_rename).
+It stops when the app (old or new name) is running. Only for installs from before 2.0 (when the app was called
+"Streamlink YouTube GUI"): after the build the old exe is removed and its shortcuts / autostart entry are moved over
+to Oshi Deck.exe (core/desktop/system.migrate_rename) - on a fresh setup this does nothing.
 """
 import json
 import os
