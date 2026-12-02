@@ -456,7 +456,7 @@ async function boot() {
 	const d = await api().init();
 	Object.assign(S, {
 		settings: d.settings, follows: d.follows, monitor: d.monitor, qualities: d.qualities,
-		log: d.log, lsmFile: d.lsm_file, version: d.version,
+		log: d.log, lsmFile: d.lsm_file, version: d.version, logoFiles: d.logo_files || null,
 		holodex: d.holodex || {},
 		wiki: d.wiki || {},
 		xSignedIn: !!d.x_signed_in, fresh: !!d.fresh_install,

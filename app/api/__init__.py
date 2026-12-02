@@ -21,6 +21,19 @@ from api.video import VideoApi
 from api.video_yt import YouTubeApi
 
 
+def _logo_files():
+    """Which optional logo images are present in ui/img (company, group, platform logos are not in the repository -
+    they are trademarks; see ui/img/*/README.md). The UI shows text / icons for the missing ones."""
+    from core.desktop.settings import APP_DIR
+    out = {}
+    for kind in ("orgs", "groups", "platforms"):
+        try:
+            out[kind] = sorted(n for n in os.listdir(os.path.join(APP_DIR, "ui", "img", kind)) if not n.lower().endswith(".md"))
+        except OSError:
+            out[kind] = []
+    return out
+
+
 class Api(PagesApi, ChannelsApi, StreamsApi, CollabApi, WindowApi, SettingsApi, UpdatesApi, VTuberApi, MusicApi, VideoApi, YouTubeApi):
     def __init__(self, app):
         self._app = app
@@ -55,4 +68,5 @@ class Api(PagesApi, ChannelsApi, StreamsApi, CollabApi, WindowApi, SettingsApi, 
             "tags": a.holodex.tags(),
             "holodex": a.holodex.activity(),
             "wiki": a.vtwiki.info(),
+            "logo_files": _logo_files(),
         }

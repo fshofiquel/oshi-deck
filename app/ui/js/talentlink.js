@@ -12,7 +12,7 @@ S.talentAccounts = { x: {}, found: [] };   // their X accounts + found accounts 
 
 // a platform's icon: Font Awesome for YouTube / Twitch, the app's own images for the others
 function platIcon(p) {
-	if (typeof PLATFORM_ICONS !== "undefined" && PLATFORM_ICONS.includes(p)) return `<img class="tp-icon" src="img/platforms/${p}.png" alt="">`;
+	if (typeof PLATFORM_ICONS !== "undefined" && PLATFORM_ICONS.includes(p) && hasLogo("platforms", p + ".png")) return `<img class="tp-icon" src="img/platforms/${p}.png" alt="">`;
 	return `<i class="fa ${providerIcon(p)}"></i>`;
 }
 

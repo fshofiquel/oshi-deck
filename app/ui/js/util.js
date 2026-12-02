@@ -68,7 +68,9 @@ function fmtTime(sec) {
 function fmtFullDate(ts) {
 	return ts ? new Date(ts * 1000).toLocaleDateString([], { weekday: "long", year: "numeric", month: "long", day: "numeric" }) : "";
 }
-function providerIcon(p) { return p === "twitch" ? "fa-twitch" : p === "event" ? "fa-calendar-check-o" : p === "web" ? "fa-external-link" : !p || p === "youtube" ? "fa-youtube-play" : "fa-television"; }
+// the optional logo images (company / group / platform logos aren't in the repository): unknown = assume present
+function hasLogo(kind, file) { const f = S.logoFiles; return !f || ((f[kind] || []).includes(file)); }
+function providerIcon(p) { return p === "twitch" ? "fa-twitch" : p === "x" ? "fa-twitter" : p === "event" ? "fa-calendar-check-o" : p === "web" ? "fa-external-link" : !p || p === "youtube" ? "fa-youtube-play" : "fa-television"; }
 const PROVIDER_NAMES = { youtube: "YouTube", twitch: "Twitch", event: "Event", twitcasting: "TwitCasting", niconico: "niconico",
 	bilibili: "bilibili", x: "X Spaces", web: "Elsewhere (opens in the browser)", kick: "Kick", soop: "SOOP", openrec: "OPENREC", showroom: "SHOWROOM" };
 function providerName(p) { return PROVIDER_NAMES[p] || "YouTube"; }

@@ -623,6 +623,19 @@ code += `
 		} finally { mvPovsOf = povsBefore; }
 	}
 	// Talents list: oshi stars + "Oshi only"; a settings cog on Live / Upcoming / Talents / Posts / My day
+	// logos are optional (not in the repository): without the files, text names / Font Awesome icons instead
+	{
+		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });
+		const keep = S.logoFiles;
+		S.logoFiles = { orgs: [], groups: [], platforms: [] };
+		const live = drawPage("user.followedStreams", {});
+		const g = { org: "Hololive", label: "Myth", value: "English -Myth-", key: "x" };
+		ok("no logo files: no company / platform images, group name instead of its logo, X gets an icon",
+			!live.includes("img/orgs/") && !live.includes("img/platforms/") && groupLogo(g) === null && platIcon("x").includes("fa-twitter") && platIcon("kick").includes("fa-"));
+		S.logoFiles = { orgs: ["hololive.svg"], groups: [], platforms: ["kick.png"] };
+		ok("logo files present: they're used", hasLogo("orgs", "hololive.svg") && platIcon("kick").includes("img/platforms/kick.png") && !hasLogo("orgs", "voms.png"));
+		S.logoFiles = keep;
+	}
 	// the list pages redraw on a 'monitor' update only when what they show changed (2.8.3)
 	{
 		const ok = (name, cond) => results.push(cond ? { name, ok: true } : { name, ok: false, err: "not as expected" });

@@ -1,6 +1,8 @@
 # Company logos (stream card frames)
 
-Trademarks of their owners, used only to label streams in this personal app - don't redistribute.
+**Not included in this repository** - these are trademarks of their owners. Without them the app shows the
+company name as text (like Holodex does); to show the logos, download them yourself from the sources below and save them
+here under the file names listed (before you build / start the app).
 Shown on stream cards whose channel Holodex lists under that org (see `ui/js/orgs.js`).
 
 | File | Org (Holodex name) | Source |

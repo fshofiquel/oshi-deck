@@ -220,7 +220,7 @@ function orgChip(s) {
 	const st = !indie && ORG_STYLES[org];
 	const color = st ? st.grad.split(",")[0].trim() : "var(--accent)";
 	// the company's logo (img/orgs), or an indie's own logo from the wiki, in front of the name
-	const logo = st ? `<img class="org-logo ${st.dark ? "dark" : ""}" src="img/orgs/${st.logo}" alt="">`
+	const logo = st ? (hasLogo("orgs", st.logo) ? `<img class="org-logo ${st.dark ? "dark" : ""}" src="img/orgs/${st.logo}" alt="">` : "")
 		: indie && w && w.logo ? `<img class="org-logo own" src="${esc(w.logo)}" alt="" referrerpolicy="no-referrer">` : "";
 	return `<span class="org-chip" style="--org-c:${color}" title="${esc(indie ? "Independent" : org)}${w && w.page ? " - " + esc(w.page) : ""}">${logo}${esc(name)}</span>${groupSegment(s)}${w && w.emoji ? oshiMarkHtml(w.emoji) : ""}`;
 }
@@ -235,7 +235,7 @@ addHook("streamItem", (html, s) => {
 	html = fillSlot(html, "pills", langPill(s) + flagPills(fl) + statusPills(s));     // small pills on the thumbnail
 	html = fillSlot(html, "org", orgChip(s));                                          // company / group / oshi mark: the meta line
 	html = fillSlot(html, "extra", collabStrip(s));                                    // who's in it: a row below
-	if (PLATFORM_ICONS.includes(s.provider)) {
+	if (PLATFORM_ICONS.includes(s.provider) && hasLogo("platforms", s.provider + ".png")) {
 		html = html.replace(/<i class="fa [^"]* provider"[^>]*><\/i>/, `<img class="provider platform-icon" src="img/platforms/${s.provider}.png" title="${esc(providerName(s.provider))}" alt="">`);
 	}
 	// members-only is a pill on the thumbnail now: no star by the name

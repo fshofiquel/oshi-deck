@@ -84,7 +84,7 @@ function groupLogo(g) {
 	const own = S.groupLogos[g.label.toLowerCase()] || S.groupLogos[g.value.toLowerCase()];
 	if (own) return { src: own, dark: false };
 	const b = (GROUP_LOGOS[g.org] || {})[g.value];
-	return b ? { src: "img/groups/" + b.file, dark: !!b.dark } : null;
+	return b && hasLogo("groups", b.file) ? { src: "img/groups/" + b.file, dark: !!b.dark } : null;
 }
 
 function streamTags(s) {

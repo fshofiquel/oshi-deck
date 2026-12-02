@@ -1,6 +1,8 @@
 # Platform icons (card header)
 
-Official site icons, trademarks of their owners - used only to label streams in this personal app.
+**Not included in this repository** - these are trademarks of their owners. Without them the app shows the
+platform as text icon from Font Awesome where it has one (YouTube, Twitch, X), else a generic icon; to show the logos, download them yourself from the sources below and save them
+here under the file names listed (before you build / start the app).
 
 | File | Platform | Source |
 |---|---|---|

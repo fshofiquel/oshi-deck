@@ -27,3 +27,11 @@ __pycache__/
 *.tmp
 *.log
 /logs/
+
+# trademark logos: not in the repository (see app/ui/img/*/README.md) - the app shows text / icons without them
+/app/ui/img/orgs/*
+!/app/ui/img/orgs/README.md
+/app/ui/img/groups/*
+!/app/ui/img/groups/README.md
+/app/ui/img/platforms/*
+!/app/ui/img/platforms/README.md

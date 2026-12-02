@@ -141,7 +141,7 @@ function renderOrg(p) {
 	if (sc.level === "group") {
 		const gl = groupLogo({ label: sc.group.name, value: (sc.group.raw || [])[0] || sc.group.name, org });
 		logo = gl ? `<div class="op-logo ${gl.dark ? "dark" : ""}"><img src="${esc(gl.src)}" alt=""></div>` : `<div class="op-logo text"><span>${esc(sc.group.name)}</span></div>`;
-	} else logo = `<div class="op-logo ${styled.dark ? "dark" : ""}">${logoFile ? `<img src="img/orgs/${esc(logoFile)}" alt="">` : `<span>${esc(cname)}</span>`}</div>`;
+	} else logo = `<div class="op-logo ${styled.dark ? "dark" : ""}">${logoFile && hasLogo("orgs", logoFile) ? `<img src="img/orgs/${esc(logoFile)}" alt="">` : `<span>${esc(cname)}</span>`}</div>`;
 	const nFol = talents.filter(t => followOf("youtube:" + t.id)).length;
 	const stats = `${sc.level === "company" && !sc.flat ? `<span><b>${(d.branches || []).length}</b> branches</span>` : ""}<span><b>${talents.length}</b> talents</span><span><b>${nFol}</b> you follow</span>`;
 	const grad = styled.grad ? `style="background:linear-gradient(110deg, ${esc(styled.grad)})"` : "";
