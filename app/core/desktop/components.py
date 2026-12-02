@@ -8,7 +8,7 @@ Nothing runs without a click; each check is one small GitHub request.
              mpv folder. Your scripts / uosc / mpv.conf live in %APPDATA%\\mpv and are fingerprinted
              before and after, to prove they weren't touched. Refused while mpv is running.
 * uBOLite  - official Edge build, our fixed extension "key" re-added.
-* LiveTL   - official Chrome build, our WebView2 patch re-applied (see extensions/README.md). If the
+* LiveTL   - official Chrome build, our WebView2 patch re-applied (see extpatch/README.md). If the
              code it patches changed, the update is cancelled and the working version kept.
 Updated extensions go to data/extensions (the bundled copies stay as the fallback), so a rebuild of
 the app doesn't undo them; the old copy is kept as <name>.backup. They load after an app restart.
@@ -72,7 +72,7 @@ def _manifest(path):
 def _ext_check(name, repo, strip=""):
     cur = _manifest(extension_dir(name)).get("version")
     try:
-        tag = _gh_latest(repo).get("tag_name") or ""
+        tag = _gh_release(repo, prefix=strip).get("tag_name") or ""
     except Exception as e:
         return {"ok": False, "current": cur, "message": f"Couldn't reach GitHub: {e}"}
     new = tag[len(strip):] if strip and tag.startswith(strip) else tag
@@ -97,8 +97,42 @@ def _install_extension(name, new_dir):
         raise
 
 
-def _download_zip(repo, asset_test):
-    rel = _gh_latest(repo)
+PATCH_DIR = os.path.join(APP_DIR, "extpatch")       # what this project adds to the extensions (extpatch/README.md)
+PINNED = {"uBOLite": "2026.1116.1650", "LiveTL": "10.0.2"}   # the versions a fresh build fetches (tools/fetch_extensions.py)
+
+
+def _our_key(name):
+    """The fixed manifest "key" (extension id) of an extension, from extpatch/keys.json."""
+    try:
+        with open(os.path.join(PATCH_DIR, "keys.json"), "r", encoding="utf-8") as f:
+            return (json.load(f) or {}).get(name)
+    except (OSError, ValueError):
+        return None
+
+
+def _gh_release(repo, tag=None, prefix=""):
+    """A release of `repo`: `tag` (tried as is, with `prefix`, with "v"), or the newest one. With a prefix the newest
+    one is the newest non-beta release whose tag starts with it - LiveTL/LiveTL also releases HyperChat and
+    YtcFilter, so its "latest" release is often not LiveTL (2.8.4 fix: the update check compared the wrong thing)."""
+    if not tag and not prefix:
+        return _gh_latest(repo)
+    if not tag:
+        r = requests.get(f"https://api.github.com/repos/{repo}/releases", params={"per_page": 30}, headers=_UA, timeout=20)
+        r.raise_for_status()
+        for rel in r.json() or []:
+            t = rel.get("tag_name") or ""
+            if t.startswith(prefix) and not rel.get("prerelease") and not rel.get("draft") and "beta" not in t:
+                return rel
+        raise RuntimeError(f"{repo} has no {prefix} release")
+    for t in dict.fromkeys((prefix + tag if prefix else tag, tag, "v" + tag)):   # repos tag with or without a "v"
+        r = requests.get(f"https://api.github.com/repos/{repo}/releases/tags/{t}", headers=_UA, timeout=20)
+        if r.status_code == 200:
+            return r.json()
+    raise RuntimeError(f"{repo} has no release {tag}")
+
+
+def _download_zip(repo, asset_test, tag=None, prefix=""):
+    rel = _gh_release(repo, tag, prefix)
     asset = next((a for a in rel.get("assets", []) if asset_test(a["name"])), None)
     if not asset:
         raise RuntimeError("the release has no matching download")
@@ -125,15 +159,21 @@ def _write_manifest(path, manifest):
     write_json(os.path.join(path, "manifest.json"), manifest, indent=2)
 
 
-def update_ubol():
-    cur_dir = extension_dir("uBOLite")
-    key = _manifest(cur_dir).get("key")
-    _, z = _download_zip("uBlockOrigin/uBOL-home", lambda n: n.endswith(".edge.zip"))
+def prepare_ubol(tag=None):
+    """Download the official Edge build (the latest, or `tag`) and add our fixed key -> the prepared folder."""
+    key = _our_key("uBOLite") or _manifest(extension_dir("uBOLite")).get("key")
+    _, z = _download_zip("uBlockOrigin/uBOL-home", lambda n: n.endswith(".edge.zip"), tag)
     new = _extract(z, "uBOLite")
     m = _manifest(new)
     if key:
         m = {"key": key, **{k: v for k, v in m.items() if k != "key"}}   # same extension id as before
     _write_manifest(new, m)
+    return new
+
+
+def update_ubol():
+    new = prepare_ubol()
+    m = _manifest(new)
     _install_extension("uBOLite", new)
     return {"ok": True, "message": f"uBlock Origin Lite updated to {m.get('version')} - restart the app to load it."}
 
@@ -142,8 +182,8 @@ _POPUP = re.compile(r'(\w+)\.type==="createPopup"&&chrome\.windows\.create\(\{ur
 _LISTENER = re.compile(r'chrome\.runtime\.onMessage\.addListener\(\((\w+),(\w+),(\w+)\)=>\{')
 
 
-def _patch_livetl(new_dir, cur_dir):
-    """Re-apply the WebView2 patch (extensions/README.md). Raises if the code it needs changed."""
+def _patch_livetl(new_dir):
+    """Re-apply the WebView2 patch (extpatch/README.md). Raises if the code it needs changed."""
     bg = os.path.join(new_dir, "js", "pages", "background.js")
     with open(bg, "r", encoding="utf-8") as f:
         code = f.read()
@@ -159,25 +199,34 @@ def _patch_livetl(new_dir, cur_dir):
                f':chrome.windows.create({{url:{msg}.url,type:"popup"}},()=>{{}}))')
     with open(bg, "w", encoding="utf-8") as f:
         f.write(code[:m.start()] + patched + code[m.end():])
-    # the content script that opens the popup with window.open (the app turns that into a window)
-    shutil.copy2(os.path.join(cur_dir, "ytsl-open.js"), os.path.join(new_dir, "ytsl-open.js"))
+    # the content script that opens the popup with window.open (the app turns that into a window): extpatch/
+    shutil.copy2(os.path.join(PATCH_DIR, "ytsl-open.js"), os.path.join(new_dir, "ytsl-open.js"))
     man = _manifest(new_dir)
-    ours = next((c for c in _manifest(cur_dir).get("content_scripts", []) if "ytsl-open.js" in (c.get("js") or [])), None)
-    if not ours:
-        raise RuntimeError("the current LiveTL has no ytsl-open.js entry")
+    with open(os.path.join(PATCH_DIR, "livetl-content-script.json"), "r", encoding="utf-8") as f:
+        ours = json.load(f)
     man.setdefault("content_scripts", []).append(ours)
-    key = _manifest(cur_dir).get("key")
+    key = _our_key("LiveTL")
     if key:
         man = {"key": key, **{k: v for k, v in man.items() if k != "key"}}
     _write_manifest(new_dir, man)
 
 
-def update_livetl():
-    cur_dir = extension_dir("LiveTL")
-    _, z = _download_zip("LiveTL/LiveTL", lambda n: n == "LiveTL-Chrome.zip")
+def prepare_livetl(tag=None):
+    """Download the official Chrome build (the latest, or `tag`) and apply our WebView2 patch -> the prepared
+    folder. Raises if the code the patch needs changed."""
+    _, z = _download_zip("LiveTL/LiveTL", lambda n: n == "LiveTL-Chrome.zip", tag, prefix="livetl-v")
     new = _extract(z, "LiveTL")
     try:
-        _patch_livetl(new, cur_dir)
+        _patch_livetl(new)
+    except Exception:
+        shutil.rmtree(new, ignore_errors=True)
+        raise
+    return new
+
+
+def update_livetl():
+    try:
+        new = prepare_livetl()
     except Exception as e:
         shutil.rmtree(os.path.join(TMP_DIR, "ext-LiveTL-new"), ignore_errors=True)
         return {"ok": False, "message": f"Update cancelled, your working LiveTL is kept: {e}."}

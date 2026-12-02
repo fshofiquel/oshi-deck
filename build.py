@@ -75,6 +75,11 @@ def main():
     # the exe's own icon (taskbar pins, Explorer) in the accent colour you use - the same tile the app draws at start
     system.make_icon((204, 0, 0) if _setting("accent") == "red" else (100, 65, 165))
 
+    # the browser extensions aren't in the repository: fetch the pinned official releases (+ our patch) if missing
+    sys.path.insert(0, os.path.join(ROOT, "tools"))
+    import fetch_extensions  # noqa: E402
+    fetch_extensions.fetch()
+
     shutil.rmtree(WORK, ignore_errors=True)
     vfile, version = version_file()
     print("Version", version)
@@ -86,6 +91,7 @@ def main():
         "--paths", os.path.join(ROOT, "app"),
         "--add-data", f"{os.path.join(ROOT, 'app', 'ui')}{os.pathsep}ui",
         "--add-data", f"{os.path.join(ROOT, 'app', 'extensions')}{os.pathsep}extensions",
+        "--add-data", f"{os.path.join(ROOT, 'app', 'extpatch')}{os.pathsep}extpatch",   # the updater re-applies it
         "--add-data", f"{os.path.join(ROOT, 'app', 'mpv')}{os.pathsep}mpv",      # the in-app player's overlay script
         "--collect-submodules", "yt_dlp",
         "--collect-submodules", "gallery_dl",      # its site modules are loaded by name (tweet feed)

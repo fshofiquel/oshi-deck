@@ -9,6 +9,9 @@ cookies*.txt
 *.pem
 .env
 
+# third-party browser extensions: downloaded by tools/fetch_extensions.py (see app/extpatch/README.md)
+/app/extensions/
+
 # build output
 /Streamlink YouTube GUI.exe
 *.exe

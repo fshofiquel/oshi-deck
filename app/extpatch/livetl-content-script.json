@@ -1,0 +1,10 @@
+{
+  "matches": [
+    "https://www.youtube.com/live_chat*",
+    "https://www.youtube.com/live_chat_replay*"
+  ],
+  "js": [
+    "ytsl-open.js"
+  ],
+  "all_frames": true
+}
