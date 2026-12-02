@@ -2,7 +2,7 @@
  * The picture is the app's own mpv drawn in a native panel the backend places over the page's player box (api().video_rect):
  * HTML can't draw over it, so the controls sit below it, the panel hides while a modal / menu / dropdown is open, and
  * when you leave the page it shrinks to a mini player in the bottom-right corner (320x180) with a frame beside it.
- * Likes / comments: the official YouTube Data API through yt_* calls (the owner's own Google sign-in). */
+ * Likes / comments: the official YouTube Data API through yt_* calls (your own Google sign-in). */
 "use strict";
 
 function vdLoadTheater() { try { return localStorage.getItem("vd-theater") === "1"; } catch (e) { return false; } }

@@ -11,14 +11,16 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SCRIPT_DIR = os.path.join(ROOT, "app", "mpv", "oshi-osc")
-MPV = r"C:\mpv\mpv.com"
-FFMPEG = r"C:\mpv\ffmpeg.exe"
-TEMP = (r"C:/temp"
-        r"\scratchpad\osc-test")
+# mpv (the console build, mpv.com, prints to stdout) and ffmpeg: from OSHI_MPV / OSHI_FFMPEG, else PATH; the
+# test is skipped without them
+MPV = os.environ.get("OSHI_MPV") or shutil.which("mpv.com") or shutil.which("mpv") or ""
+FFMPEG = os.environ.get("OSHI_FFMPEG") or shutil.which("ffmpeg") or ""
+TEMP = os.path.join(tempfile.gettempdir(), "oshi-osc-test")
 
 META = """;FFMETADATA1
 [CHAPTER]
@@ -227,7 +229,7 @@ step(function()
 		if (b.cmd or ""):find("oshi_osc", 1, true) then
 			ours[#ours + 1] = k
 			if k == "z" or k == "e" or k == "alt+z" or k == "ctrl+x" or k == "alt+x" then bad[#bad + 1] = k end
-			if b.key == "c" or b.key == "i" then bad[#bad + 1] = b.key end -- owner's mpv-cut keys (Shift+C / Shift+I are ours)
+			if b.key == "c" or b.key == "i" then bad[#bad + 1] = b.key end -- mpv-cut's keys (a popular clip script; Shift+C / Shift+I are ours)
 		end
 	end
 	check("bindings_registered", #ours > 25, #ours)

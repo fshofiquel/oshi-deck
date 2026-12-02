@@ -899,7 +899,7 @@ class MusicPlayer:
         return find_mpv(self.settings)
 
     def _build_cmd(self, mpv, name):
-        # --no-config: the owner's mpv.conf / scripts (keep-open, resume, clip scripts...) stay out of the hidden player
+        # --no-config: your own mpv.conf / scripts (keep-open, resume, clip scripts...) stay out of the hidden player
         cmd = [mpv, "--no-config", "--idle=yes", "--no-video", "--force-window=no", "--no-terminal", f"--input-ipc-server={name}",
                "--ytdl=yes", "--ytdl-format=bestaudio/best", "--prefetch-playlist=yes", "--keep-open=no",
                "--resume-playback=no", "--save-position-on-quit=no", "--audio-display=no", f"--volume={self.volume}"]

@@ -1,6 +1,6 @@
 """Launching streams - same approach as Streamlink Twitch GUI.
 
-YouTube streams first go through the yt-dlp handover from the yt-dlp handover (cookies -> direct
+YouTube streams first go through the yt-dlp handover (cookies -> direct
 HLS URL, needed for members-only streams), shown as the "Preparing" state. Then:
 
     streamlink [custom params] [--player X] [--player-args Y] [--player-fifo | --player-continuous-http |
@@ -373,7 +373,7 @@ class Session:
             break
 
     def _resolve_youtube(self):
-        """Your the yt-dlp handover handover: yt-dlp (with a throwaway copy of cookies.txt) marks the
+        """The yt-dlp handover: yt-dlp (with a temporary copy of cookies.txt) marks the
         video watched, solves YouTube's JS challenge and prints the HLS manifest URL. That pre-signed
         URL works for members-only streams too, and streamlink plays it as a generic HLS stream."""
         s = self.manager.settings

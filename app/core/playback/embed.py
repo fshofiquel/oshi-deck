@@ -28,7 +28,7 @@ def mpv_args(hwnd, vod=False):
     """The mpv arguments of an embedded player. The controls are the oshi-osc overlay script drawn inside the video
     (mouse + keyboard go to mpv while the video has focus; clicking the page gives them back). vod: also ask yt-dlp
     for YouTube's subtitle tracks (the overlay's CC menu lists them)."""
-    # uosc (the owner's mpv UI script) draws its own bar inside the video: its on-screen parts are switched off here
+    # uosc (a popular mpv UI script, if you use it) draws its own bar inside the video: its on-screen parts are switched off here
     # (the overlay has the controls) - the script itself stays loaded, as do the clip scripts
     # --window-dragging=no: mpv drags its own window on a click-and-move; embedded, that moved the video around
     # inside the page (once 2.7.1 let real clicks through)

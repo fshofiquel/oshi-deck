@@ -56,9 +56,6 @@ def clean_tmp(max_age=86400):
         except OSError:
             pass
 
-_OLD_SETUP = r"C:\tools\streamlink"
-
-
 def _first_existing(*paths):
     for p in paths:
         if p and os.path.isfile(p):
@@ -69,7 +66,10 @@ def _first_existing(*paths):
 def _defaults():
     return {
         # streaming (mirrors Streamlink Twitch GUI's Streaming / Player settings)
-        "streamlink_path": _first_existing(shutil.which("streamlink") or "", r"C:\Program Files\Streamlink\bin\streamlink.exe"),
+        # found on PATH, else where the official Windows installer puts it
+        "streamlink_path": _first_existing(shutil.which("streamlink") or "",
+                                           os.path.join(os.environ.get("ProgramFiles") or r"C:\Program Files",
+                                                        "Streamlink", "bin", "streamlink.exe")),
         "quality": "best",            # best | 2160p | 1440p | 1080p | 720p | 480p | 360p | worst | audio
         "confirm_quality": True,      # pick the quality in the launch dialog before the stream starts
         "player_path": "",            # empty = "Default" player (the one from streamlink's config)
@@ -100,17 +100,16 @@ def _defaults():
         "wizard_started": False,      # it opened by itself on a new setup: it comes back until finished
         "renamed_2_0": False,         # the 2.0 rename (Oshi Deck) moved autostart + shortcuts (system.migrate_rename)
         "whats_new_2_0_seen": False,  # the "What's new in 2.0" note was shown (js/wizard.js); never on a fresh install
-        # YouTube handover (from the yt-dlp handover): yt-dlp + cookies -> direct HLS URL -> streamlink.
+        # YouTube handover: yt-dlp + cookies -> direct HLS URL -> streamlink.
         # Needed for members-only streams; also marks the video as watched.
         "ytdlp_handover": True,
-        "ytdlp_path": _first_existing(os.path.join(_OLD_SETUP, "yt-dlp.exe"), shutil.which("yt-dlp") or ""),
+        "ytdlp_path": _first_existing(shutil.which("yt-dlp") or ""),
         "mark_watched": True,
         # play inside the app's video page instead of a separate mpv window (YouTube videos / live streams)
         "video_in_app": True,
         "live_in_app": False,
-        # %USERPROFILE%\cookies.txt is the one used with the yt-dlp handover; the copy in _OLD_SETUP is stale
-        "cookies_path": _first_existing(os.path.join(os.path.expanduser("~"), "cookies.txt"),
-                                        os.path.join(_OLD_SETUP, "cookies.txt")),
+        # a cookies.txt in your user folder is picked up by itself; otherwise set one in Settings
+        "cookies_path": _first_existing(os.path.join(os.path.expanduser("~"), "cookies.txt")),
         # monitoring / notifications
         "check_interval": 2,          # minutes
         "youtube_api_key": "",

@@ -59,6 +59,8 @@ class ChannelsApi:
 
     def import_livestream_monitor(self, path=""):
         path = path or LIVESTREAM_MONITOR_FILE
+        if not path:
+            return {"ok": False, "message": "Choose your Livestream Monitor livestreams.json file first."}
         try:
             with open(path, "r", encoding="utf-8-sig") as f:
                 data = json.load(f)

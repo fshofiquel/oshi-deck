@@ -83,8 +83,8 @@ function renderSettings(p) {
 				: `<button type="button" class="btn btn-primary icon-and-text small" data-action="x-login"><i class="fa fa-sign-in"></i>Sign in to X</button>`}</div>`)}
 		</fieldset>
 		<fieldset><legend>YouTube (members-only streams)</legend>
-			${row("fa-key", "yt-dlp handover", "Like your <code>the yt-dlp handover</code>: yt-dlp opens the video with your cookies, then hands the direct HLS stream URL to Streamlink. Needed for members-only streams. Turn off to let Streamlink's YouTube plugin open the URL itself.",
-			chk("ytdlp_handover", "Get YouTube streams through yt-dlp + cookies") + chk("mark_watched", "Mark videos as watched", "--mark-watched (your yt-dlp.conf also sets this)"))}
+			${row("fa-key", "yt-dlp handover", "yt-dlp opens the video with your cookies, then hands the direct HLS stream URL to Streamlink. Needed for members-only streams. Turn off to let Streamlink's YouTube plugin open the URL itself.",
+			chk("ytdlp_handover", "Get YouTube streams through yt-dlp + cookies") + chk("mark_watched", "Mark videos as watched", "yt-dlp --mark-watched: the video shows as watched in your YouTube history"))}
 			${row("fa-terminal", "yt-dlp", "Path to <code>yt-dlp.exe</code>. It runs from its own folder, so the <code>yt-dlp.conf</code> next to it is used.",
 			textInput("ytdlp_path", "yt-dlp.exe", "exe"))}
 			${row("fa-file-text-o", "cookies.txt", "Exported from a browser where you're signed in to YouTube. A throwaway copy is given to yt-dlp each time, so this file is never modified.",

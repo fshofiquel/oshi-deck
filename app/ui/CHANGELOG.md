@@ -64,7 +64,6 @@ numbers at the time and numbered afterwards from the project history.
 
 ## 2.5.1 - 2026-11-30
 - **Settings > General > Health** names the song collecting "Music library" and has a row for the **Music player** (working while a song loads / plays; stuck if a song never finishes loading).
-- **Clips without the silent end** (outside the app, for mpv): a new mpv script, clip-autotrim, cuts each clip streamsave saves down to where its sound ends - the video used to run on up to ~2 s (sometimes 6 s) past the audio, because it ends on the stream's next keyframe. A lossless copy; the untrimmed original goes to the Recycle Bin. Source in tools/mpv/clip-autotrim.
 
 ## 2.5.0 - 2026-11-30
 - **Music** (new, in the menu under Talents): the songs your talents sang in their karaoke and singing streams, from Holodex's setlists - each song plays just its part of the stream, audio only, in the background (a hidden player - no window).
@@ -532,4 +531,4 @@ numbers at the time and numbered afterwards from the project history.
 - Streamlink Twitch GUI look and behaviour; runs as an exe.
 
 ## 1.0.0 - 2026-11-21
-- First version: a Streamlink GUI for YouTube, using the yt-dlp handover from the yt-dlp handover for members-only streams.
+- First version: a Streamlink GUI for YouTube, with a yt-dlp handover (cookies -> direct stream URL) for members-only streams.

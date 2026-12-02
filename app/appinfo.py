@@ -6,7 +6,7 @@ from core.desktop.settings import APP_DIR, DATA_DIR
 
 VERSION = "2.8.3"            # what changed: ui/CHANGELOG.md (Settings > About)
 UI_INDEX = os.path.join(APP_DIR, "ui", "index.html")
-LIVESTREAM_MONITOR_FILE = r"livestreams.json"
+LIVESTREAM_MONITOR_FILE = ""     # Livestream Monitor's livestreams.json: picked in Settings > Channels > Import
 ACCOUNT_COOKIES = os.path.join(DATA_DIR, "youtube-cookies.txt")
 X_COOKIES = os.path.join(DATA_DIR, "x-cookies.txt")          # X sign-in, for X Spaces via yt-dlp
 WEBVIEW_DIR = os.path.join(DATA_DIR, "webview")
