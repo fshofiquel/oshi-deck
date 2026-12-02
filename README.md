@@ -3,7 +3,16 @@
 **A Windows desktop hub for following VTubers** - who's live, what's coming up, their posts, schedules, songs and
 company pages in one app, with streams playing in mpv (inside the app or in their own window).
 
-<!-- Screenshots: docs/screenshots/*.png (added separately) -->
+![Home](docs/screenshots/home.png)
+
+| | |
+|---|---|
+| ![Live](docs/screenshots/live.png) **Live** - streams of the channels you follow, with filters | ![Talent page](docs/screenshots/talent-page.png) **Talent page** - streams, videos, posts, clips & songs |
+| ![Company page](docs/screenshots/company-page.png) **Company page** - every talent, with Follow buttons | ![Group page](docs/screenshots/group-page.png) **Group page** - a unit's talents, live streams and wiki summary |
+| ![Talents](docs/screenshots/talents.png) **Talents** - search, filters, oshi tiers | ![Posts](docs/screenshots/posts.png) **Posts** - YouTube community posts |
+| ![Calendar](docs/screenshots/calendar.png) **Calendar** - schedules, birthdays, .ics export | ![Music](docs/screenshots/music.png) **Music** - your talents' karaoke songs |
+
+<sub>Screenshots show company / group logos the author added locally - they aren't part of the repository (see Logos below).</sub>
 
 ## Features
 
