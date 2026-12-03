@@ -316,7 +316,8 @@ document.addEventListener("keydown", e => {
 		doSearch(e.target.value, S.search.filter || "all");
 	} else if (e.target.id === "add-channel" && e.key === "Enter") {
 		ACTIONS["add-channel"]();
-	} else if (e.key === "Enter" && S.modalSession && S.sessions[S.modalSession] && S.sessions[S.modalSession].state === "choosing") {
+	} else if (e.key === "Enter" && ((S.modalSession && S.sessions[S.modalSession] && S.sessions[S.modalSession].state === "choosing")
+		|| (S.route.name === "video" && S.choice && S.sessions[S.choice.sid] && S.sessions[S.choice.sid].state === "choosing"))) {
 		e.preventDefault();
 		ACTIONS["confirm-launch"]();
 	} else if (e.key === "Enter" && typeof wizEnter === "function" && wizEnter(e)) {

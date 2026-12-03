@@ -26,6 +26,9 @@ const ERROR_BODIES = {
 // auto = opened by a launch (not by the user): small corner card while it starts, gone once it plays;
 // the full dialog only when it needs the user (quality pick, error, stream ended) or they open it themselves
 function openSessionModal(id, auto = false) {
+	// 2.9.1: a stream that plays in the watch page shows its state (quality pick, errors) there - no automatic dialog
+	// (the page's session event can come before launch() returns, so the page can't close it reliably afterwards)
+	if (auto && S.sessions[id] && S.sessions[id].embed) return;
 	const st = S.sessions[id] && S.sessions[id].state;
 	S.modalSession = id;
 	S.modalAuto = !!auto && st !== "watching";      // e.g. a notification click for a stream that already plays: full dialog

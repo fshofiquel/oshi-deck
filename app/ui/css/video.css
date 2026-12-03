@@ -39,6 +39,8 @@ body.watch-slim:not(.slim-search) .main-menu .search-bar > .search-ico { width: 
 .vd-msg.quiet > i.fa { color: var(--text-hint); }
 .vd-msg span { color: var(--text-hint); }
 .vd-msg .btn { margin: 0 .25rem; }
+.vd-pick { background: rgba(0, 0, 0, .72); border-radius: var(--r-lg); padding: var(--sp-3) var(--sp-4); color: var(--text); }
+.vd-pick .launch-qualities { justify-content: center; flex-wrap: wrap; }
 /* theater: the video takes the whole content width, the chat sits below it */
 .vd.vd-theater .vd-top { grid-template-columns: minmax(0, 1fr); }
 .vd.vd-theater .vd-chatcol { height: 22rem; }

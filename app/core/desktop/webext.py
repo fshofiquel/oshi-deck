@@ -122,6 +122,7 @@ def sync(window, wanted, known, log, storage_dir=None, record=None):
     if not unwanted and not rewanted:
         return
     from System import Action
+    from System.Threading.Tasks import TaskScheduler
 
     def run():
         try:
@@ -143,7 +144,8 @@ def sync(window, wanted, known, log, storage_dir=None, record=None):
                             pass
                 except Exception as e:
                     log("extensions", "warning", f"Could not list extensions: {e}")
-            task.ContinueWith(Action[type(task)](got))
+            # back on the UI thread: WebView2's extension objects can't be read from a pool thread (E_NOINTERFACE)
+            task.ContinueWith(Action[type(task)](got), TaskScheduler.FromCurrentSynchronizationContext())
         except Exception as e:
             log("extensions", "warning", f"Could not list extensions: {e}")
     window.native.Invoke(Action(run))
@@ -163,6 +165,7 @@ def set_enabled(window, path, on, log, timeout=5.0):
     word = keyword(path)
     try:
         from System import Action
+        from System.Threading.Tasks import TaskScheduler
         form = window.native
     except Exception:
         return False
@@ -197,7 +200,8 @@ def set_enabled(window, path, on, log, timeout=5.0):
                 except Exception as e:
                     log("extensions", "warning", f"Could not switch {os.path.basename(path)}: {e}")
                     finish(False)
-            task.ContinueWith(Action[type(task)](got))
+            # back on the UI thread (see the sweep above); finish() only sets an Event, so nothing waits there
+            task.ContinueWith(Action[type(task)](got), TaskScheduler.FromCurrentSynchronizationContext())
         except Exception as e:
             log("extensions", "warning", f"Could not switch {os.path.basename(path)}: {e}")
             finish(False)

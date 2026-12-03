@@ -1118,6 +1118,23 @@ code += `
 		ok("video page ended: Replay button inside the video box", page().includes('data-action="vd-replay"') && !page().includes('data-action="np-pause"'));
 		S.sessions = { vd1: sess({ state: "launching" }) };
 		ok("video page launching: Starting the player", page().includes("Starting the player..."));
+		// 2.9.1: "confirm quality" -> the pick is drawn in the video box (the dialog is closed on this page)
+		S.choice = null; S.sessions = { vd1: sess({ state: "choosing", quality: "720p", available: ["360p", "1080p", "720p"] }) };
+		draw("video page choosing quality", () => (h = page()));
+		ok("video page choosing: quality buttons (highest first, default checked) + Launch / Cancel in the box, no spinner",
+			h.includes("vd-pick") && h.indexOf("1080p") < h.indexOf("360p") && /class="btn checked"[^>]*data-value="720p"/.test(h)
+			&& h.includes('data-action="confirm-launch"') && h.includes('data-action="close-session"') && h.includes('data-session="vd1"')
+			&& !h.includes("Starting the player...") && S.choice && S.choice.sid === "vd1" && S.choice.chat === false);
+		ACTIONS["choose-quality"]({ dataset: { value: "1080p" } });
+		ok("video page choosing: picking a quality redraws the box with it checked", S.choice.quality === "1080p" && /class="btn checked"[^>]*data-value="1080p"/.test(page()));
+		S.sessions = { vd1: sess({ state: "choosing", available: [] }) };
+		ok("video page choosing without a list: still the spinner", page().includes("Starting the player..."));
+		{ const keepM = S.modalSession; S.modalSession = null; S.sessions = { vd1: sess({ state: "choosing", embed: true, available: ["720p"] }) };
+			openSessionModal("vd1", true); const autoSkipped = S.modalSession === null;
+			openSessionModal("vd1"); const byHand = S.modalSession === "vd1";
+			closeModal(); S.modalSession = keepM;
+			ok("in-page session: no automatic streaming dialog (the page shows it), opening it by hand still works", autoSkipped && byHand); }
+		S.choice = null;
 		S.sessions = {}; S.video = fresh({ vid: "vdvid1" });
 		S.route = { name: "video", params: { key: "youtube:vdvid1" } };
 		draw("video page closed player (key)", () => drawPage("video", S.route.params));

@@ -4,6 +4,10 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.9.1 - 2026-12-03
+- **Picking the quality works on the watch page**: with "confirm quality before launch" on, a live stream sat on "Starting the player..." (the quality dialog was closed for the watch page). The quality buttons, "Make this my default" and Launch / Cancel now show inside the video area (Enter launches), and the old dialog no longer pops up over the watch page.
+- **The HyperChat | YouTube switch really switches right away** (it asked to restart the app): turning HyperChat / LiveTL on or off at start-up works again too.
+
 ## 2.9.0 - 2026-12-03
 - **One watch page for everything**: live streams and videos (YouTube and Twitch) all play inside the app now, in a new layout - the video and the **chat side by side**, the title, channel and buttons below (the menu shrinks to icons on this page; its search icon opens the search). Multi-stream / collab windows stay as they were.
 - **The chat is part of the page**: live chat, or the chat replay for videos, with a **HyperChat | YouTube** switch (HyperChat / LiveTL or YouTube's plain chat - switches right away) and a button to pop the chat out into its own window.

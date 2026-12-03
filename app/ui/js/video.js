@@ -78,6 +78,9 @@ function vdReset(vid) {
 	const V = S.video;
 	Object.assign(V, { vid, info: null, infoState: "", cm: null, rep: {}, descOpen: false, popped: false, tab: "", reply: null, rating: "", likeBusy: false, err: "" });
 }
+function vdAlsoRedraw(fn) {
+	return (...a) => { const r = fn(...a); vdRedraw(); return r; };
+}
 function vdRedraw() {
 	if (S.route.name !== "video") return;
 	const a = typeof document !== "undefined" && document.activeElement;
@@ -196,12 +199,28 @@ function vdBox(sess, st) {
 		inner = `<div class="vd-msg"><i class="fa fa-check-circle-o"></i><b>Finished</b><span><button type="button" class="btn btn-success icon-and-text small" data-action="vd-replay" data-session="${esc(sess.id)}"><i class="fa fa-repeat"></i>Replay</button></span></div>`;
 	} else if (V.popped && sess) {
 		inner = `<div class="vd-msg"><i class="fa fa-clone"></i><b>Playing in the pop-out window</b><span><button type="button" class="btn btn-success icon-and-text small" data-action="vd-popout"><i class="fa fa-compress"></i>Back into the app</button></span></div>`;
+	} else if (state === "choosing" && (sess.available || []).length) {
+		inner = vdQualityPick(sess);                // "confirm quality" is on: pick it here (the dialog isn't used on this page)
 	} else if (!sess || state === "none") {
 		inner = `<div class="vd-msg"><i class="fa fa-pause-circle-o"></i><b>The player is closed</b><span><button type="button" class="btn btn-success icon-and-text small" data-action="vd-reopen"><i class="fa fa-play"></i>Play again</button></span></div>`;
 	} else {
 		inner = `<div class="vd-msg quiet">${["preparing", "launching", "choosing"].includes(state) ? `<span class="spinner"></span><span>Starting the player...</span>` : `<i class="fa fa-film"></i><span>mpv video</span>`}</div>`;
 	}
 	return `<div class="vd-box" id="vd-box" data-state="${esc(state)}">${st.thumbnail && state !== "error" ? `<img class="vd-poster" src="${esc(st.thumbnail)}" alt="" referrerpolicy="no-referrer">` : ""}${inner}</div>`;
+}
+
+// 2.9.1: the quality choice for a stream that plays in this page - the streaming dialog's choice (S.choice, the same
+// choose-quality / choose-default / confirm-launch actions) drawn inside the video box. No "open chat": it's beside the video.
+function vdQualityPick(sess) {
+	const names = (sess.available || []).slice().sort((a, b) => streamHeight(b) - streamHeight(a));
+	if (!S.choice || S.choice.sid !== sess.id) S.choice = { sid: sess.id, quality: pickDefaultQuality(names, sess.quality), makeDefault: false, chat: false };
+	const c = S.choice;
+	return `<div class="vd-msg vd-pick" data-session="${esc(sess.id)}"><b>Quality</b>
+		<div class="radio-buttons horizontal launch-qualities">${names.map(n =>
+			`<button type="button" class="btn ${n === c.quality ? "checked" : ""}" data-action="choose-quality" data-value="${esc(n)}">${esc(qualityLabel(n))}</button>`).join("")}</div>
+		<div class="check-box ${c.makeDefault ? "checked" : ""}" data-action="choose-default"><i></i><div><div>Make this my default</div></div></div>
+		<span><button type="button" class="btn btn-success icon-and-text small" data-action="confirm-launch" title="Launch (Enter)"><i class="fa fa-play"></i>Launch</button>
+		<button type="button" class="btn btn-danger icon-and-text small" data-action="close-session"><i class="fa fa-times"></i>Cancel</button></span></div>`;
 }
 
 function vdChannelRow(sess, st, info, live) {
@@ -549,6 +568,8 @@ Object.assign(ACTIONS, {
 		s.pos = t; vcall("player_seek", s.id, t);
 	},
 	"vd-tab": el => { S.video.tab = el.dataset.tab; render(false); },
+	"choose-quality": vdAlsoRedraw(ACTIONS["choose-quality"]),      // the quality pick in the video box (vdQualityPick)
+	"choose-default": vdAlsoRedraw(ACTIONS["choose-default"]),
 	"vd-desc": () => { S.video.descOpen = !S.video.descOpen; render(false); },
 	"vd-popout": async () => {
 		const V = S.video, want = !V.popped, r = await vcall("video_popout", want);
