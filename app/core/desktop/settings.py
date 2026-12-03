@@ -140,6 +140,7 @@ def _defaults():
         "upcoming_hours": 24,
         # gui
         "close_to_tray": True,
+        "mini_strip": True,           # the mini player strip above the tray (core/desktop/strip.py)
         "start_minimized": False,
         "run_at_startup": False,      # start with Windows, minimized to the tray
         "accent": "purple",           # purple | red

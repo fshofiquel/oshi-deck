@@ -424,6 +424,10 @@ function coreEvt(name, data) {
 		$(".btn-max").className = "btn-max fa " + (data.maximized ? "fa-clone" : "fa-plus");
 	} else if (name === "goto") {
 		go(data);
+	} else if (name === "setting") {                    // changed outside the page (the tray menu)
+		S.settings[data.key] = data.value;
+		if (S.draft) S.draft[data.key] = data.value;
+		if (S.route.name === "settings") render(true);
 	} else if (name === "progress") {
 		S.progress[data.video_id] = data.percent;
 	} else if (name === "account") {

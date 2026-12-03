@@ -521,17 +521,25 @@ def listen(handler):
 
 # ----------------------------------------------------------------- tray
 class Tray:
-    def __init__(self, on_toggle, on_quit):
+    def __init__(self, on_toggle, on_quit, strip=None):
+        """strip: (is_on(), toggle()) for the "Mini player strip" check item, or None."""
         import pystray
-        self._icon = pystray.Icon(
-            "ytslgui", Image.open(ICON_PNG), APP_ID,
-            menu=pystray.Menu(
-                pystray.MenuItem("Toggle window", lambda: on_toggle(), default=True),
-                pystray.MenuItem("Close application", lambda: on_quit()),
-            ))
+        items = [pystray.MenuItem("Toggle window", lambda: on_toggle(), default=True)]
+        if strip:
+            is_on, toggle = strip
+            items.append(pystray.MenuItem("Mini player strip", lambda: toggle(), checked=lambda item: bool(is_on())))
+        items.append(pystray.MenuItem("Close application", lambda: on_quit()))
+        self._icon = pystray.Icon("ytslgui", Image.open(ICON_PNG), APP_ID, menu=pystray.Menu(*items))
 
     def start(self):
         self._icon.run_detached()
+
+    def refresh(self):
+        """Re-read the menu's check marks (a setting changed)."""
+        try:
+            self._icon.update_menu()
+        except Exception:
+            pass
 
     def stop(self):
         try:

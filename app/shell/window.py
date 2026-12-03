@@ -109,6 +109,20 @@ class WindowMixin:
             self.emit("window", {"maximized": maximized})
         threading.Thread(target=report, daemon=True).start()
 
+    def set_mini_strip(self, on):
+        """The tray menu's "Mini player strip": save it and tell the page (its Settings / draft copy follows)."""
+        on = bool(on)
+        self.settings.update({"mini_strip": on})
+        if getattr(self, "tray", None) is not None:
+            self.tray.refresh()
+        threading.Thread(target=lambda: self.emit("setting", {"key": "mini_strip", "value": on}), daemon=True).start()
+        if getattr(self, "strip", None) is not None and self.window:
+            try:
+                from System import Action
+                self.window.native.BeginInvoke(Action(lambda: self.strip._safe(self.strip.refresh)))
+            except Exception:
+                pass
+
     def toggle_window(self):
         if not self.window:
             return

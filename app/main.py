@@ -176,6 +176,7 @@ class App(AccountsMixin, EventsMixin, NotifyMixin, TalentDataMixin, WindowMixin)
         self.video_panel.on_popped_in = self.streams.popout_closed      # you closed the pop-out window
         self.streams.panel = self.video_panel
         self.taskbar = None           # core.desktop.taskbar.Taskbar (made once the window is shown)
+        self.strip = None             # core.desktop.strip.MiniStrip (the mini player above the tray)
         self.streams.emit = lambda name, data: self.emit(name, data)        # the overlay's "player-action"s -> the page
 
 
@@ -374,6 +375,25 @@ def main():
                     app.log("app", "warning", "Taskbar buttons unavailable: " + traceback.format_exc(limit=1))
             form.BeginInvoke(Action(install_taskbar))
 
+            def install_strip():
+                # the mini player strip above the tray (2.10.0) - while the app isn't in front
+                try:
+                    from core.desktop import strip
+
+                    def views():
+                        panel = app.streams.panel
+                        popped = bool(panel and hasattr(panel, "is_popped") and panel.is_popped())
+                        return strip.video_view(app.streams.embedded(), popped), strip.music_view(app.music.state())
+
+                    app.strip = strip.MiniStrip(app.settings, views,
+                                                lambda action, view: strip.run_action(action, view, app.streams, app.music),
+                                                app.show_window, app.log)
+                    app.strip.install()
+                except Exception:
+                    app.strip = None
+                    app.log("app", "warning", "Mini player strip unavailable: " + traceback.format_exc(limit=1))
+            form.BeginInvoke(Action(install_strip))
+
             def memory_level(*_):
                 # hidden in the tray / minimized: let WebView2 trim memory; back to normal when shown
                 from System.Windows.Forms import FormWindowState
@@ -418,7 +438,9 @@ def main():
         if app.settings.get("run_at_startup"):
             system.set_autostart(True)              # keep the entry pointing at this exe
         try:
-            app.tray = system.Tray(app.toggle_window, app.quit)
+            app.tray = system.Tray(app.toggle_window, app.quit,
+                                   strip=(lambda: app.settings.get("mini_strip", True),
+                                          lambda: app.set_mini_strip(not app.settings.get("mini_strip", True))))
             app.tray.start()
         except Exception:
             app.log("app", "warning", "Tray icon unavailable: " + traceback.format_exc(limit=1))

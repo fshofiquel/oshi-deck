@@ -64,6 +64,8 @@ function renderSettings(p) {
 			${row("fa-window-minimize", "Minimize / close", "Where the application goes when the window gets closed.",
 			chk("close_to_tray", "Close to tray", "Keeps checking for live streams and notifying you in the background") +
 			chk("start_minimized", "Start minimized to tray"))}
+			${row("fa-music", "Mini player", "A thin line above the tray with play-pause, the talent and title, pop out and stop - for the video, stream or music playing in the app, while the app isn't in front. Drag it anywhere; double-click opens the app. Also in the tray icon's menu.",
+			chk("mini_strip", "Show the mini player strip"))}
 			${row("fa-power-off", "Windows startup", "Starts the app when you sign in to Windows, minimized to the tray, so it can notify you right away. Listed in Task Manager under Startup apps.",
 			chk("run_at_startup", "Start with Windows (minimized to the tray)"))}
 		</fieldset>`;

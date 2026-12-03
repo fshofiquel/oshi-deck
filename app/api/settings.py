@@ -7,11 +7,16 @@ from core.desktop import system
 from core.playback.streaming import CREATE_NO_WINDOW
 
 
+# kept up to date by the app itself (window spots it remembers): the page's copy is old, saving it must not put them back
+APP_OWNED = ("mini_strip_pos", "popout_window")
+
+
 class SettingsApi:
 
     # ---- settings
     def save_settings(self, values):
         a = self._app
+        values = {k: v for k, v in (values or {}).items() if k not in APP_OWNED}
         old_interval = a.settings.get("check_interval")
         old_accent = a.settings.get("accent")
         data = a.settings.update(values)
