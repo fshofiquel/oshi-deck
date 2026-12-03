@@ -24,7 +24,8 @@ import time
 import uuid
 
 from core.desktop.settings import TMP_DIR
-from core.playback.controls import PATCH_KEYS, PlayerObserver, apply_props, plain_ipc_ok, player_is_mpv, send, with_ipc_arg
+from core.playback.controls import (PATCH_KEYS, PlayerObserver, apply_props, configured_player, plain_ipc_ok,
+                                     player_is_mpv, send, with_ipc_arg)
 
 CREATE_NO_WINDOW = 0x08000000
 _PRINT_FIELDS = ("%(.{id,title,channel,channel_id,uploader_id,live_status,manifest_url,"
@@ -52,6 +53,7 @@ QUALITY_BY_ID = {q["id"]: q for q in QUALITIES}
 LEGACY_QUALITY = {"source": "best", "high": "720p", "medium": "480p", "low": "360p"}
 OSC_SCRIPT = "oshi_osc"                  # the in-app overlay's script name in mpv (folder oshi-osc)
 OSC_ACCENT, OSC_ACCENT_RED = "#6441a5", "#ff0033"
+SEEK_STEP = 10                         # taskbar previous / next: seconds back / forward (VODs)
 CLAIM_TRIES, CLAIM_RETRY = 10, 0.2       # mpv's embedded window not there yet: look again for ~2 s
 _RE_AVAILABLE = re.compile(r"^Available streams: (.+)$")
 _RE_OPENING = re.compile(r"^Opening stream: (\S+)")
@@ -578,7 +580,7 @@ class Session:
                 self._observe()
                 threading.Thread(target=self._watch_player, args=(self._proc,), daemon=True).start()
                 want_chat = s.get("chat_on_launch") if self.open_chat is None else self.open_chat
-                if want_chat and not self._chat_opened:
+                if want_chat and not self._chat_opened and not self.embed:      # in-app: the watch page has the chat
                     self._chat_opened = True        # once per session (not again after a quality change)
                     if self.chat_docked is None:
                         self.manager.open_chat(self.stream)
@@ -632,6 +634,8 @@ class StreamManager:
         self._claim_lock = threading.Lock()    # mpv's window input (see _claim_input)
         self._claim_want = None                # None = nothing asked, False = enable, True = enable + keyboard
         self._claim_busy = False
+        self.on_player = None                  # fn(player_state() or None): the taskbar buttons (must not block)
+        self._player_seen = object()
 
     def _queue_send(self, fn):
         """Run fn on ONE background sender, in the order queued (overlay state messages, a quality restart): never
@@ -657,11 +661,12 @@ class StreamManager:
         # closed for a new video reports "ended" late; it must not hide the new video's panel)
         if getattr(session, "embed", False) and session.state in ("ended", "error") \
                 and self.sessions.get(session.id) is session:
-            self._hide_panel()
+            self._hide_panel(session.id)
         try:
             self._on_change(session.to_dict())
         except Exception:
             pass
+        self._player_hook()
 
     def player_changed(self, session):
         """A light update (no log) for the bar's controls."""
@@ -669,6 +674,70 @@ class StreamManager:
             self._on_change({"id": session.id, "patch": {k: getattr(session, k, None) for k in PATCH_KEYS}})
         except Exception:
             pass
+        self._player_hook()
+
+    # ---- the in-app session for the taskbar buttons (core/desktop/taskbar.py)
+    def embedded(self):
+        """The in-app (embedded) session that is still running, or None (an ended / failed one stays listed until
+        it's closed, but nothing plays: the pop-out must go back in for it - review fix)."""
+        for sess in list(self.sessions.values()):
+            if getattr(sess, "embed", False) and getattr(sess, "state", "") not in ("ended", "error"):
+                return sess
+        return None
+
+    def player_state(self):
+        """{"sid", "paused", "vod"} of the in-app session while it plays; None when nothing plays in the app."""
+        sess = self.embedded()
+        if sess is None or sess.state not in ("launching", "watching"):
+            return None
+        return {"sid": sess.id, "paused": bool(getattr(sess, "paused", False)), "vod": bool(getattr(sess, "vod", False))}
+
+    def _player_hook(self):
+        fn = self.on_player
+        if fn is None:
+            return
+        st = self.player_state()
+        if st == self._player_seen:
+            return
+        self._player_seen = st
+        try:
+            fn(st)
+        except Exception:
+            pass
+
+    def taskbar_action(self, action):
+        """A taskbar button: playpause / back / forward (10 s, VODs only) for the in-app session."""
+        st = self.player_state()
+        if st is None:
+            return False
+        if action == "playpause":
+            return self.player_command(st["sid"], "cycle", "pause")
+        if action in ("back", "forward") and st["vod"]:
+            return self.player_command(st["sid"], "seek", -SEEK_STEP if action == "back" else SEEK_STEP, "relative")
+        return False
+
+    # ---- pop-out (the panel moves into its own small window, mpv keeps playing)
+    def set_popout(self, on):
+        """-> the popped state afterwards. Waits for the UI thread (the panel move): not on the IPC reader."""
+        panel = self.panel
+        if panel is None or not hasattr(panel, "popout"):
+            return False
+        if on and self.embedded() is None:
+            return bool(panel.is_popped())          # nothing plays in the app
+        if on and hasattr(panel, "is_full") and panel.is_full():
+            # the page asked while fullscreen: leave it first, so the overlay + the page don't stay "fullscreen"
+            self.set_fullscreen(False)
+            sess = self.embedded()
+            self.emit("player-action", {"sid": sess.id if sess else None, "action": "fullscreen", "on": False})
+        popped = bool(panel.popout(bool(on)))
+        self.osc_state(popped=popped)
+        return popped
+
+    def popout_closed(self):
+        """You closed the pop-out window (the panel is back in the app already): the overlay + the page follow."""
+        sess = self.embedded()
+        self.osc_state(popped=False)
+        self.emit("player-action", {"sid": sess.id if sess else None, "action": "popout", "on": False})
 
     # ---- the in-app overlay (app/mpv/oshi-osc): mpv -> app messages, app -> script setup / state
     def _osc_payload(self, sess):
@@ -678,7 +747,8 @@ class StreamManager:
                 "qualities": [{"id": q["id"], "label": q["label"]} for q in QUALITIES],
                 "quality": normalize_quality(sess.quality), "accent": OSC_ACCENT_RED if red else OSC_ACCENT,
                 "theater": bool(getattr(sess, "theater", False)), "url": sess.stream.get("url") or "",
-                "fullscreen": bool(self.panel and self.panel.is_full()), "has_next": False}
+                "fullscreen": bool(self.panel and self.panel.is_full()), "has_next": False,
+                "popped": bool(self.panel and hasattr(self.panel, "is_popped") and self.panel.is_popped())}
 
     def _osc_send(self, sess, name, data):
         """script-message-to the overlay, on a short-lived thread (the IPC reader / the UI never wait for the pipe)."""
@@ -774,6 +844,18 @@ class StreamManager:
                 self.set_fullscreen(False)
                 self.emit("player-action", {"sid": sess.id, "action": "fullscreen", "on": False})
             self.emit("player-action", {"sid": sess.id, "action": "mini"})
+        elif action == "popout":
+            # moving the panel waits for the UI thread: on the send queue, not here
+            def pop():
+                panel = self.panel
+                cur = bool(panel and hasattr(panel, "is_popped") and panel.is_popped())
+                on = (not cur) if arg in ("", "toggle") else arg == "on"
+                if on and full:
+                    self.set_fullscreen(False)
+                    self.emit("player-action", {"sid": sess.id, "action": "fullscreen", "on": False})
+                popped = self.set_popout(on)
+                self.emit("player-action", {"sid": sess.id, "action": "popout", "on": popped})
+            self._async(pop)
         elif action in ("theater", "next", "open"):         # open = the right-click menu's "Open on YouTube"
             self.emit("player-action", {"sid": sess.id, "action": action})
         elif action == "quality" and arg in QUALITY_BY_ID and arg != normalize_quality(sess.quality)                 and arg != getattr(sess, "_quality_asked", None):
@@ -801,26 +883,43 @@ class StreamManager:
                 return sess
         return None
 
-    def _hide_panel(self):
+    def _hide_panel(self, sid=None, pop_in=True):
+        """The in-app session went away: hide the panel; popped out -> back into the app (on the send queue: the
+        move waits for the UI thread, and this can run under the launch lock), then the page is told."""
+        panel = self.panel
         try:
-            if self.panel:
-                self.panel.hide()
+            if panel:
+                panel.hide()
         except Exception:
             pass
+        try:
+            popped = bool(pop_in and panel and hasattr(panel, "is_popped") and panel.is_popped())
+        except Exception:
+            popped = False
+        if popped:
+            def pop_in_now():
+                if self.embedded() is None and panel.is_popped():      # a new in-app video may have taken it
+                    panel.popout(False)
+                    self.emit("player-action", {"sid": sid, "action": "popout", "on": False})
+            self._async(pop_in_now)
 
     def wants_embed(self, stream):
-        """The settings' answer for a stream: YouTube videos -> video_in_app, YouTube live -> live_in_app;
-        Twitch and everything else never play inside the app."""
-        if stream.get("provider", "youtube") != "youtube":
+        """2.9.0: every single stream plays in the app's watch page - YouTube (live + videos) and Twitch; other
+        platforms (X Spaces, ...) keep their own window. video_in_app / live_in_app are no longer asked here.
+        A live stream through Streamlink needs mpv as the player (the --wid args); else the separate window."""
+        provider = stream.get("provider", "youtube")
+        if provider not in ("youtube", "twitch"):
             return False
-        if stream.get("status") == "video":
-            return bool(self.settings.get("video_in_app", True))
-        return bool(self.settings.get("live_in_app", False))
+        if stream.get("status") == "video" and provider == "youtube":
+            return True                     # VodSession always plays in mpv
+        return bool(player_is_mpv(self.settings))
 
     def launch(self, stream, quality=None, start_at=None, setup=None, embed=None):
         """embed: True / False, or None = what the settings say (collab / multiview pass False)."""
         if embed is None:
             embed = self.wants_embed(stream)
+        elif embed and not (stream.get("status") == "video" and stream.get("provider", "youtube") == "youtube")                 and not player_is_mpv(self.settings):
+            embed = False                   # a live stream in the app needs mpv as the player (--wid etc.)
         wid = None
         if embed:
             # the panel's window first, outside the lock: it waits for the window's UI thread once
@@ -851,27 +950,28 @@ class StreamManager:
         if wid:
             for sid, old in list(self.sessions.items()):     # one embedded player at a time
                 if getattr(old, "embed", False):
-                    self.close(sid)
+                    self.close(sid, pop_in=False)            # the new one takes over the panel (popped out or not)
             sess.embed = True
             if getattr(sess, "vod", False):
                 sess.wid = wid
             else:
                 from core.playback.embed import mpv_args
                 # streamlink splits --player-args itself: an argument with a space (the overlay's folder) is quoted
-                sess.extra_player_args = " ".join(f'"{a}"' if " " in a else a for a in mpv_args(wid))
+                sess.extra_player_args = " ".join(f'"{a}"' if " " in a else a for a in mpv_args(wid, mpv_path=configured_player(self.settings)))
         if setup:
             setup(sess)                    # e.g. collab options, before the session starts
         self.sessions[sess.id] = sess
         self.changed(sess)
         return sess
 
-    def close(self, sid):
+    def close(self, sid, pop_in=True):
         sess = self.sessions.pop(sid, None)
         if sess:
             sess.abort()
             if getattr(sess, "embed", False):
-                self._hide_panel()
+                self._hide_panel(sid, pop_in)
             self._on_change({"id": sid, "removed": True})
+            self._player_hook()
         return True
 
     def restart(self, sid, from_start=False):
@@ -880,7 +980,7 @@ class StreamManager:
             return None
         sess.abort()
         if getattr(sess, "embed", False):
-            self._hide_panel()
+            self._hide_panel(sid, pop_in=False)
         self._on_change({"id": sid, "removed": True})
         return self.launch(sess.stream, sess.quality, 0 if from_start else None, embed=bool(getattr(sess, "embed", False)))
 

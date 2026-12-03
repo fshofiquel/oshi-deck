@@ -1,7 +1,36 @@
 /* In-app video page + mini player (2.6.0) - docs/plan-video.md, mock-up A (YouTube-like) */
-.vd { display: grid; grid-template-columns: minmax(0, 1fr) 21rem; gap: var(--sp-4); align-items: start; }
-@media (max-width: 1000px) { .vd { grid-template-columns: minmax(0, 1fr); } }
-.vd-col { min-width: 0; }
+/* layout B (2.9.0, docs/design-watch/B-twitch-style.html): video + chat column on top, the rest below */
+.vd { display: block; }
+.vd-top { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: var(--sp-3); align-items: stretch; }
+.vd-vbox { min-width: 0; }
+.vd-col { min-width: 0; margin-top: var(--sp-2); }
+.vd-chatcol { position: relative; min-width: 0; min-height: 14rem; }
+.vd-chat-in { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--surf-2); border-radius: var(--r-lg); overflow: hidden; }
+.vd-chat-head { flex: none; display: flex; align-items: center; gap: var(--sp-2); height: 2.4rem; padding: 0 var(--sp-2) 0 var(--sp-3); border-bottom: 1px solid var(--border-0); color: #fff; font-size: var(--fs-sm); }
+.vd-sw { display: inline-flex; border-radius: var(--r-pill); background: var(--surf-3); padding: 2px; }
+.vd-sw-b { padding: .1rem .6rem; font: inherit; font-size: var(--fs-xs); color: var(--text-alt); background: transparent; border: 0; border-radius: var(--r-pill); cursor: pointer; }
+.vd-sw-b.on { background: var(--accent); color: #fff; font-weight: 700; }
+.vd-chat-pop { width: 1.8rem; height: 1.8rem; font: inherit; color: var(--text-alt); background: transparent; border: 0; border-radius: 50%; cursor: pointer; }
+.vd-chat-pop:hover { background: var(--hover-bg); color: #fff; }
+.vd-chat-hint { flex: none; margin: 0; padding: var(--sp-1) var(--sp-3); font-size: var(--fs-xs); color: var(--text-hint); background: var(--surf-3); }
+.vd-chat-wrap { position: relative; flex: 1; min-height: 0; }
+.vd-chat-body { position: absolute; inset: 0; }
+.vd-chat-msg { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-2); padding: var(--sp-3); text-align: center; color: var(--text-hint); }
+.vd-chat-msg > i.fa { font-size: 1.8rem; }
+.vd-chat-frame { display: none; position: fixed; z-index: 40; border: 0; background: var(--surf-2); }
+.vd-more-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr)); gap: var(--sp-2) var(--sp-4); margin-bottom: var(--sp-3); }
+.vd-org { margin-left: var(--sp-2); font-weight: 400; }
+.vd-pop.on { background: var(--accent); color: #fff; }
+@media (max-width: 900px) { .vd-top { grid-template-columns: minmax(0, 1fr); } .vd-chatcol { height: 24rem; } }
+/* the watch page slims the navigation column to its icons (the rail stays) */
+body.watch-slim:not(.slim-search) .main-menu { width: 56px; padding: var(--sp-3) var(--sp-1) 0; align-items: center; overflow: hidden; }
+body.watch-slim:not(.slim-search) .main-menu .logo, body.watch-slim:not(.slim-search) .main-menu .nav-head, body.watch-slim:not(.slim-search) .main-menu .followed-list, body.watch-slim:not(.slim-search) .main-menu .nav-name, body.watch-slim:not(.slim-search) .main-menu .count { display: none; }
+body.watch-slim:not(.slim-search) .main-menu .nav-list { width: 100%; }
+body.watch-slim:not(.slim-search) .main-menu .nav-item { justify-content: center; padding: 0; }
+/* the search stays as an icon; clicking it opens the full nav with the search box (js/video.js) */
+body.watch-slim:not(.slim-search) .main-menu .search-bar { display: flex; width: 40px; height: 36px; padding: 0; justify-content: center; border-color: transparent; background: transparent; margin: 0 0 var(--sp-2); }
+body.watch-slim:not(.slim-search) .main-menu .search-bar > input, body.watch-slim:not(.slim-search) .main-menu .search-bar > :not(.search-ico) { display: none; }
+body.watch-slim:not(.slim-search) .main-menu .search-bar > .search-ico { width: 100%; font-size: 1rem; }
 .vd-box { position: relative; width: 100%; aspect-ratio: 16 / 9; background: #000; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .vd-poster { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: .25; }
 .vd-msg { position: relative; display: flex; flex-direction: column; align-items: center; gap: var(--sp-2); padding: var(--sp-3); text-align: center; color: var(--text-alt); }
@@ -10,8 +39,9 @@
 .vd-msg.quiet > i.fa { color: var(--text-hint); }
 .vd-msg span { color: var(--text-hint); }
 .vd-msg .btn { margin: 0 .25rem; }
-/* theater: the video takes the whole content width, the right column sits below the comments */
-.vd.vd-theater { grid-template-columns: minmax(0, 1fr); }
+/* theater: the video takes the whole content width, the chat sits below it */
+.vd.vd-theater .vd-top { grid-template-columns: minmax(0, 1fr); }
+.vd.vd-theater .vd-chatcol { height: 22rem; }
 .vd-theater .vd-box { max-height: calc(100vh - 9rem); }
 .vd-b:focus-visible, .vd-in:focus-visible, .vd-like:focus-visible, .vd-tab:focus-visible, .vd-it:focus-visible, .vd-ts:focus-visible, .vd-more:focus-visible, .vm-t:focus-visible { outline: 2px solid var(--accent-light); outline-offset: 2px; }
 .vd-title { margin: var(--sp-2) 0 var(--sp-3); font-size: 1.25rem; font-weight: 700; line-height: 1.3; color: #fff; }
@@ -67,8 +97,6 @@ a.vd-ts { color: var(--link); cursor: pointer; }
 .vd-th span { position: absolute; right: 4px; bottom: 4px; padding: 0 5px; border-radius: var(--r-sm); background: rgba(0, 0, 0, .8); color: #fff; font-size: var(--fs-xs); font-weight: 700; }
 .vd-it-t { font-size: var(--fs-sm); font-weight: 700; line-height: 1.3; color: var(--text-alt); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .vd-it-s { margin-top: .2rem; font-size: var(--fs-xs); color: var(--text-hint); }
-.vd-chat { padding: var(--sp-3); background: var(--surf-2); border-radius: var(--r-lg); color: var(--text-hint); }
-.vd-chat p { margin: 0 0 var(--sp-3); }
 .vd-live .vd-title::before { content: "LIVE"; margin-right: .5rem; padding: 0 .45em; font-size: .7rem; letter-spacing: .05em; color: #fff; background: var(--live); border-radius: var(--r-sm); vertical-align: .15em; }
 /* mini player: a frame in the bottom-right corner; the 320x180 hole is where the native video goes, the bar above it is clickable */
 #vd-mini { box-sizing: content-box; position: fixed; right: 16px; bottom: 12px; z-index: 60; width: 320px; background: var(--surf-3); border: 1px solid var(--border-7); border-radius: var(--r-md) var(--r-md) 0 0; box-shadow: 0 6px 24px rgba(0, 0, 0, .55); }

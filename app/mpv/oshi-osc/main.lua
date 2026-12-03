@@ -1,8 +1,8 @@
 -- Oshi Deck player overlay (YouTube-style controls drawn by mpv itself).
 -- Loaded only into the app's embedded player. Talks to the app with script-messages:
 --   script -> app : script-message oshideck <action> <arg>
---                   actions: fullscreen (toggle|on|off), escape, mini, theater (toggle), quality (<id>), next
---   app -> script : script-message oshi-osc-setup <json>   {title, qualities:[{id,label}], quality, accent, theater, fullscreen, has_next}
+--                   actions: fullscreen (toggle|on|off), escape, mini, popout (toggle), theater (toggle), quality (<id>), next
+--   app -> script : script-message oshi-osc-setup <json>   {title, qualities:[{id,label}], quality, accent, theater, fullscreen, has_next, popped}
 --                   script-message oshi-osc-state <json>   (same keys, partial update)
 local mp = require 'mp'
 local utils = require 'mp.utils'
@@ -17,7 +17,7 @@ local clamp, round = U.clamp, U.round
 local HIDE_AFTER = 2.5
 local S = {
 	title = nil, qualities = {}, quality = nil, accent = U.ass_color("#ff0033"),
-	theater = false, fullscreen = false, has_next = false,
+	theater = false, fullscreen = false, has_next = false, popped = false,
 	w = 1280, h = 720, scale = 1, hidpi = 1,
 	pos = 0, dur = nil, pause = false, vol = 100, mute = false, speed = 1, seekable = true,
 	chapters = {}, ranges = {}, tracks = {}, sid = false, idle = true, mtitle = "", cursor_mode = nil,
@@ -177,6 +177,8 @@ end
 
 local function copy_text(t, what)
 	if not t or t == "" then return end
+	S.last_copy = t
+	if S.no_clipboard then return end            -- tests: never touch the real clipboard
 	mp.set_property("clipboard/text", t)
 	mp.osd_message(what .. " copied", 1.5)
 end
@@ -225,6 +227,7 @@ local function menu_items()
 			act(yt and "Open on YouTube" or "Open in the browser", function() send("open") end)
 		end
 		act("Mini player", function() send("mini") end)
+		act(S.popped and "Back into the app" or "Pop out", function() send("popout", "toggle") end)
 		act("Theater mode", function() send("theater", "toggle") end, { checked = S.theater })
 		act("Fullscreen", function() send("fullscreen", "toggle") end, { checked = S.fullscreen })
 		items[#items + 1] = { label = "Clip", go = "clip" }
@@ -757,6 +760,7 @@ local function apply_state(json)
 	if t.theater ~= nil then S.theater = t.theater and true or false end
 	if t.fullscreen ~= nil then S.fullscreen = t.fullscreen and true or false end
 	if t.has_next ~= nil then S.has_next = t.has_next and true or false end
+	if t.popped ~= nil then S.popped = t.popped and true or false end
 	dirty()
 end
 
@@ -778,13 +782,15 @@ mp.register_script_message("oshi-osc-dump", function()
 		vis = S.vis, vis_target = S.vis_target, live = is_live(), segs = #segs, menu = S.menu and S.menu.page or nil,
 		w = S.w, h = S.h, scale = S.scale, has_next = S.has_next, theater = S.theater, fullscreen = S.fullscreen,
 		title = S.title, accent = S.accent, quality = S.quality, nq = #S.qualities, ass_len = S.last_ass_len, events = S.last_events,
-		drawn = S.drawn, buttons = {}, vol_anim = S.vol_anim, sid = S.sid, nsubs = #sub_tracks(), pos = S.pos, dur = S.dur,
+		drawn = S.drawn, last_copy = S.last_copy, buttons = {}, vol_anim = S.vol_anim, sid = S.sid, nsubs = #sub_tracks(), pos = S.pos, dur = S.dur,
 	}
 	for id, r in pairs(L.btn) do out.buttons[id] = { round(r.cx), round(r.cy) } end
 	out.bar = { x = L.bar.x, y = L.bar.y, w = L.bar.w }
 	if S.menu then
 		local g, items = menu_geom()
 		out.menu_rows = #items
+		out.menu_labels = {}
+		for i, it in ipairs(items) do out.menu_labels[i] = it.label end
 		out.menu_geom = { x0 = g.x0, x1 = g.x1, first_y = g.first_y, rowh = g.rowh, rows = g.rows }
 	end
 	local js = utils.format_json(out)
@@ -810,6 +816,7 @@ mp.register_script_message("oshi-osc-test-click", function(x, y)
 	handle_down(x, y); handle_up()
 end)
 mp.register_script_message("oshi-osc-test-live", function(v) S.force_live = (v == "1"); dirty() end)
+mp.register_script_message("oshi-osc-test-noclip", function() S.no_clipboard = true end)
 mp.register_script_message("oshi-osc-test-rclick", function(x, y)
 	x, y = test_xy(x, y)
 	on_mouse_pos(nil, { x = x, y = y, hover = true })

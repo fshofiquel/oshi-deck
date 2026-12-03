@@ -240,7 +240,7 @@ class VodSession:
                f"--ytdl-format={vod_format(self.quality)}"]
         if self.embed and self.wid:
             from core.playback.embed import mpv_args
-            cmd += mpv_args(self.wid, vod=True)
+            cmd += mpv_args(self.wid, vod=True, mpv_path=mpv)
         if title:
             cmd.append(f"--force-media-title={title}")
         if start:

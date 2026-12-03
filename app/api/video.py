@@ -1,4 +1,8 @@
-"""The in-app video page: start the embedded player and place its native panel (core/playback/embed.py)."""
+"""The in-app video page: start the embedded player and place its native panel (core/playback/embed.py), pop it out,
+the chat column's iframe URL and the chat extension switch."""
+import os
+
+from core.playback.embed import chat_embed_url as _chat_embed_url
 
 
 class VideoApi:
@@ -42,3 +46,34 @@ class VideoApi:
                 a.streams.close(sid)
         a.video_panel.hide()
         return True
+
+
+    def video_popout(self, on):
+        """Move the playing video into its own small always-on-top window (on) or back into the page - mpv keeps
+        playing (no reload). -> {"ok": the state asked for was reached, "popped": the state now}"""
+        popped = self._app.streams.set_popout(bool(on))
+        return {"ok": popped == bool(on), "popped": popped}
+
+
+    def chat_embed_url(self, stream, host):
+        """The watch page's chat iframe URL for a stream (host = the page's location.hostname) or None (no chat)."""
+        return _chat_embed_url(stream, host)
+
+
+    def set_chat_livetl(self, on):
+        """Settings chat_livetl + switch the LiveTL / HyperChat extension on / off right away. -> {"ok", "on"} and
+        "restart": True when it couldn't be switched while running (the next start applies it)."""
+        from appinfo import LIVETL_DIR
+        a = self._app
+        on = bool(on)
+        a.settings.update({"chat_livetl": on})
+        if on and not os.path.isdir(LIVETL_DIR):
+            return {"ok": True, "on": on, "restart": True}
+        done = False
+        if getattr(a, "window", None) is not None:
+            try:
+                from core.desktop import webext
+                done = webext.set_enabled(a.window, LIVETL_DIR, on, a.log)
+            except Exception as e:
+                a.log("extensions", "warning", f"Could not switch LiveTL: {e}")
+        return {"ok": True, "on": on} if done else {"ok": True, "on": on, "restart": True}

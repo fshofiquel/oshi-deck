@@ -4,6 +4,15 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.9.0 - 2026-12-03
+- **One watch page for everything**: live streams and videos (YouTube and Twitch) all play inside the app now, in a new layout - the video and the **chat side by side**, the title, channel and buttons below (the menu shrinks to icons on this page; its search icon opens the search). Multi-stream / collab windows stay as they were.
+- **The chat is part of the page**: live chat, or the chat replay for videos, with a **HyperChat | YouTube** switch (HyperChat / LiveTL or YouTube's plain chat - switches right away) and a button to pop the chat out into its own window.
+- **Pop out**: the playing video moves into a small always-on-top window - **seamlessly, no reload** - and back with "Back into the app" (or by closing that window). From the button under the video, or right-click > Pop out.
+- **Taskbar buttons**: hover Oshi Deck's taskbar icon for back 10 s / play-pause / forward 10 s while something plays in the app.
+- **Windows media controls**: the app's player and music show up in Windows' media card (Quick Settings / volume) and react to your keyboard's media keys (mpv 0.38 or newer). Taskbar media widgets that read Windows' media sessions show it too.
+- Setup wizard: a new **Chat** step (HyperChat / LiveTL or plain YouTube chat).
+- Settings: "Open videos / live streams in the app" are gone (everything opens in the app now).
+
 ## 2.8.5 - 2026-12-03
 - **Right-click on the in-app video opens the player's own menu** (instead of mpv's general menu from your mpv settings): Play / Pause, Loop, Playback speed, Quality, Subtitles, Copy video URL, Copy URL at current time, Open on YouTube, Mini player, Theater mode, Fullscreen, Clip, Screenshot, Stats for nerds. It opens at the cursor; right-click again or click elsewhere to close it.
 - **Fix: opening the chat for a video playing in the app** made a chat window flash up and disappear - the app tried to dock it to a player window that an in-app video doesn't have. It now opens as a normal chat window.

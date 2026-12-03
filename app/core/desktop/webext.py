@@ -117,7 +117,9 @@ def sync(window, wanted, known, log, storage_dir=None, record=None):
         install(window, path, log, on_ok=ok)
     unwanted = {os.path.normcase(os.path.abspath(p)) for p in known} - \
                {os.path.normcase(os.path.abspath(p)) for p in wanted}
-    if not unwanted:
+    # wanted ones already installed may have been switched off at runtime (set_enabled): on again
+    rewanted = [p for p in wanted if storage_dir and registered_path(storage_dir, p)]
+    if not unwanted and not rewanted:
         return
     from System import Action
 
@@ -128,15 +130,15 @@ def sync(window, wanted, known, log, storage_dir=None, record=None):
 
             def got(t):
                 try:
-                    # folder name -> word in the extension's display name
-                    keywords = [{"livetl": "livetl", "ubolite": "ublock"}.get(os.path.basename(u).lower(),
-                                                                               os.path.basename(u).lower())
-                                for u in unwanted]
+                    keywords = [keyword(u) for u in unwanted]
+                    on_words = [keyword(u) for u in rewanted]
                     for ext in t.Result:
                         try:
                             name = str(ext.Name).lower()
                             if ext.IsEnabled and any(k in name for k in keywords):
                                 ext.EnableAsync(False)
+                            elif not ext.IsEnabled and any(k in name for k in on_words):
+                                ext.EnableAsync(True)
                         except Exception:
                             pass
                 except Exception as e:
@@ -145,6 +147,67 @@ def sync(window, wanted, known, log, storage_dir=None, record=None):
         except Exception as e:
             log("extensions", "warning", f"Could not list extensions: {e}")
     window.native.Invoke(Action(run))
+
+
+def keyword(path):
+    """Folder name -> a word in the extension's display name."""
+    base = os.path.basename(os.path.normpath(path)).lower()
+    return {"livetl": "livetl", "ubolite": "ublock"}.get(base, base)
+
+
+def set_enabled(window, path, on, log, timeout=5.0):
+    """Switch an installed extension on / off while the app runs (the profile's extension list -> EnableAsync).
+    Not installed yet and on -> installed now. -> True when done, False when it can't be done at runtime (the
+    browser has no extension support this run, no window, a timeout) - then the next start applies the setting."""
+    done, box = threading.Event(), {"ok": False}
+    word = keyword(path)
+    try:
+        from System import Action
+        form = window.native
+    except Exception:
+        return False
+
+    def finish(ok):
+        box["ok"] = bool(ok)
+        done.set()
+
+    def run():
+        try:
+            core = form.browser.webview.CoreWebView2
+            if core is None:
+                finish(False)
+                return
+            task = core.Profile.GetBrowserExtensionsAsync()
+
+            def got(t):
+                try:
+                    if t.IsFaulted:
+                        finish(False)
+                        return
+                    found = False
+                    for ext in t.Result:
+                        if word in str(ext.Name).lower():
+                            found = True
+                            if bool(ext.IsEnabled) != bool(on):
+                                ext.EnableAsync(bool(on))
+                    if found or not on:
+                        finish(True)
+                    else:
+                        install(window, path, log, on_ok=lambda: finish(True))
+                except Exception as e:
+                    log("extensions", "warning", f"Could not switch {os.path.basename(path)}: {e}")
+                    finish(False)
+            task.ContinueWith(Action[type(task)](got))
+        except Exception as e:
+            log("extensions", "warning", f"Could not switch {os.path.basename(path)}: {e}")
+            finish(False)
+
+    try:
+        form.BeginInvoke(Action(run))         # never waits on the UI thread itself; the wait below has a timeout
+    except Exception as e:
+        log("extensions", "warning", f"Could not switch {os.path.basename(path)}: {e}")
+        return False
+    return done.wait(timeout) and box["ok"]
 
 
 # ------------------------------------------------ old copies of updated extensions

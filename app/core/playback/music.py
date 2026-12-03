@@ -903,6 +903,9 @@ class MusicPlayer:
         cmd = [mpv, "--no-config", "--idle=yes", "--no-video", "--force-window=no", "--no-terminal", f"--input-ipc-server={name}",
                "--ytdl=yes", "--ytdl-format=bestaudio/best", "--prefetch-playlist=yes", "--keep-open=no",
                "--resume-playback=no", "--save-position-on-quit=no", "--audio-display=no", f"--volume={self.volume}"]
+        from core.playback.embed import media_controls_ok
+        if media_controls_ok(mpv):
+            cmd.append("--media-controls=yes")   # Windows' media card / media keys (mpv 0.38+; --no-config left it at the default)
         ytdlp = self.settings.get("ytdlp_path")
         if ytdlp and os.path.isfile(ytdlp):
             cmd.append(f"--script-opts-append=ytdl_hook-ytdl_path={ytdlp}")

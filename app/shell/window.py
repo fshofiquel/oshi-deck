@@ -63,7 +63,9 @@ class WindowMixin:
 
     def launch_stream(self, s, quality=None):
         sess = self.streams.launch(s, quality)
-        if self.settings.get("show_modal"):
+        # a notification / tray click: a stream that plays in the app needs the window up on its watch page (2.9.0 -
+        # else you'd hear it with the window hidden in the tray); the page goes there on "open-session"
+        if (sess or {}).get("embed") or self.settings.get("show_modal"):
             self.show_window()
             self.emit("open-session", sess)
         return sess

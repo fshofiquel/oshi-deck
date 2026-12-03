@@ -23,8 +23,10 @@ const WIZ_STEPS = [
 		info: "Pick the background, the accent color and the card size. It all changes in Settings > Appearance later.",
 		rows: ["Background", "Accent color", "Card size"] },
 	{ id: "extras", title: "Extras", icon: "fa-puzzle-piece",
-		info: "Ad blocking for videos (uBlock Origin Lite) and LiveTL (translations and more) in chat.",
-		rows: ["Ad blocking", "LiveTL"] },
+		info: "Ad blocking for videos (uBlock Origin Lite).",
+		rows: ["Ad blocking"] },
+	{ id: "chat", title: "Chat", icon: "fa-comments",
+		info: "Streams play inside the app with their chat beside the video. Pick how the chat looks." },
 	{ id: "backups", title: "Backups", icon: "fa-floppy-o",
 		info: "Where your backups go: a folder on this PC and / or your Google Drive.",
 		rows: ["Backup folder", "Backups"] },
@@ -106,10 +108,19 @@ function wizBody(step) {
 			${line(f.follows > 0, f.follows + " followed channel" + (f.follows === 1 ? "" : "s"))}
 			${line(f.oshi > 0, f.oshi + " oshi")}
 			${line(st.notify, st.notify ? "Notifications on" : "Notifications off")}
+			${line(true, "Chat: " + (st.chat_livetl !== false ? "HyperChat / LiveTL" : "plain YouTube chat"))}
 			${line(true, "Look: " + (st.theme === "grey" ? "grey" : "pitch black") + ", " + (st.accent === "red" ? "red" : "purple") + " accent")}
 			${line(st.adblock, st.adblock ? "Ad blocking for videos on" : "Ad blocking for videos off")}
 			${line(true, "Backups: " + (st.backup_dir ? esc(st.backup_dir) : "the data\\backups\\full folder"))}</ul>
 			<p class="hint">Finish takes you to Live > Today.</p>`;
+	}
+	if (step.id === "chat") {
+		const on = (S.draft || S.settings).chat_livetl !== false, opt = (v, icon, name, text) => `<button type="button" class="wiz-choice ${on === v ? "on" : ""}" data-action="wiz-chat" data-on="${v ? 1 : 0}" aria-pressed="${on === v}">
+			<i class="fa ${icon}"></i><b>${name}</b><span>${text}</span></button>`;
+		return `<p class="wiz-lead">${esc(step.info)}</p><div class="wiz-choices">
+			${opt(true, "fa-language", "HyperChat / LiveTL", "A lighter, faster chat, plus translation filters (LiveTL). Recommended.")}
+			${opt(false, "fa-youtube-play", "Plain YouTube chat", "YouTube's own chat, unchanged.")}</div>
+			<p class="hint">You can change this any time next to the video, or in Settings > Chat.</p>`;
 	}
 	const preview = step.id === "look" ? `<div class="wiz-pv-wrap"><span class="hint">Preview</span><div id="wiz-pv" class="wiz-pv ${wizPreviewClass()}"><b>Live now</b><i></i><i></i></div></div>` : "";
 	return `<p class="wiz-lead">${esc(step.info || "")}</p>${preview}<div class="wiz-rows">${wizRowsHtml(step)}</div>`;
@@ -205,6 +216,13 @@ Object.assign(ACTIONS, {
 	"wiz-next": () => wizMove(1, true),
 	"wiz-back": () => wizMove(-1, true),
 	"wiz-skip": () => wizMove(1, false),
+	"wiz-chat": async el => {
+		const on = el.dataset.on === "1", r = await api().set_chat_livetl(on);
+		if (r && r.ok === false) { toast(r.message || "Couldn't change the chat"); return; }
+		S.settings.chat_livetl = on; S.draft = S.draft || {}; S.draft.chat_livetl = on;
+		if (S.wiz && S.wiz.base) S.wiz.base.chat_livetl = on;       // already saved by the call: not a pending change of this step
+		wizRender(false);
+	},
 	"wiz-finish": () => wizFinish(),
 	"wiz-close": () => wizEscape(),
 	"wiz-close-no": () => wizEscape(),

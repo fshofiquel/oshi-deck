@@ -185,3 +185,11 @@ body.view-settings .main-menu { display: none; }                  /* the rail st
 	.set-side { position: static; flex-basis: auto; width: 100%; }
 	.set-col { width: 100%; }
 }
+/* wizard chat step (2.9.0) */
+.wiz-choices { display: grid; gap: var(--sp-2); margin: var(--sp-3) 0; }
+.wiz-choice { display: grid; grid-template-columns: 2rem 1fr; column-gap: var(--sp-3); align-items: center; text-align: left; padding: var(--sp-3); font: inherit; color: var(--text-alt); background: var(--surf-2); border: 2px solid transparent; border-radius: var(--r-lg); cursor: pointer; }
+.wiz-choice > i.fa { grid-row: span 2; font-size: 1.4rem; text-align: center; color: var(--text-hint); }
+.wiz-choice > span { font-size: var(--fs-sm); color: var(--text-hint); }
+.wiz-choice:hover { background: var(--surf-3); }
+.wiz-choice.on { border-color: var(--accent); }
+.wiz-choice.on > i.fa { color: var(--accent-light); }

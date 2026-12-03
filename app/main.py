@@ -171,8 +171,11 @@ class App(AccountsMixin, EventsMixin, NotifyMixin, TalentDataMixin, WindowMixin)
         self.streams.other_cookies = lambda p: X_COOKIES if p == "x" else None
         # the native panel mpv renders into on the in-app video page (the window is created later)
         from core.playback.embed import VideoPanel
-        self.video_panel = VideoPanel(lambda: getattr(self.window, "native", None) if self.window else None, self.log)
+        self.video_panel = VideoPanel(lambda: getattr(self.window, "native", None) if self.window else None, self.log,
+                                      settings=self.settings)
+        self.video_panel.on_popped_in = self.streams.popout_closed      # you closed the pop-out window
         self.streams.panel = self.video_panel
+        self.taskbar = None           # core.desktop.taskbar.Taskbar (made once the window is shown)
         self.streams.emit = lambda name, data: self.emit(name, data)        # the overlay's "player-action"s -> the page
 
 
@@ -356,6 +359,20 @@ def main():
                     app.frame = None
                     app.log("app", "warning", "Native window frame unavailable: " + traceback.format_exc(limit=1))
             form.BeginInvoke(Action(install_frame))
+
+            def install_taskbar():
+                # back 10 s / play-pause / forward 10 s on the taskbar thumbnail, for the video playing in the app
+                try:
+                    from core.desktop.taskbar import Taskbar
+                    app.taskbar = Taskbar(int(form.Handle.ToInt64()), app.streams.taskbar_action, app.log,
+                                          invoke=lambda fn: form.BeginInvoke(Action(fn)))
+                    if app.taskbar.install():
+                        app.streams.on_player = app.taskbar.update
+                        app.taskbar.update(app.streams.player_state())
+                except Exception:
+                    app.taskbar = None
+                    app.log("app", "warning", "Taskbar buttons unavailable: " + traceback.format_exc(limit=1))
+            form.BeginInvoke(Action(install_taskbar))
 
             def memory_level(*_):
                 # hidden in the tray / minimized: let WebView2 trim memory; back to normal when shown

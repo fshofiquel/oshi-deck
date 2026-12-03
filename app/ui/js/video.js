@@ -6,7 +6,7 @@
 "use strict";
 
 function vdLoadTheater() { try { return localStorage.getItem("vd-theater") === "1"; } catch (e) { return false; } }
-S.video = { theater: vdLoadTheater(), theaterFor: "", sid: null, vid: null, seen: {}, auto: {}, acct: null, acctAsked: false, info: null, infoState: "", cm: null, rep: {}, draft: {}, descOpen: false,
+S.video = { theater: vdLoadTheater(), theaterFor: "", sid: null, vid: null, seen: {}, auto: {}, acct: null, acctAsked: false, info: null, infoState: "", cm: null, rep: {}, draft: {}, descOpen: false, popped: false, chat: null,
 	tab: "", fs: false, reply: null, posting: false, rating: "", likeBusy: false, err: "" };
 
 /* ---------------------------------------------------------------- api (a missing method = an error state, never a throw) */
@@ -76,7 +76,7 @@ function vdAvatar(url, name, cls) {
 /* ---------------------------------------------------------------- loading: account, details, comments, more from the talent */
 function vdReset(vid) {
 	const V = S.video;
-	Object.assign(V, { vid, info: null, infoState: "", cm: null, rep: {}, descOpen: false, tab: "", reply: null, rating: "", likeBusy: false, err: "" });
+	Object.assign(V, { vid, info: null, infoState: "", cm: null, rep: {}, descOpen: false, popped: false, tab: "", reply: null, rating: "", likeBusy: false, err: "" });
 }
 function vdRedraw() {
 	if (S.route.name !== "video") return;
@@ -143,6 +143,7 @@ function vdEnsure(sess, st) {
 	if (!V.acctAsked) vdLoadAccount(false);
 	if (vid && !V.infoState) vdLoadInfo(vid);
 	if (vid && V.acct && V.acct.signed_in && !V.cm) vdLoadComments(true);
+	if (sess && vdAlive(sess)) vdLoadChat(sess, st, false);
 }
 
 /* ---------------------------------------------------------------- the page */
@@ -169,19 +170,21 @@ function renderVideo(p) {
 	if (!sess && !st.video_id) return `<div class="vd"><p class="cal-empty"><i class="fa fa-info-circle"></i> Nothing is playing in the app. Pick a video from a talent page or the Home page.</p></div>`;
 	const live = vdLive(sess) || st.status === "live", info = V.info || {};
 	const title = vdPick(info, "title") || st.title || "";
-	const tab = V.tab || (live ? "chat" : "more");
-	return `<div class="vd ${live ? "vd-live" : ""} ${V.theater ? "vd-theater" : ""}"><div class="vd-col">
-		${vdBox(sess, st)}
+	const tab = ["desc", "comments", "more"].includes(V.tab) ? V.tab : "desc";
+	// layout B (Twitch-style): the video and the chat column side by side on top, everything else below
+	return `<div class="vd ${live ? "vd-live" : ""} ${V.theater ? "vd-theater" : ""} ${V.popped ? "vd-popped" : ""}"><div class="vd-top">
+		<div class="vd-vbox">${vdBox(sess, st)}</div>
+		${vdChatCol(sess, st, live)}
+	</div><div class="vd-col">
 		<h1 class="vd-title" data-selectable>${esc(title)}</h1>
 		${vdChannelRow(sess, st, info, live)}
-		${vdDescription(st, info)}
-		${vdComments(st, info)}
-	</div><aside class="vd-side">${vdSide(sess, st, tab, live)}</aside></div>`;
+		${vdTabs(sess, st, tab, info)}
+	</div></div>`;
 }
 ROUTES["video"] = renderVideo;
 
 function vdBox(sess, st) {
-	const state = sess ? sess.state : "none";
+	const V = S.video, state = sess ? sess.state : "none";
 	let inner;
 	if (state === "error") {
 		const msg = (sess.error && sess.error.message) || "";
@@ -191,6 +194,8 @@ function vdBox(sess, st) {
 			<button type="button" class="btn btn-default icon-and-text small" data-action="vd-yt"><i class="fa fa-external-link"></i>Open on YouTube</button></span></div>`;
 	} else if (state === "ended") {
 		inner = `<div class="vd-msg"><i class="fa fa-check-circle-o"></i><b>Finished</b><span><button type="button" class="btn btn-success icon-and-text small" data-action="vd-replay" data-session="${esc(sess.id)}"><i class="fa fa-repeat"></i>Replay</button></span></div>`;
+	} else if (V.popped && sess) {
+		inner = `<div class="vd-msg"><i class="fa fa-clone"></i><b>Playing in the pop-out window</b><span><button type="button" class="btn btn-success icon-and-text small" data-action="vd-popout"><i class="fa fa-compress"></i>Back into the app</button></span></div>`;
 	} else if (!sess || state === "none") {
 		inner = `<div class="vd-msg"><i class="fa fa-pause-circle-o"></i><b>The player is closed</b><span><button type="button" class="btn btn-success icon-and-text small" data-action="vd-reopen"><i class="fa fa-play"></i>Play again</button></span></div>`;
 	} else {
@@ -209,11 +214,16 @@ function vdChannelRow(sess, st, info, live) {
 		views != null ? `${vdCount(views)} ${live ? "watching" : "views"}` : esc(st.views_text || "")].filter(Boolean);
 	const like = vdLikeButton(info);
 	const nameHtml = tk ? `<a data-action="open-talent" data-key="${esc(tk)}" tabindex="0">${esc(name)}</a>` : cid && !live ? `<a data-action="open-channel" data-provider="youtube" data-id="${esc(cid)}" tabindex="0">${esc(name)}</a>` : esc(name);
+	let g = null;
+	try { g = typeof channelGroup === "function" && typeof tpGroupLinks === "function" ? channelGroup(typeof ytIdOf === "function" ? ytIdOf(st) : cid) : null; } catch (e) { g = null; }
+	const org = g ? `<span class="tp-chip tp-group vd-org">${tpGroupLinks(g)}</span>` : "";
+	const V = S.video, alive = vdAlive(sess), popped = V.popped && alive;
 	return `<div class="vd-row">${vdAvatar(av, name, "lg")}
-		<div class="vd-who"><div class="vd-name">${nameHtml}${tk && typeof oshiStarsHtml === "function" ? oshiStarsHtml(tk) : ""}</div><div class="vd-sub">${bits.map(x => `<span>${x}</span>`).join(" &middot; ")}</div></div>
+		<div class="vd-who"><div class="vd-name">${nameHtml}${tk && typeof oshiStarsHtml === "function" ? oshiStarsHtml(tk) : ""}${org}</div><div class="vd-sub">${bits.map(x => `<span>${x}</span>`).join(" &middot; ")}</div></div>
 		<span class="vd-grow"></span>${like}
-		<button type="button" class="btn btn-default icon-and-text small" data-action="vd-chat"><i class="fa fa-commenting-o"></i>${live ? "Live chat" : "Chat replay"}</button>
-		<button type="button" class="btn btn-default icon-and-text small" data-action="vd-yt"><i class="fa fa-youtube-play"></i>Open on YouTube</button></div>`;
+		<button type="button" class="btn btn-default icon-and-text small vd-pop ${popped ? "on" : ""}" data-action="vd-popout" ${alive ? "" : "disabled"} title="${popped ? "Move the video back into the app" : "Play the video in its own small window"}"><i class="fa ${popped ? "fa-compress" : "fa-clone"}"></i>${popped ? "Back into the app" : "Pop out"}</button>
+		<button type="button" class="btn btn-default icon-and-text small" data-action="vd-yt"><i class="fa fa-youtube-play"></i>Open on YouTube</button>
+		<button type="button" class="btn btn-default icon-and-text small" data-action="vd-share" title="Copy the link"><i class="fa fa-share"></i>Share</button></div>`;
 }
 function vdLikeButton(info) {
 	const V = S.video, signed = !!(V.acct && V.acct.signed_in), on = V.rating === "like";
@@ -275,26 +285,85 @@ function vdComment(x, isReply) {
 		</div></div>`;
 }
 
-/* ---------------------------------------------------------------- right column */
-function vdSide(sess, st, tab, live) {
-	const tk = vdTalentKey(st), f = typeof followOf === "function" && st.channel_key ? followOf(st.channel_key) : null;
+/* ---------------------------------------------------------------- chat column (beside the video) + the tabs below */
+// The chat is a real iframe, but kept OUTSIDE the page's HTML (a redraw would reload it): vdChatPlace() parks one fixed
+// iframe over the empty #vd-chat-body box and moves it along. HyperChat / LiveTL run inside it (the app loads them for the frame).
+function vdChatHost() { return (typeof location !== "undefined" && location.hostname) || "127.0.0.1"; }
+function vdChatApply(c, r) {                 // the answer of chat_embed_url: a URL, or nothing (-> a short message)
+	const url = typeof r === "string" ? r : r && typeof r.url === "string" ? r.url : "";
+	c.url = url; c.state = url ? "ok" : "none";
+	return c.state;
+}
+function vdLoadChat(sess, st, force) {
+	const V = S.video, key = (st && (st.key || st.video_id)) || "";
+	if (!sess || !key) return;
+	// same stream: keep it - a "no chat" answer is asked again at most every 30 s (it may have been a hiccup), never in a loop
+	if (!force && V.chat && V.chat.key === key && !(V.chat.state === "none" && V.chat.at && Date.now() - V.chat.at >= 30000)) return;
+	const c = V.chat = { key, state: "loading", url: "", nonce: ((V.chat && V.chat.nonce) || 0) + 1, at: Date.now() };
+	vcall("chat_embed_url", st, vdChatHost()).then(r => { if (V.chat !== c) return; vdChatApply(c, r); vdRedraw(); });
+}
+function vdChatCol(sess, st, live) {
+	const V = S.video, c = V.chat, yt = (st.provider || "youtube") === "youtube";
+	const on = S.settings.chat_livetl !== false;
+	const sw = yt ? `<span class="vd-sw" role="group" aria-label="Chat style"><button type="button" class="vd-sw-b ${on ? "on" : ""}" data-action="vd-chat-mode" data-on="1" aria-pressed="${on}" title="HyperChat / LiveTL in the chat">HyperChat</button><button type="button" class="vd-sw-b ${on ? "" : "on"}" data-action="vd-chat-mode" data-on="0" aria-pressed="${!on}" title="Plain YouTube chat">YouTube</button></span>` : "";
+	let body;
+	if (!sess || !c || c.state === "loading") body = `<div class="vd-chat-msg"><span class="spinner"></span></div>`;
+	else if (c.state === "none") body = `<div class="vd-chat-msg"><i class="fa fa-comment-o"></i><span>${live ? "This stream has no chat to show here." : "There is no chat replay for this video."}</span></div>`;
+	else body = `<div class="vd-chat-body" id="vd-chat-body" data-src="${esc(c.url)}" data-nonce="${c.nonce || 0}"></div>`;
+	return `<aside class="vd-chatcol" id="vd-chatcol" aria-label="${live ? "Live chat" : "Chat replay"}"><div class="vd-chat-in">
+		<div class="vd-chat-head"><b>${live ? "Live chat" : "Chat replay"}</b><span class="vd-grow"></span>${sw}
+			<button type="button" class="vd-chat-pop" data-action="vd-chat" title="Pop the chat out into its own window" aria-label="Pop the chat out"><i class="fa fa-external-link"></i></button></div>
+		${V.chatHint ? `<p class="vd-chat-hint"><i class="fa fa-info-circle"></i> ${esc(V.chatHint)}</p>` : ""}
+		<div class="vd-chat-wrap">${body}</div></div></aside>`;
+}
+function vdTabs(sess, st, tab, info) {
+	const f = typeof followOf === "function" && st.channel_key ? followOf(st.channel_key) : null;
 	const tname = (f && f.name) || st.channel || st.handle || "";
-	const tabs = [["more", `More from ${esc(tname || "this channel")}`], ["chat", live ? "Live chat" : "Chat replay"]];
+	const tabs = [["desc", "Description"], ["comments", "Comments"], ["more", `More from ${esc(tname || "this channel")}`]];
 	const bar = `<div class="vd-tabs" role="tablist">${tabs.map(([id, l]) => `<span class="vd-tab ${id === tab ? "on" : ""}" role="tab" tabindex="0" aria-selected="${id === tab}" data-action="vd-tab" data-tab="${id}">${l}</span>`).join("")}</div>`;
-	if (tab === "chat") {
-		return bar + `<div class="vd-chat"><p>${live ? "The live chat opens in its own window next to the player." : "The chat replay opens in its own window and follows the video."}</p>
-			<button type="button" class="btn btn-primary icon-and-text" data-action="vd-chat"><i class="fa fa-commenting-o"></i>${live ? "Open the live chat" : "Open the chat replay"}</button></div>`;
-	}
-	const cid = vdChannelId(st);
-	if (!cid) return bar + `<p class="cal-empty">Nothing to show.</p>`;
+	if (tab === "comments") return bar + vdComments(st, info);
+	if (tab === "more") return bar + vdMore(sess, st, tname);
+	return bar + (vdDescription(st, info) || `<p class="cal-empty">No description.</p>`);
+}
+function vdMore(sess, st, tname) {
+	const tk = vdTalentKey(st), cid = vdChannelId(st);
+	if (!cid) return `<p class="cal-empty">Nothing to show.</p>`;
 	const e = vdMoreEntry(cid), cur = vdVideoId(sess) || st.video_id;
-	if (e.loading) return bar + `<div class="loading-big"><span class="spinner"></span></div>`;
-	if (!e.ok) return bar + `<p class="bk-err"><i class="fa fa-exclamation-triangle"></i> ${esc(e.message || "Something went wrong")}</p>`;
+	if (e.loading) return `<div class="loading-big"><span class="spinner"></span></div>`;
+	if (!e.ok) return `<p class="bk-err"><i class="fa fa-exclamation-triangle"></i> ${esc(e.message || "Something went wrong")}</p>`;
 	const items = e.items.filter(i => i.video_id && i.video_id !== cur).slice(0, 20);
-	return bar + (items.length ? items.map(v => `<div class="vd-it" tabindex="0" ${typeof tpVideoAttrs === "function" ? tpVideoAttrs(Object.assign({ channel: tname }, v)) : ""} title="${esc(v.title || "")}">
+	return `<div class="vd-more-grid">` + (items.length ? items.map(v => `<div class="vd-it" tabindex="0" ${typeof tpVideoAttrs === "function" ? tpVideoAttrs(Object.assign({ channel: tname }, v)) : ""} title="${esc(v.title || "")}">
 		<div class="vd-th">${v.thumbnail ? `<img src="${esc(v.thumbnail)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}${v.duration_text ? `<span>${esc(v.duration_text)}</span>` : ""}</div>
 		<div><div class="vd-it-t">${esc(v.title || "")}</div><div class="vd-it-s">${esc([v.channel || tname, v.published_text].filter(Boolean).join(" · "))}</div></div></div>`).join("")
-		: `<p class="cal-empty">Nothing to show.</p>`) + (tk ? `<button type="button" class="btn btn-default icon-and-text small" data-action="open-talent" data-key="${esc(tk)}"><i class="fa fa-id-card-o"></i>Their page</button>` : "");
+		: `<p class="cal-empty">Nothing to show.</p>`) + `</div>` + (tk ? `<button type="button" class="btn btn-default icon-and-text small" data-action="open-talent" data-key="${esc(tk)}"><i class="fa fa-id-card-o"></i>Their page</button>` : "");
+}
+// parks the one chat iframe over the box (rect r), clipped to the content area (a: top / bottom); on = false hides it
+let _vdChatEl = null;
+function vdChatPlace(on, src, nonce, r, a) {
+	if (typeof document === "undefined" || !document.createElement) return null;
+	if (!_vdChatEl) {
+		if (!on || !src) return null;
+		_vdChatEl = document.createElement("iframe");
+		_vdChatEl.id = "vd-chat-frame"; _vdChatEl.className = "vd-chat-frame";
+		_vdChatEl.setAttribute("allow", "clipboard-write; autoplay");
+		_vdChatEl.setAttribute("title", "Chat");
+		if (document.body && document.body.appendChild) document.body.appendChild(_vdChatEl);
+	}
+	const f = _vdChatEl, st = f.style;
+	const clipT = on && r && a ? Math.max(0, a.top - r.top) : 0, clipB = on && r && a ? Math.max(0, r.bottom - a.bottom) : 0;
+	if (!on || !src || !r || r.width < 8 || r.height < 8 || clipT + clipB >= r.height - 4) { st.display = "none"; return f; }
+	const k = src + "|" + (nonce || 0);
+	if (f._k !== k) { f._k = k; f.src = src; }
+	st.display = "block"; st.left = Math.round(r.left) + "px"; st.top = Math.round(r.top) + "px"; st.width = Math.round(r.width) + "px"; st.height = Math.round(r.height) + "px";
+	st.clipPath = clipT || clipB ? `inset(${Math.round(clipT)}px 0 ${Math.round(clipB)}px 0)` : "none";
+	return f;
+}
+function vdChatSync() {
+	const V = S.video, sess = vdAlive(vdSession()) ? vdSession() : null;
+	const host = typeof document !== "undefined" && S.route.name === "video" && sess && !V.fs && document.getElementById ? document.getElementById("vd-chat-body") : null;
+	if (!host || !host.getBoundingClientRect || !host.dataset || !host.dataset.src) { vdChatPlace(false); return; }
+	const main = document.getElementById("content"), m = main && main.getBoundingClientRect ? main.getBoundingClientRect() : null;
+	vdChatPlace(true, host.dataset.src, host.dataset.nonce, host.getBoundingClientRect(), { top: m ? m.top : 0, bottom: Math.min(m ? m.bottom : (window.innerHeight || 720), vdBarsTop()) });
 }
 
 /* ---------------------------------------------------------------- the native panel: where the video goes */
@@ -337,6 +406,7 @@ function vdScheduleReport() {
 }
 function vdReport() {
 	_vdRaf = 0;
+	vdChatSync();
 	const V = S.video, sess = vdAlive(vdSession()) ? vdSession() : null;
 	if (V.fs && (!sess || S.route.name !== "video" || vdCovered())) vdLeaveFullscreen();
 	if (!sess || V.fs) {
@@ -360,7 +430,7 @@ function vdReport() {
 		box = hole.getBoundingClientRect();
 		area = { left: 0, top: 0, right: window.innerWidth || 1280, bottom: window.innerHeight || 720 };
 	}
-	const pl = vdPayload(box, area, vdCovered(box) || (onPage && ["error", "none"].includes(sess.state)), dpr), key = JSON.stringify(pl);
+	const pl = vdPayload(box, area, vdCovered(box) || V.popped || (onPage && ["error", "none"].includes(sess.state)), dpr), key = JSON.stringify(pl);
 	if (key === _vdLast) return;
 	_vdLast = key; _vdWasOn = pl.visible || _vdWasOn;
 	vcall("video_rect", pl.x, pl.y, pl.w, pl.h, pl.dpr, pl.visible);
@@ -382,6 +452,7 @@ aroundRender(routeChanged => {
 	if (routeChanged && S.route.name === "video") S.video.acctAsked = false;       // signed in / out meanwhile: ask again
 	return () => {
 	if (typeof document === "undefined") return;
+	if (document.body && document.body.classList) document.body.classList.toggle("watch-slim", S.route.name === "video"); if (S.route.name !== "video") document.body.classList.remove("slim-search");     // nav column -> icons only
 	const el = document.getElementById("vd-box");
 	if (_vdRO && el && el !== _vdWatched) { _vdRO.disconnect(); _vdRO.observe(el); _vdWatched = el; }
 	vdScheduleReport();
@@ -421,7 +492,7 @@ onEvt(["session", "open-session"], (data, name) => {
 	if (data.patch) return;
 	if (data.removed) {
 		if (S.video.sid === data.id) {
-			S.video.sid = null; S.video.fs = false; _vdLast = "";
+			S.video.sid = null; S.video.fs = false; S.video.popped = false; _vdLast = "";
 			if (S.route.name === "video") vdRedraw(); else vdScheduleReport();
 		}
 		return;
@@ -442,6 +513,7 @@ function vdPlayerAction(d) {
 	if (!d || (d.sid && V.sid && d.sid !== V.sid)) return "";
 	if (d.action === "theater") { vdSetTheater(!V.theater); return "theater"; }
 	if (d.action === "mini") { if (S.route.name === "video") vdGoBackFromPage(); return "mini"; }
+	if (d.action === "popout") { V.popped = !!d.on; _vdLast = ""; vdRedraw(); vdScheduleReport(); return "popout"; }
 	if (d.action === "fullscreen") { V.fs = !!d.on; _vdLast = ""; vdScheduleReport(); return "fullscreen"; }
 	if (d.action === "open") {                           // the right-click menu's "Open on YouTube"
 		const sess = S.sessions[d.sid || V.sid], url = sess && sess.stream && sess.stream.url;
@@ -478,6 +550,24 @@ Object.assign(ACTIONS, {
 	},
 	"vd-tab": el => { S.video.tab = el.dataset.tab; render(false); },
 	"vd-desc": () => { S.video.descOpen = !S.video.descOpen; render(false); },
+	"vd-popout": async () => {
+		const V = S.video, want = !V.popped, r = await vcall("video_popout", want);
+		if (r.ok === false) { toast(r.message || "Couldn't move the video"); return; }
+		V.popped = r.popped != null ? !!r.popped : want; _vdLast = "";
+		vdRedraw(); vdScheduleReport();
+	},
+	"vd-share": () => { const { st } = vdStreamFor(S.route.params || {}); const u = st.url || (st.video_id ? "https://www.youtube.com/watch?v=" + st.video_id : ""); if (u) { api().copy(u); toast("Link copied"); } },
+	"vd-chat-mode": async el => {
+		const V = S.video, on = el.dataset.on === "1";
+		if ((S.settings.chat_livetl !== false) === on) return;
+		const r = await vcall("set_chat_livetl", on);
+		if (r.ok === false) { toast(r.message || "Couldn't change the chat"); return; }
+		S.settings.chat_livetl = on; if (S.draft) S.draft.chat_livetl = on;
+		V.chatHint = r.restart ? "Restart the app to switch HyperChat / LiveTL in the chat." : "";
+		const { sess, st } = vdStreamFor(S.route.params || {});
+		vdLoadChat(sess, st, true);                 // asks again -> the frame reloads with the new chat
+		vdRedraw();
+	},
 	"vd-chat": () => { const { st } = vdStreamFor(S.route.params || {}); vcall("open_chat", st); },
 	"vd-yt": () => { const { st } = vdStreamFor(S.route.params || {}); const u = st.url || (st.video_id ? "https://www.youtube.com/watch?v=" + st.video_id : ""); if (u) vcall("open_url", u); },
 	"vd-like": async () => {
@@ -542,7 +632,7 @@ Object.assign(ACTIONS, {
 	},
 	"vd-mini": () => vdGoBackFromPage(),
 	"vd-return": el => { const sid = el.dataset.session || S.video.sid; go("video", sid ? { sid } : {}); },
-	"vd-close": async () => { const id = S.video.sid; S.video.fs = false; await vcall("video_close"); if (id) { delete S.sessions[id]; } S.video.sid = null; _vdLast = ""; updateChrome(); if (S.route.name === "video") vdRedraw(); else vdScheduleReport(); },
+	"vd-close": async () => { const id = S.video.sid; S.video.fs = false; await vcall("video_close"); if (id) { delete S.sessions[id]; } S.video.sid = null; S.video.popped = false; _vdLast = ""; updateChrome(); if (S.route.name === "video") vdRedraw(); else vdScheduleReport(); },
 	"vd-retry": async el => { await ACTIONS["vd-replay"](el); },
 	// the fallback when the in-app player can't be used: the old separate mpv window
 	"vd-window": async () => { const { st } = vdStreamFor(S.route.params || {}); if (st && (st.key || st.video_id)) { await vcall("video_close"); await vcall("launch", st, null, null, false); } },
@@ -578,23 +668,39 @@ if (typeof document !== "undefined" && document.addEventListener) {
 		}
 	});
 }
-
-/* ---------------------------------------------------------------- Settings > Player: where videos open */
-let _vdLayoutDone = false;
-settingsPart((html, p) => {
-	if (!_vdLayoutDone && typeof SETTINGS_LAYOUT !== "undefined") {            // place the rows in the Player tab's first section
-		_vdLayoutDone = true;
-		try { const sec = SETTINGS_LAYOUT.find(t => t[0] === "player")[2][0][1]; sec.push("Videos in the app", "Live streams in the app"); } catch (e) { /* layout changed: rows land at the end */ }
-	}
-	if (p.tab === "player") {
-		const d = S.draft || {}, had = "video_in_app" in d;
-		if (!had) d.video_in_app = true;                   // on unless turned off
-		const a = chk("video_in_app", "Open videos and past streams in the app");
-		if (!had) delete d.video_in_app;
-		html += `<fieldset><legend>In-app video page</legend>
-			${row("fa-window-maximize", "Videos in the app", "Videos and past streams play on a page inside the app (comments, likes, more from the talent). Off: they open in the separate player window as before.", a)}
-			${row("fa-podcast", "Live streams in the app", "Also play live streams on that page. Off (default): live streams keep the separate window with the chat docked to it.", chk("live_in_app", "Open live streams in the app too"))}
-		</fieldset>`;
-	}
-	return html;
+// the slim nav's search icon (2.9.0): open the full nav with the search box; it slims again when you leave it empty
+document.addEventListener("click", e => {
+	const ico = e.target && e.target.closest && e.target.closest(".main-menu .search-ico");
+	if (!ico || !document.body.classList.contains("watch-slim") || document.body.classList.contains("slim-search")) return;
+	e.preventDefault(); e.stopPropagation();
+	document.body.classList.add("slim-search");
+	const inp = document.getElementById("search-input");
+	if (inp) setTimeout(() => inp.focus(), 0);
+}, true);
+document.addEventListener("focusout", e => {
+	const bar = e.target && e.target.closest && e.target.closest(".main-menu .search-bar");
+	if (!bar || !document.body.classList.contains("slim-search")) return;
+	setTimeout(() => {          // still in the search bar (its buttons) or its dropdown, or something typed: stay open
+		const inp = document.getElementById("search-input"), dd = document.getElementById("search-dropdown"), a = document.activeElement;
+		if ((inp && inp.value) || bar.contains(a) || (dd && dd.contains(a))) return;
+		document.body.classList.remove("slim-search");
+	}, 150);
 });
+// a click outside the nav closes the opened search (when nothing is typed) - it can't get stuck open
+document.addEventListener("mousedown", e => {
+	if (!document.body.classList.contains("slim-search") || (e.target.closest && e.target.closest(".main-menu"))) return;
+	const inp = document.getElementById("search-input");
+	if (!(inp && inp.value)) document.body.classList.remove("slim-search");
+}, true);
+// Settings > Chat > LiveTL: switched right away, like the watch page's HyperChat | YouTube switch; the chat column reloads
+{
+	const _toggle = ACTIONS["toggle-setting"];
+	ACTIONS["toggle-setting"] = (el, e) => {
+		const r = _toggle(el, e);
+		if (el && el.dataset && el.dataset.key === "chat_livetl") {
+			const on = !!S.draft.chat_livetl;
+			Promise.resolve(vcall("set_chat_livetl", on)).then(() => { S.settings.chat_livetl = on; if (S.video) S.video.chat = null; }).catch(() => {});
+		}
+		return r;
+	};
+}

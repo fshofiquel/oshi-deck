@@ -190,6 +190,7 @@ step(function()
 	mp.commandv("script-message", "oshi-osc-test-click", tostring(g.x0 + 40), tostring(g.first_y + g.rowh * 1.5))
 end, 0.3)
 step(function() check("menu_speed_pick", near(P("speed"), 0.25, 0.001), P("speed")); mp.set_property_number("speed", 1) end, 0.2)
+step(function() mp.commandv("script-message", "oshi-osc-test-noclip") end, 0.1)
 -- right-click: our own menu at the cursor (2.8.5), not mpv's
 step(function()
 	mp.commandv("script-message-to", "oshi_osc", "oshi-osc-state", '{"url":"https://www.youtube.com/watch?v=abc"}')
@@ -226,6 +227,30 @@ step(function()
 	mp.commandv("script-message", "oshi-osc-dump")
 end, 0.3)
 step(function() check("rclick_again_closes", D.menu == nil, tostring(D.menu)) end, 0.1)
+-- right-click "Pop out" (2.9.0): after "Mini player", sends popout:toggle; labelled "Back into the app" while popped
+step(function()
+	mp.commandv("script-message", "oshi-osc-test-rclick", "300", "200")
+	mp.commandv("script-message", "oshi-osc-dump")
+end, 0.3)
+step(function()
+	local lab = D.menu_labels or {}
+	check("rclick_popout_item", lab[9] == "Mini player" and lab[10] == "Pop out", tostring(lab[9]) .. "/" .. tostring(lab[10]))
+	local g = D.menu_geom
+	-- row 10 = Pop out
+	mp.commandv("script-message", "oshi-osc-test-click", tostring(g.x0 + 40), tostring(g.first_y + g.rowh * 9.5))
+end, 0.3)
+step(function()
+	check("rclick_popout_sends", last() == "popout:toggle", last())
+	mp.commandv("script-message-to", "oshi_osc", "oshi-osc-state", '{"popped":true}')
+	mp.commandv("script-message", "oshi-osc-test-rclick", "300", "200")
+	mp.commandv("script-message", "oshi-osc-dump")
+end, 0.3)
+step(function()
+	local lab = D.menu_labels or {}
+	check("rclick_popout_back_label", lab[10] == "Back into the app", tostring(lab[10]))
+	mp.commandv("script-message-to", "oshi_osc", "oshi-osc-state", '{"popped":false}')
+	mp.commandv("script-message", "oshi-osc-test-rclick", "300", "200")       -- closes it
+end, 0.3)
 -- Copy URL at current time: t= rebuilt (even when it was the first parameter)
 step(function()
 	mp.commandv("script-message-to", "oshi_osc", "oshi-osc-state", '{"url":"https://www.youtube.com/watch?t=30&v=abc"}')
@@ -240,7 +265,8 @@ step(function()
 	-- row 7 = Copy URL at current time
 	mp.commandv("script-message", "oshi-osc-test-click", tostring(g.x0 + 40), tostring(g.first_y + g.rowh * 6.5))
 end, 0.3)
-step(function() local c = mp.get_property("clipboard/text") or ""; check("copy_url_at_time", c == "https://www.youtube.com/watch?v=abc&t=42s", c) end, 0.2)
+step(function() mp.commandv("script-message", "oshi-osc-dump") end, 0.2)
+step(function() local c = D.last_copy or ""; check("copy_url_at_time", c == "https://www.youtube.com/watch?v=abc&t=42s", c) end, 0.1)
 -- clip menu: A-B loop runs ab-loop
 step(function()
 	local b = D.buttons.gear

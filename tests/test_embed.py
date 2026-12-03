@@ -207,7 +207,7 @@ for cls in (player.VodSession, streaming.Session):       # no threads, no proces
     cls.abort = lambda self: setattr(self, "_aborted", True)
 
 events = []
-mgr = streaming.StreamManager(Settings(quality="best"), events.append, lambda *a, **k: None, lambda s: None,
+mgr = streaming.StreamManager(Settings(quality="best", player_path="C:/fake/mpv.exe"), events.append, lambda *a, **k: None, lambda s: None,
                               lambda: None, None, FakeProgress())
 p, h = make()
 mgr.panel = p
@@ -232,22 +232,32 @@ check(mgr.launch(vid("b"))["id"] == d2["id"], "the same video again reuses its s
 dc = mgr.launch(vid("c"), embed=False)
 check(dc["embed"] is False and mgr.sessions[dc["id"]].wid is None, "embed=False: a normal window")
 check(d2["id"] in mgr.sessions, "...and it doesn't close the embedded one")
-dl = mgr.launch(live)
-check(dl["embed"] is False and mgr.sessions[dl["id"]].extra_player_args is None, "live: not embedded by default (live_in_app off)")
-mgr.settings.update({"live_in_app": True})
+mgr.settings.update({"live_in_app": False})
 dl2 = mgr.launch(dict(live, key="youtube:L2"))
 sl2 = mgr.sessions[dl2["id"]]
-check(dl2["embed"] is True and "--wid=4242" in sl2.extra_player_args and "--osc=no" in sl2.extra_player_args,
-      f"live with live_in_app: embedded via extra_player_args ({sl2.extra_player_args})")
+check(dl2["embed"] is True and "--wid=4242" in sl2.extra_player_args and "--osc=no" in sl2.extra_player_args
+      and "--wid=" in sl2.extra_player_args,
+      f"2.9.0: live embeds by default, even with live_in_app off ({sl2.extra_player_args})")
 check(d2["id"] not in mgr.sessions, "...and it replaced the embedded video")
 cmd = streaming.build_command(Settings(player_args="--x"), "https://x", "best", sl2.extra_player_args, True)
 check("--player-args" in cmd and "--wid=4242" in cmd[cmd.index("--player-args") + 1], "streamlink gets --wid inside --player-args")
 
-dt = mgr.launch({"key": "twitch:x", "provider": "twitch", "status": "video", "url": "https://twitch.tv/videos/1", "channel": "x"})
-check(dt["embed"] is False, "Twitch never embeds")
+dt = mgr.launch({"key": "twitch:x", "provider": "twitch", "status": "live", "url": "https://twitch.tv/x", "channel": "x",
+                 "handle": "x"})
+check(dt["embed"] is True and "--wid=4242" in mgr.sessions[dt["id"]].extra_player_args, "Twitch live embeds (Streamlink + --wid)")
+check(dl2["id"] not in mgr.sessions, "...replacing the embedded live stream")
 mgr.settings.update({"video_in_app": False})
-check(mgr.launch(vid("d"))["embed"] is False, "video_in_app off -> separate window")
+check(mgr.launch(vid("d"))["embed"] is True, "video_in_app off is ignored now: still in the app")
 mgr.settings.update({"video_in_app": True})
+dx = mgr.launch({"key": "x:1", "provider": "x", "status": "live", "url": "https://x.com/i/spaces/1", "channel": "s"})
+check(dx["embed"] is False, "other platforms (X Spaces) keep their own window")
+mgr.settings.update({"player_path": "C:/fake/vlc.exe"})
+dv = mgr.launch(dict(live, key="youtube:L3"))
+check(dv["embed"] is False and mgr.sessions[dv["id"]].extra_player_args is None, "live with a non-mpv player -> separate window")
+check(mgr.launch(vid("g"))["embed"] is True, "...a video still embeds (VodSession always uses mpv)")
+mgr.settings.update({"player_path": "C:/fake/mpv.exe"})
+dcol = mgr.launch(dict(live, key="youtube:C1"), embed=False)
+check(dcol["embed"] is False, "multi-stream (collab passes embed=False): separate window")
 mgr.panel = None
 check(mgr.launch(vid("e"))["embed"] is False, "no panel -> falls back to a separate window")
 mgr.panel = p
@@ -489,6 +499,199 @@ m3.player_message(qs, ["oshideck", "quality", "720p60"])        # double click w
 fin = threading.Event()
 m3._queue_send(fin.set)
 check(fin.wait(3) and qs.calls == ["720p60"], f"a quality double click restarts once ({qs.calls})")
+
+# ---- 2.9.0: pop-out (the panel moves into its own window and back), with a fake host
+class PopHost(FakeHost):
+    def __init__(self):
+        super().__init__()
+        self.made, self.closer, self.geo = 0, None, {"x": 10, "y": 20, "w": 500, "h": 280}
+
+    def make_popout(self, form, saved, on_close):
+        self.made += 1
+        self.saved_seen, self.closer = saved, on_close
+        return "POPOUT"
+
+    def move_panel(self, panel, target, popped):
+        self.calls.append(("move", target, bool(popped)))
+
+    def show_popout(self, pf, visible):
+        self.calls.append(("popout-window", bool(visible)))
+
+    def popout_geometry(self, pf):
+        return dict(self.geo)
+
+
+pst = Settings(popout_window={"x": 1, "y": 2, "w": 300, "h": 200})
+FORM = object()
+pp, ph = embed.VideoPanel(lambda: FORM, None, host=PopHost(), min_interval=0, settings=pst), None
+ph = pp._host
+check(pp.popout(True) is False and not pp.is_popped(), "pop-out before the panel exists: nothing")
+pp.hwnd()
+pp.show(10, 10, 320, 180, 1)
+pp.wait_idle()
+ph.calls.clear()
+check(pp.popout(True) is True and pp.is_popped(), "popout(True) -> popped")
+check(ph.calls == [("move", "POPOUT", True), ("popout-window", True)] and ph.made == 1
+      and ph.saved_seen == {"x": 1, "y": 2, "w": 300, "h": 200}, f"...panel moved into the pop-out window (saved geometry used): {ph.calls}")
+ph.calls.clear()
+pp.show(50, 60, 640, 360, 1)
+pp.hide()
+pp.show(5, 6, 400, 225, 1)
+pp.wait_idle()
+check(ph.calls == [], f"page rect / hide while popped: the panel isn't touched ({ph.calls})")
+check(pp.fullscreen(True) is False and not pp.is_full(), "fullscreen while popped: refused")
+check(pp.popout(True) is True and ph.made == 1 and ph.calls == [], "popout(True) twice: no second move / window")
+ph.calls.clear()
+check(pp.popout(False) is False and not pp.is_popped(), "popout(False) -> back in")
+pp.wait_idle()
+check(ph.calls[:3] == [("move", FORM, False), ("visible", False), ("popout-window", False)]
+      and ("bounds", 5, 6, 400, 225) in ph.calls and ph.calls[-1] == ("visible", True),
+      f"...moved back into the form, pop-out hidden, the page's last rect applies again: {ph.calls}")
+time.sleep(0.1)                                         # the geometry is saved on its own thread
+check(pst.data.get("popout_window") == ph.geo, f"the pop-out's size / position is remembered: {pst.data.get('popout_window')}")
+# fullscreen -> pop out: leaves fullscreen
+pp.fullscreen(True)
+pp.wait_idle()
+pp.popout(True)
+check(not pp.is_full(), "popping out from fullscreen leaves fullscreen")
+# closing the pop-out window = back in (not stop); the callback runs on another thread, outside the locks
+cb = {}
+done = threading.Event()
+
+
+def popped_in():
+    cb["popped"] = pp.is_popped()
+    got_lock = pp._lock.acquire(blocking=False)
+    if got_lock:
+        pp._lock.release()
+    cb["free"] = got_lock and pp._pop_lock.acquire(blocking=False)
+    if cb["free"]:
+        pp._pop_lock.release()
+    cb["thread"] = threading.current_thread().name
+    done.set()
+
+
+pp.on_popped_in = popped_in
+ph.calls.clear()
+ph.closer()                                             # the window's close button (on the UI thread)
+check(done.wait(2) and cb["popped"] is False, f"closing the pop-out window pops back in: {cb}")
+check(cb.get("free") is True and cb.get("thread") != threading.current_thread().name, "...the callback runs outside every lock, on its own thread")
+check(("move", FORM, False) in ph.calls and ph.made == 1, "...and the window is reused next time (made once)")
+done.clear()
+ph.closer()                                             # a late second close: already in, no callback
+check(not done.wait(0.2), "a close while already back in: nothing")
+# a UI-thread rect queued before the move is dropped (no un-docking of the popped panel)
+pp.popout(True)
+ph.calls.clear()
+pp._apply(("rect", 1, 2, 3, 4))
+check(ph.calls == [], f"a rect that was already on its way is dropped while popped: {ph.calls}")
+pp.popout(False)
+
+# popout_bounds
+check(embed.popout_bounds(None, [(0, 0, 1920, 1040)]) == (1920 - 480 - 16, 1040 - 270 - 16, 480, 270), "default: 480x270 bottom-right")
+check(embed.popout_bounds(None, [(0, 0, 1920, 1040)], 1.5) == (1920 - 720 - 24, 1040 - 405 - 24, 720, 405), "default scaled with the screen (150 %)")
+check(embed.popout_bounds({"x": 100, "y": 100, "w": 640, "h": 360}, [(0, 0, 1920, 1040)]) == (100, 100, 640, 360), "saved geometry on screen: used")
+check(embed.popout_bounds({"x": 5000, "y": 100, "w": 640, "h": 360}, [(0, 0, 1920, 1040)])[0] == 1920 - 480 - 16, "saved geometry off every screen: default")
+check(embed.popout_bounds({"x": 2000, "y": 100, "w": 640, "h": 360}, [(0, 0, 1920, 1040), (1920, 0, 1920, 1040)]) == (2000, 100, 640, 360), "saved on the 2nd screen: used")
+check(embed.popout_bounds({"x": 1, "y": 1, "w": 10, "h": 10}, [(0, 0, 1920, 1040)])[2] == 480, "too small: default")
+check(embed.popout_bounds({"x": "a"}, [])[2:] == (480, 270), "garbage + no screens: default, no error")
+
+# ---- StreamManager: the overlay's "popout", the page's API, closing the window, the session ending
+sent.clear()
+pevs = []
+mgr4 = streaming.StreamManager(Settings(quality="best", player_path="C:/fake/mpv.exe"), lambda d: None,
+                               lambda *a, **k: None, lambda s: None, lambda: None, None, FakeProgress())
+mgr4._async = lambda fn: fn()
+mgr4._claim_start = lambda fn: None
+mgr4.emit = lambda name, data: pevs.append((name, data))
+p4 = embed.VideoPanel(lambda: FORM, None, host=PopHost(), min_interval=0, settings=Settings())
+p4.on_popped_in = mgr4.popout_closed
+mgr4.panel = p4
+check(mgr4.set_popout(True) is False, "set_popout with nothing playing in the app: stays in")
+s4 = mgr4.sessions[mgr4.launch(vid("p"))["id"]]
+p4.show(0, 0, 320, 180)
+p4.wait_idle()
+sent.clear()
+mgr4.player_message(s4, ["oshideck", "popout", "toggle"])
+check(p4.is_popped() and pevs == [("player-action", {"sid": s4.id, "action": "popout", "on": True})], f"overlay popout:toggle -> popped + page event: {pevs}")
+check(any(c[3] == "oshi-osc-state" and json.loads(c[4]) == {"popped": True} for c in sent), f"...the overlay learns popped=true: {sent}")
+pevs.clear()
+mgr4.player_message(s4, ["oshideck", "popout", "toggle"])
+check(not p4.is_popped() and pevs == [("player-action", {"sid": s4.id, "action": "popout", "on": False})], "toggle again -> back in")
+pevs.clear()
+mgr4.player_message(s4, ["oshideck", "popout", "off"])
+check(not p4.is_popped() and pevs[-1][1]["on"] is False, "popout off while in: stays in")
+pevs.clear()
+mgr4.set_fullscreen(True)
+mgr4.player_message(s4, ["oshideck", "popout", "on"])
+check(p4.is_popped() and not p4.is_full() and pevs == [("player-action", {"sid": s4.id, "action": "fullscreen", "on": False}),
+      ("player-action", {"sid": s4.id, "action": "popout", "on": True})], f"popout from fullscreen: fullscreen off first: {pevs}")
+sent.clear()
+mgr4.player_ready(s4)
+check(json.loads(sent[0][4]).get("popped") is True, "the setup tells a (re)started overlay it's popped")
+pevs.clear()
+done4 = threading.Event()
+orig_closed = mgr4.popout_closed
+p4.on_popped_in = lambda: (orig_closed(), done4.set())
+p4._host.closer()
+check(done4.wait(2) and not p4.is_popped() and pevs == [("player-action", {"sid": s4.id, "action": "popout", "on": False})],
+      f"closing the pop-out window -> back in + page event: {pevs}")
+mgr4.set_popout(True)
+s5 = mgr4.sessions[mgr4.launch(vid("q"))["id"]]
+check(p4.is_popped() and s4.id not in mgr4.sessions, "a new in-app video while popped out: plays in the pop-out (no pop-in)")
+pevs.clear()
+mgr4.close(s5.id)
+check(not p4.is_popped() and pevs == [("player-action", {"sid": s5.id, "action": "popout", "on": False})],
+      f"the in-app session closed while popped out -> back in + event: {pevs}")
+
+# ---- the taskbar hook / actions
+seen_states = []
+mgr4.on_player = seen_states.append
+s6 = mgr4.sessions[mgr4.launch(vid("r"))["id"]]
+s6.state, s6.ipc = "watching", True
+mgr4.changed(s6)
+check(seen_states[-1] == {"sid": s6.id, "paused": False, "vod": True}, f"player state -> taskbar: {seen_states[-1:]}")
+n = len(seen_states)
+mgr4.player_changed(s6)
+check(len(seen_states) == n, "unchanged state: not sent again")
+s6.paused = True
+mgr4.player_changed(s6)
+check(seen_states[-1]["paused"] is True, "pause -> the taskbar's icon follows")
+sent.clear()
+check(mgr4.taskbar_action("playpause") and sent[-1][1:] == ("cycle", "pause"), f"play-pause -> cycle pause: {sent[-1:]}")
+mgr4.taskbar_action("back")
+mgr4.taskbar_action("forward")
+check([c[1:] for c in sent[-2:]] == [("seek", -10, "relative"), ("seek", 10, "relative")], f"back / forward -> seek -10 / +10: {sent[-2:]}")
+mgr4.close(s6.id)
+check(seen_states[-1] is None and mgr4.taskbar_action("playpause") is False, "nothing in the app -> buttons hidden, clicks do nothing")
+sl = mgr4.sessions[mgr4.launch(live)["id"]]
+sl.state, sl.ipc = "watching", True
+mgr4.changed(sl)
+sent.clear()
+check(seen_states[-1]["vod"] is False and mgr4.taskbar_action("back") is False and not sent, "live: no seeking from the taskbar")
+_real_mc = embed.media_controls_ok
+embed.media_controls_ok = lambda p: p == "new-mpv"
+check("--media-controls=yes" in embed.mpv_args(1, mpv_path="new-mpv"), "embedded mpv 0.38+ registers with Windows' media controls")
+check("--media-controls=yes" not in embed.mpv_args(1, mpv_path="old-mpv") and "--media-controls=yes" not in embed.mpv_args(1),
+      "an older / unknown mpv doesn't get the flag (it would refuse to start)")
+embed.media_controls_ok = _real_mc
+check(embed.media_controls_ok(None) is False and embed.media_controls_ok("C:/no-such-folder/mpv.exe") is False, "version check: no mpv -> no flag")
+
+# ---- chat iframe URLs
+cu = embed.chat_embed_url
+check(cu(live, "127.0.0.1") == "https://www.youtube.com/live_chat?v=L&dark_theme=1&embed_domain=127.0.0.1", "YouTube live chat")
+check(cu(vid("abc"), "127.0.0.1:8123") == "https://www.youtube.com/live_chat_replay?v=abc&dark_theme=1&embed_domain=127.0.0.1", "VOD: chat replay, port dropped")
+check(cu({"provider": "youtube", "status": "upcoming", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}, "localhost")
+      == "https://www.youtube.com/live_chat?v=dQw4w9WgXcQ&dark_theme=1&embed_domain=localhost", "id from the URL (waiting room chat)")
+check(cu({"provider": "twitch", "status": "live", "handle": "SomeOne"}, "http://127.0.0.1:9000/index.html")
+      == "https://www.twitch.tv/embed/someone/chat?parent=127.0.0.1&darkpopout", "Twitch: login from the handle, host from a URL")
+check(cu({"provider": "twitch", "status": "live", "url": "https://www.twitch.tv/abc_1"}, "127.0.0.1")
+      == "https://www.twitch.tv/embed/abc_1/chat?parent=127.0.0.1&darkpopout", "Twitch: login from the URL")
+check(cu({"provider": "twitch", "status": "video", "handle": "x"}, "h") is None, "Twitch VOD: no chat")
+check(cu({"provider": "youtube", "status": "live", "url": "https://www.youtube.com/@x/live"}, "h") is None, "no video id: no chat")
+check(cu({"provider": "x", "status": "live"}, "h") is None and cu(None, "h") is None, "other platforms / nothing: no chat")
+check(cu({"provider": "youtube", "video_id": "a&b=c"}, "h") is None, "a strange id isn't put into the URL")
+check(cu(live, "").endswith("embed_domain=127.0.0.1") and cu(live, "[::1]:80").endswith("embed_domain=%3A%3A1"), "empty host -> 127.0.0.1; IPv6 port stripped, host escaped")
 
 print("ALL OK" if ok else "SOME FAILED")
 sys.exit(0 if ok else 1)

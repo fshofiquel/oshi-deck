@@ -149,7 +149,7 @@ function renderSettings(p) {
 			${row("fa-columns", "Dock to the player", "While a stream plays, the chat sits against the left side of the player window and follows it when you move or resize it. It hides while the player is minimized or fullscreen and closes with it. Drag its edge to change the width.",
 			chk("chat_docked", "Dock the chat to the left of the player"))}
 			${row("fa-thumb-tack", "Chat window", "", chk("chat_on_top", "Keep the chat window on top of other windows", "When not docked"))}
-			${row("fa-language", "LiveTL", `<a data-action="open-url" data-url="https://github.com/LiveTL/LiveTL">LiveTL</a> runs inside the chat window: translation filter (Open LiveTL, TL Popout, Embed TLs) and HyperChat, a much lighter replacement for YouTube's chat. Changing this needs an app restart.`,
+			${row("fa-language", "LiveTL", `<a data-action="open-url" data-url="https://github.com/LiveTL/LiveTL">LiveTL</a> runs inside the chat window: translation filter (Open LiveTL, TL Popout, Embed TLs) and HyperChat, a much lighter replacement for YouTube's chat. Switches right away (the watch page's chat has the same switch).`,
 			chk("chat_livetl", "Use LiveTL in the chat window") + `<div><button type="button" class="btn btn-default icon-and-text small" data-action="livetl-settings"><i class="fa fa-cog"></i>LiveTL settings</button><div class="result" id="livetl-result"></div></div>`)}
 			${row("fa-play-circle", "Launching", "", chk("chat_on_launch", "Open chat when launching a stream"))}
 		</fieldset>`;
