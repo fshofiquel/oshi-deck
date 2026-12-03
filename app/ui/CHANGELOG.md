@@ -4,6 +4,9 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.9.2 - 2026-12-03
+- **No chat switch on the watch page**: HyperChat / LiveTL is lighter than YouTube's own chat, so the page just uses your choice from Settings ("Use LiveTL in the chat window") or the setup wizard.
+
 ## 2.9.1 - 2026-12-03
 - **Picking the quality works on the watch page**: with "confirm quality before launch" on, a live stream sat on "Starting the player..." (the quality dialog was closed for the watch page). The quality buttons, "Make this my default" and Launch / Cancel now show inside the video area (Enter launches), and the old dialog no longer pops up over the watch page.
 - **The HyperChat | YouTube switch really switches right away** (it asked to restart the app): turning HyperChat / LiveTL on or off at start-up works again too.

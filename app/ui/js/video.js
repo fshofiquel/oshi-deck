@@ -322,17 +322,14 @@ function vdLoadChat(sess, st, force) {
 	vcall("chat_embed_url", st, vdChatHost()).then(r => { if (V.chat !== c) return; vdChatApply(c, r); vdRedraw(); });
 }
 function vdChatCol(sess, st, live) {
-	const V = S.video, c = V.chat, yt = (st.provider || "youtube") === "youtube";
-	const on = S.settings.chat_livetl !== false;
-	const sw = yt ? `<span class="vd-sw" role="group" aria-label="Chat style"><button type="button" class="vd-sw-b ${on ? "on" : ""}" data-action="vd-chat-mode" data-on="1" aria-pressed="${on}" title="HyperChat / LiveTL in the chat">HyperChat</button><button type="button" class="vd-sw-b ${on ? "" : "on"}" data-action="vd-chat-mode" data-on="0" aria-pressed="${!on}" title="Plain YouTube chat">YouTube</button></span>` : "";
+	const V = S.video, c = V.chat;
 	let body;
 	if (!sess || !c || c.state === "loading") body = `<div class="vd-chat-msg"><span class="spinner"></span></div>`;
 	else if (c.state === "none") body = `<div class="vd-chat-msg"><i class="fa fa-comment-o"></i><span>${live ? "This stream has no chat to show here." : "There is no chat replay for this video."}</span></div>`;
 	else body = `<div class="vd-chat-body" id="vd-chat-body" data-src="${esc(c.url)}" data-nonce="${c.nonce || 0}"></div>`;
 	return `<aside class="vd-chatcol" id="vd-chatcol" aria-label="${live ? "Live chat" : "Chat replay"}"><div class="vd-chat-in">
-		<div class="vd-chat-head"><b>${live ? "Live chat" : "Chat replay"}</b><span class="vd-grow"></span>${sw}
+		<div class="vd-chat-head"><b>${live ? "Live chat" : "Chat replay"}</b><span class="vd-grow"></span>
 			<button type="button" class="vd-chat-pop" data-action="vd-chat" title="Pop the chat out into its own window" aria-label="Pop the chat out"><i class="fa fa-external-link"></i></button></div>
-		${V.chatHint ? `<p class="vd-chat-hint"><i class="fa fa-info-circle"></i> ${esc(V.chatHint)}</p>` : ""}
 		<div class="vd-chat-wrap">${body}</div></div></aside>`;
 }
 function vdTabs(sess, st, tab, info) {
@@ -578,17 +575,6 @@ Object.assign(ACTIONS, {
 		vdRedraw(); vdScheduleReport();
 	},
 	"vd-share": () => { const { st } = vdStreamFor(S.route.params || {}); const u = st.url || (st.video_id ? "https://www.youtube.com/watch?v=" + st.video_id : ""); if (u) { api().copy(u); toast("Link copied"); } },
-	"vd-chat-mode": async el => {
-		const V = S.video, on = el.dataset.on === "1";
-		if ((S.settings.chat_livetl !== false) === on) return;
-		const r = await vcall("set_chat_livetl", on);
-		if (r.ok === false) { toast(r.message || "Couldn't change the chat"); return; }
-		S.settings.chat_livetl = on; if (S.draft) S.draft.chat_livetl = on;
-		V.chatHint = r.restart ? "Restart the app to switch HyperChat / LiveTL in the chat." : "";
-		const { sess, st } = vdStreamFor(S.route.params || {});
-		vdLoadChat(sess, st, true);                 // asks again -> the frame reloads with the new chat
-		vdRedraw();
-	},
 	"vd-chat": () => { const { st } = vdStreamFor(S.route.params || {}); vcall("open_chat", st); },
 	"vd-yt": () => { const { st } = vdStreamFor(S.route.params || {}); const u = st.url || (st.video_id ? "https://www.youtube.com/watch?v=" + st.video_id : ""); if (u) vcall("open_url", u); },
 	"vd-like": async () => {

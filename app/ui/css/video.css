@@ -7,9 +7,6 @@
 .vd-chatcol { position: relative; min-width: 0; min-height: 14rem; }
 .vd-chat-in { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--surf-2); border-radius: var(--r-lg); overflow: hidden; }
 .vd-chat-head { flex: none; display: flex; align-items: center; gap: var(--sp-2); height: 2.4rem; padding: 0 var(--sp-2) 0 var(--sp-3); border-bottom: 1px solid var(--border-0); color: #fff; font-size: var(--fs-sm); }
-.vd-sw { display: inline-flex; border-radius: var(--r-pill); background: var(--surf-3); padding: 2px; }
-.vd-sw-b { padding: .1rem .6rem; font: inherit; font-size: var(--fs-xs); color: var(--text-alt); background: transparent; border: 0; border-radius: var(--r-pill); cursor: pointer; }
-.vd-sw-b.on { background: var(--accent); color: #fff; font-weight: 700; }
 .vd-chat-pop { width: 1.8rem; height: 1.8rem; font: inherit; color: var(--text-alt); background: transparent; border: 0; border-radius: 50%; cursor: pointer; }
 .vd-chat-pop:hover { background: var(--hover-bg); color: #fff; }
 .vd-chat-hint { flex: none; margin: 0; padding: var(--sp-1) var(--sp-3); font-size: var(--fs-xs); color: var(--text-hint); background: var(--surf-3); }
