@@ -4,6 +4,11 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.8.5 - 2026-12-03
+- **Right-click on the in-app video opens the player's own menu** (instead of mpv's general menu from your mpv settings): Play / Pause, Loop, Playback speed, Quality, Subtitles, Copy video URL, Copy URL at current time, Open on YouTube, Mini player, Theater mode, Fullscreen, Clip, Screenshot, Stats for nerds. It opens at the cursor; right-click again or click elsewhere to close it.
+- **Fix: opening the chat for a video playing in the app** made a chat window flash up and disappear - the app tried to dock it to a player window that an in-app video doesn't have. It now opens as a normal chat window.
+- The setup wizard offers your YouTube subscriptions (and a backup) to bring in who you follow; the Livestream Monitor import is no longer shown.
+
 ## 2.8.4 - 2026-12-02
 - **The Talents page's wall of filter chips is folded**: the ~50 "Company > Group" chips sit behind a **Groups** button (click to open / close - remembered); All, Oshi only, the companies, languages and YouTube / Twitch stay in one short row. A group you picked stays visible while folded. Pages with only a few groups (e.g. Live) show them as before.
 - Company, group and platform logos aren't part of the source code any more (they're trademarks): without the image files the app shows the names, and platform icons from its icon font.

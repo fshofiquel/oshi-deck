@@ -170,7 +170,30 @@ local function toggle_captions()
 end
 
 local function close_menu() if S.menu then S.menu = nil; poke() end end
-local function open_menu() S.menu = { page = "root", scroll = 0, hover = nil }; poke() end
+-- page "root" = the gear's settings menu; "ctx" = the right-click menu at `at` (sub-pages go back to where they came from)
+local function open_menu(page, at)
+	S.menu = { page = page or "root", home = page or "root", at = at, scroll = 0, hover = nil }; poke()
+end
+
+local function copy_text(t, what)
+	if not t or t == "" then return end
+	mp.set_property("clipboard/text", t)
+	mp.osd_message(what .. " copied", 1.5)
+end
+local function url_at_time()
+	local u, pos = S.url or "", math.floor(S.pos or 0)
+	if u:find("youtube%.com") or u:find("youtu%.be") then
+		-- rebuilt from its parts: any old t= dropped wherever it was, ours added last
+		local base, query = u:match("^([^?#]*)%??([^#]*)")
+		local parts = {}
+		for kv in (query or ""):gmatch("[^&]+") do
+			if not kv:match("^t=") then parts[#parts + 1] = kv end
+		end
+		parts[#parts + 1] = "t=" .. pos .. "s"
+		return (base or u) .. "?" .. table.concat(parts, "&")
+	end
+	return u
+end
 
 local function menu_items()
 	local m = S.menu
@@ -181,6 +204,32 @@ local function menu_items()
 		items[2] = { label = "Playback speed", value = fmt_speed(S.speed) == "1" and "Normal" or fmt_speed(S.speed), go = "speed" }
 		if #S.qualities > 0 then items[#items + 1] = { label = "Quality", value = cur_quality_label(), go = "quality" } end
 		items[#items + 1] = { label = "Clip", go = "clip" }
+		return items
+	end
+	if m.page == "ctx" then
+		local function act(label, fn, extra)
+			local it = { label = label, fn = function() fn(); close_menu() end }
+			for k, v in pairs(extra or {}) do it[k] = v end
+			items[#items + 1] = it
+		end
+		local yt = (S.url or ""):find("youtu") ~= nil
+		act(S.pause and "Play" or "Pause", toggle_pause)
+		act("Loop", function() mp.set_property("loop-file", mp.get_property("loop-file") == "inf" and "no" or "inf") end,
+			{ checked = mp.get_property("loop-file") == "inf" })
+		items[#items + 1] = { label = "Playback speed", value = fmt_speed(S.speed) == "1" and "Normal" or fmt_speed(S.speed), go = "speed" }
+		if #S.qualities > 0 then items[#items + 1] = { label = "Quality", value = cur_quality_label(), go = "quality" } end
+		items[#items + 1] = { label = "Subtitles/CC", value = cur_sub_label(), go = "subs" }
+		if S.url then
+			act("Copy video URL", function() copy_text(S.url, "Video URL") end)
+			if not is_live() then act("Copy URL at current time", function() copy_text(url_at_time(), "URL at current time") end) end
+			act(yt and "Open on YouTube" or "Open in the browser", function() send("open") end)
+		end
+		act("Mini player", function() send("mini") end)
+		act("Theater mode", function() send("theater", "toggle") end, { checked = S.theater })
+		act("Fullscreen", function() send("fullscreen", "toggle") end, { checked = S.fullscreen })
+		items[#items + 1] = { label = "Clip", go = "clip" }
+		act("Screenshot", function() mp.commandv("screenshot", "video") end)
+		act("Stats for nerds", function() mp.commandv("script-binding", "stats/display-stats-toggle") end)
 		return items
 	end
 	local titles = { subs = "Subtitles/CC", speed = "Playback speed", quality = "Quality", clip = "Clip" }
@@ -210,7 +259,7 @@ end
 
 local function menu_geom()
 	local items = menu_items()
-	local g = U.menu_layout(S.w, S.h, S.scale, #items)
+	local g = U.menu_layout(S.w, S.h, S.scale, #items, S.menu.at)
 	local maxscroll = math.max(0, #items - g.rows)
 	S.menu.scroll = clamp(S.menu.scroll, 0, maxscroll)
 	return g, items
@@ -222,7 +271,7 @@ local function menu_click(x, y)
 	local row = math.floor((y - g.first_y) / g.rowh) + 1
 	local it = items[row + S.menu.scroll]
 	if row >= 1 and row <= g.rows and it then
-		if it.back then S.menu.page = "root"; S.menu.scroll = 0
+		if it.back then S.menu.page = S.menu.home or "root"; S.menu.scroll = 0
 		elseif it.go then S.menu.page = it.go; S.menu.scroll = 0
 		elseif it.fn then it.fn() end
 	end
@@ -235,7 +284,7 @@ local function press(id)
 	elseif id == "next" then send("next")
 	elseif id == "vol" then toggle_mute()
 	elseif id == "cc" then toggle_captions()
-	elseif id == "gear" then if S.menu then close_menu() else open_menu() end
+	elseif id == "gear" then if S.menu then close_menu() else open_menu("root") end
 	elseif id == "mini" then send("mini")
 	elseif id == "theater" then send("theater", "toggle")
 	elseif id == "fullscreen" then send("fullscreen", "toggle")
@@ -670,14 +719,24 @@ local function setup_keys()
 end
 
 -- mouse bindings: dropped while a uosc menu is open so uosc keeps the clicks / wheel (best effort)
+local function on_right(e)
+	if e and e.event ~= "down" then return end
+	send("focus")
+	if S.menu then close_menu(); return end
+	if S.idle then return end
+	-- the cursor's spot; the middle of the video if the mouse hasn't been seen yet
+	open_menu("ctx", { x = S.mx or (S.w or 1280) / 2, y = S.my or (S.h or 720) / 2 })
+end
 function S.bind_mouse()
 	mp.add_forced_key_binding("MBTN_LEFT", "oshi-click", on_click, { complex = true })
+	-- right-click: our menu instead of mpv's own (that one is built from the user's input.conf - Open Files, Pan & Scan...)
+	mp.add_forced_key_binding("MBTN_RIGHT", "oshi-rclick", on_right, { complex = true })
 	mp.add_forced_key_binding("MBTN_LEFT_DBL", "oshi-dbl", on_dbl, { complex = true })
 	mp.add_forced_key_binding("WHEEL_UP", "oshi-wheel-up", function() on_wheel(-1) end)
 	mp.add_forced_key_binding("WHEEL_DOWN", "oshi-wheel-down", function() on_wheel(1) end)
 end
 function S.unbind_mouse()
-	for _, n in ipairs({ "oshi-click", "oshi-dbl", "oshi-wheel-up", "oshi-wheel-down" }) do mp.remove_key_binding(n) end
+	for _, n in ipairs({ "oshi-click", "oshi-rclick", "oshi-dbl", "oshi-wheel-up", "oshi-wheel-down" }) do mp.remove_key_binding(n) end
 end
 mp.observe_property("user-data/uosc/menu/type", "native", function(_, v)
 	local open = type(v) == "string" and v ~= ""
@@ -691,6 +750,7 @@ local function apply_state(json)
 	local t = utils.parse_json(json or "")
 	if type(t) ~= "table" then msg.warn("bad json from the app"); return end
 	if t.title ~= nil then S.title = (t.title ~= "" and t.title) or nil end
+	if t.url ~= nil then S.url = (t.url ~= "" and t.url) or nil end
 	if type(t.qualities) == "table" then S.qualities = t.qualities end
 	if t.quality ~= nil then S.quality = t.quality end
 	if t.accent ~= nil then S.accent = U.ass_color(t.accent) end
@@ -750,6 +810,11 @@ mp.register_script_message("oshi-osc-test-click", function(x, y)
 	handle_down(x, y); handle_up()
 end)
 mp.register_script_message("oshi-osc-test-live", function(v) S.force_live = (v == "1"); dirty() end)
+mp.register_script_message("oshi-osc-test-rclick", function(x, y)
+	x, y = test_xy(x, y)
+	on_mouse_pos(nil, { x = x, y = y, hover = true })
+	on_right({ event = "down" })
+end)
 
 -- ---------------------------------------------------------------- observers
 mp.observe_property("osd-dimensions", "native", update_dims)

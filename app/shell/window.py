@@ -180,7 +180,9 @@ class WindowMixin:
         # dock it to the left of the stream's player when the stream is playing in one
         want_dock = self.settings.get("chat_docked", True) if docked is None else docked
         sess = self.streams.find(stream.get("key")) if want_dock else None
-        if sess is not None and not hasattr(sess, "player_pid"):
+        # only a player in its own window can have the chat docked: an in-app (embedded) mpv has no window of its own,
+        # so the dock waited for one that never came - the chat flashed up, sat off-screen and closed (2.8.5 fix)
+        if sess is not None and (not hasattr(sess, "player_pid") or getattr(sess, "embed", False)):
             sess = None
         size = self.settings.get("chat_window") or {}
         win = webview.create_window(

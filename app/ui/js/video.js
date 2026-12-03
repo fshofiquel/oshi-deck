@@ -443,6 +443,11 @@ function vdPlayerAction(d) {
 	if (d.action === "theater") { vdSetTheater(!V.theater); return "theater"; }
 	if (d.action === "mini") { if (S.route.name === "video") vdGoBackFromPage(); return "mini"; }
 	if (d.action === "fullscreen") { V.fs = !!d.on; _vdLast = ""; vdScheduleReport(); return "fullscreen"; }
+	if (d.action === "open") {                           // the right-click menu's "Open on YouTube"
+		const sess = S.sessions[d.sid || V.sid], url = sess && sess.stream && sess.stream.url;
+		if (url) api().open_url(url);
+		return "open";
+	}
 	return d.action === "next" ? "next" : "";          // next: nothing to play next yet
 }
 function vdSetTheater(on) {

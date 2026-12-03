@@ -110,6 +110,7 @@ def _defaults():
         "live_in_app": False,
         # a cookies.txt in your user folder is picked up by itself; otherwise set one in Settings
         "cookies_path": _first_existing(os.path.join(os.path.expanduser("~"), "cookies.txt")),
+        "lsm_import": False,          # hidden: show the Livestream Monitor import (wizard + Settings) - for setups that use it
         # monitoring / notifications
         "check_interval": 2,          # minutes
         "youtube_api_key": "",        # optional YouTube Data API v3 key: faster, cheaper live checks

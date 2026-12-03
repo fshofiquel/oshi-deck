@@ -266,8 +266,21 @@ end
 function U.in_rect(r, x, y) return r and x >= r.x0 and x <= r.x1 and y >= r.y0 and y <= r.y1 end
 
 -- Settings menu geometry for n rows
-function U.menu_layout(w, h, s, n)
+-- at = {x, y}: a right-click menu at the cursor (kept inside the video: opens left / up near the edges);
+-- without it the settings menu above the gear button
+function U.menu_layout(w, h, s, n, at)
 	local rowh, mw = 38 * s, 270 * s
+	if at then
+		local pad = 8 * s
+		local max_rows = math.max(3, math.floor((h - 2 * pad - 16 * s) / rowh))
+		local rows = math.min(n, max_rows)
+		local ph = rows * rowh + 16 * s
+		local x0 = at.x
+		if x0 + mw > w - pad then x0 = math.max(pad, at.x - mw) end
+		local y0 = at.y
+		if y0 + ph > h - pad then y0 = math.max(pad, h - pad - ph) end
+		return { x0 = x0, x1 = x0 + mw, y0 = y0, y1 = y0 + ph, rowh = rowh, rows = rows, max_rows = max_rows, first_y = y0 + 8 * s }
+	end
 	local bottom = h - 62 * s - 22 * s
 	local max_rows = math.max(3, math.floor((bottom - 32 * s) / rowh))
 	local rows = math.min(n, max_rows)

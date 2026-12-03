@@ -89,9 +89,9 @@ function wizBody(step) {
 		<div class="wiz-import">
 			<div><b><i class="fa fa-youtube-play"></i> Your YouTube subscriptions</b><p class="hint">${S.signedIn ? "Uses your YouTube sign-in." : "Needs the YouTube sign-in or cookies.txt from the Accounts step - go Back to set it up."}</p>
 				<button type="button" class="btn btn-primary icon-and-text small" data-action="wiz-import-subs"><i class="fa fa-download"></i>Import subscriptions</button><div class="result" id="subs-result"></div></div>
-			<div><b><i class="fa fa-download"></i> A Livestream Monitor file</b><p class="hint">Your <code>livestreams.json</code> (YouTube and Twitch).</p>
+			${S.settings.lsm_import ? `			<div><b><i class="fa fa-download"></i> A Livestream Monitor file</b><p class="hint">Your <code>livestreams.json</code> (YouTube and Twitch).</p>
 				<div class="input-group"><input type="text" id="lsm-path" value="${esc(S.lsmFile)}" placeholder="livestreams.json"><button type="button" class="btn btn-default" data-action="browse-lsm" title="Browse"><i class="fa fa-folder-open"></i></button></div>
-				<button type="button" class="btn btn-primary icon-and-text small" data-action="wiz-import-lsm"><i class="fa fa-download"></i>Import</button><div class="result" id="lsm-result"></div></div>
+				<button type="button" class="btn btn-primary icon-and-text small" data-action="wiz-import-lsm"><i class="fa fa-download"></i>Import</button><div class="result" id="lsm-result"></div></div>` : ""}
 			<div><b><i class="fa fa-undo"></i> A backup</b><p class="hint">Restores follows and settings from a backup file and restarts the app.</p>
 				<button type="button" class="btn btn-default icon-and-text small" data-action="wiz-restore"><i class="fa fa-undo"></i>Restore from a backup</button></div>
 		</div>`;

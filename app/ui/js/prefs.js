@@ -182,7 +182,7 @@ function renderSettings(p) {
 				: `<div class="hint">No blocked channels.</div>`)}
 		</fieldset>
 		<fieldset><legend>Import</legend>
-			${row("fa-download", "Livestream Monitor", "Import channels from a <a data-action=\"open-url\" data-url=\"https://github.com/laurencee/Livestream.Monitor\">Livestream Monitor</a> <code>livestreams.json</code> file (YouTube and Twitch). Channels you already follow are skipped.",
+			${!S.settings.lsm_import ? "" : row("fa-download", "Livestream Monitor", "Import channels from a <a data-action=\"open-url\" data-url=\"https://github.com/laurencee/Livestream.Monitor\">Livestream Monitor</a> <code>livestreams.json</code> file (YouTube and Twitch). Channels you already follow are skipped.",
 			`<div class="input-group"><input type="text" id="lsm-path" value="${esc(S.lsmFile)}" placeholder="livestreams.json"><button type="button" class="btn btn-default" data-action="browse-lsm" title="Browse"><i class="fa fa-folder-open"></i></button></div>
 			<div><button type="button" class="btn btn-primary icon-and-text small" data-action="import-lsm"><i class="fa fa-download"></i>Import</button><div class="result" id="lsm-result"></div></div>`)}
 			${row("fa-youtube-play", "YouTube subscriptions", "Import the channels your YouTube account is subscribed to. Uses the <code>cookies.txt</code> set in Settings > Streaming (must be signed in).",

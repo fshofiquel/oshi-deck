@@ -839,7 +839,11 @@ code += `
 		ok("wizard: Accounts shows the sign-in, cookies.txt and key rows", rowOf("accounts", ["YouTube sign-in", "cookies.txt", "YouTube API key", "DeepL key", "X sign-in"]));
 		ok("wizard: Notifications / Look / Extras / Backups show their Settings rows", rowOf("notifications", ["Notifications", "While in full screen"]) && rowOf("look", ["Background", "Accent color", "Card size"]) && rowOf("extras", ["Ad blocking", "LiveTL"]) && rowOf("backups", ["Backup folder", "Backups"]));
 		ok("wizard: the Look step has a preview", stepHtml(6).includes('id="wiz-pv"'));
-		ok("wizard: the import step reuses the import / restore actions", stepHtml(3).includes('id="lsm-path"') && stepHtml(3).includes('data-action="wiz-import-subs"') && stepHtml(3).includes('data-action="wiz-restore"'));
+		ok("wizard: the import step offers YouTube subscriptions + a backup, no Livestream Monitor by default", !stepHtml(3).includes('id="lsm-path"') && stepHtml(3).includes('data-action="wiz-import-subs"') && stepHtml(3).includes('data-action="wiz-restore"'));
+		S.settings.lsm_import = true;
+		ok("wizard + Settings: the Livestream Monitor import only with the hidden lsm_import setting", stepHtml(3).includes('id="lsm-path"') && (S.route = { name: "settings", params: { tab: "channels" } }, drawPage("settings", { tab: "channels" }).includes('data-action="import-lsm"')));
+		S.settings.lsm_import = false;
+		ok("Settings: no Livestream Monitor import without it", !drawPage("settings", { tab: "channels" }).includes('data-action="import-lsm"'));
 		ok("wizard: the oshi step lists the follows with stars", stepHtml(4).includes('data-action="oshi-set"'));
 		ok("wizard: oshi step is skipped with no follows (both ways)", (S.follows = [], wizNext(3, 1) === 5 && wizNext(5, -1) === 3) && (S.follows = saveF, wizNext(3, 1) === 4 && wizNext(5, -1) === 4));
 		ok("wizard: Done shows a summary", /followed channel/.test(end) && end.includes("Backups:") && end.includes("Finish takes you"));

@@ -677,7 +677,7 @@ class StreamManager:
                 or sess.stream.get("title") or "",
                 "qualities": [{"id": q["id"], "label": q["label"]} for q in QUALITIES],
                 "quality": normalize_quality(sess.quality), "accent": OSC_ACCENT_RED if red else OSC_ACCENT,
-                "theater": bool(getattr(sess, "theater", False)),
+                "theater": bool(getattr(sess, "theater", False)), "url": sess.stream.get("url") or "",
                 "fullscreen": bool(self.panel and self.panel.is_full()), "has_next": False}
 
     def _osc_send(self, sess, name, data):
@@ -774,7 +774,7 @@ class StreamManager:
                 self.set_fullscreen(False)
                 self.emit("player-action", {"sid": sess.id, "action": "fullscreen", "on": False})
             self.emit("player-action", {"sid": sess.id, "action": "mini"})
-        elif action in ("theater", "next"):
+        elif action in ("theater", "next", "open"):         # open = the right-click menu's "Open on YouTube"
             self.emit("player-action", {"sid": sess.id, "action": action})
         elif action == "quality" and arg in QUALITY_BY_ID and arg != normalize_quality(sess.quality)                 and arg != getattr(sess, "_quality_asked", None):
             # the restart (kills mpv, starts it again at the current position, same panel) is slow: not on this thread;
