@@ -657,11 +657,12 @@ class StreamManager:
         q.put(fn)
 
     def changed(self, session):
-        # an embedded session that ended / failed hides the panel - only while it's still THE session (an old one
-        # closed for a new video reports "ended" late; it must not hide the new video's panel)
-        if getattr(session, "embed", False) and session.state in ("ended", "error") \
-                and self.sessions.get(session.id) is session:
-            self._hide_panel(session.id)
+        # a closed session reports "ended" late (after its "removed"): not sent - the page would list it again (a
+        # ghost "Finished" session for a stream that now plays elsewhere) and it must not hide the new video's panel
+        if self.sessions.get(session.id) is not session:
+            return
+        if getattr(session, "embed", False) and session.state in ("ended", "error"):
+            self._hide_panel()
         try:
             self._on_change(session.to_dict())
         except Exception:
@@ -670,6 +671,8 @@ class StreamManager:
 
     def player_changed(self, session):
         """A light update (no log) for the bar's controls."""
+        if self.sessions.get(session.id) is not session:
+            return
         try:
             self._on_change({"id": session.id, "patch": {k: getattr(session, k, None) for k in PATCH_KEYS}})
         except Exception:
@@ -679,7 +682,7 @@ class StreamManager:
     # ---- the in-app session for the taskbar buttons (core/desktop/taskbar.py)
     def embedded(self):
         """The in-app (embedded) session that is still running, or None (an ended / failed one stays listed until
-        it's closed, but nothing plays: the pop-out must go back in for it - review fix)."""
+        it's closed, but nothing plays)."""
         for sess in list(self.sessions.values()):
             if getattr(sess, "embed", False) and getattr(sess, "state", "") not in ("ended", "error"):
                 return sess
@@ -716,28 +719,38 @@ class StreamManager:
             return self.player_command(st["sid"], "seek", -SEEK_STEP if action == "back" else SEEK_STEP, "relative")
         return False
 
-    # ---- pop-out (the panel moves into its own small window, mpv keeps playing)
-    def set_popout(self, on):
-        """-> the popped state afterwards. Waits for the UI thread (the panel move): not on the IPC reader."""
-        panel = self.panel
-        if panel is None or not hasattr(panel, "popout"):
-            return False
-        if on and self.embedded() is None:
-            return bool(panel.is_popped())          # nothing plays in the app
-        if on and hasattr(panel, "is_full") and panel.is_full():
-            # the page asked while fullscreen: leave it first, so the overlay + the page don't stay "fullscreen"
-            self.set_fullscreen(False)
-            sess = self.embedded()
-            self.emit("player-action", {"sid": sess.id if sess else None, "action": "fullscreen", "on": False})
-        popped = bool(panel.popout(bool(on)))
-        self.osc_state(popped=popped)
-        return popped
+    # ---- pop out = the normal mpv window (2.10.1 - replaces 2.9's always-on-top box): the same stream / video is
+    # opened again there (videos at the same second, live streams at the live edge), in the quality it had
+    def pop_to_window(self, sid=None):
+        """The in-app session -> the same stream in the normal (separate) mpv window. -> the new session dict or None.
+        Slow (closes + starts a player): not on the IPC reader / UI thread."""
+        sess = self.sessions.get(sid) if sid else self.embedded()
+        if sess is None or not getattr(sess, "embed", False):
+            return None
+        return self._reopen(sess, embed=False)
 
-    def popout_closed(self):
-        """You closed the pop-out window (the panel is back in the app already): the overlay + the page follow."""
-        sess = self.embedded()
-        self.osc_state(popped=False)
-        self.emit("player-action", {"sid": sess.id if sess else None, "action": "popout", "on": False})
+    def pop_to_app(self, sid):
+        """The reverse: a separate-window session -> back into the app's watch page. -> the new session dict or None."""
+        sess = self.sessions.get(sid)
+        if sess is None or getattr(sess, "embed", False):
+            return None
+        return self._reopen(sess, embed=True)
+
+    def _reopen(self, sess, embed):
+        stream, quality, old_id = sess.stream, sess.quality, sess.id
+        pos = getattr(sess, "pos", None) if getattr(sess, "vod", False) else None
+        if getattr(sess, "embed", False) and self.panel and self.panel.is_full():
+            self.set_fullscreen(False)
+            self.emit("player-action", {"sid": old_id, "action": "fullscreen", "on": False})
+        self.close(old_id)
+
+        def setup(s):
+            s.skip_choose = True            # the quality it had: no second question
+            s.open_chat = False             # the watch page keeps showing the chat: no extra chat window
+        new = self.launch(stream, quality, pos, setup=setup, embed=embed)
+        # the page follows (whoever asked: its button, the overlay's menu, the mini player strip)
+        self.emit("player-action", {"sid": old_id, "action": "reopened", "session": new})
+        return new
 
     # ---- the in-app overlay (app/mpv/oshi-osc): mpv -> app messages, app -> script setup / state
     def _osc_payload(self, sess):
@@ -747,8 +760,7 @@ class StreamManager:
                 "qualities": [{"id": q["id"], "label": q["label"]} for q in QUALITIES],
                 "quality": normalize_quality(sess.quality), "accent": OSC_ACCENT_RED if red else OSC_ACCENT,
                 "theater": bool(getattr(sess, "theater", False)), "url": sess.stream.get("url") or "",
-                "fullscreen": bool(self.panel and self.panel.is_full()), "has_next": False,
-                "popped": bool(self.panel and hasattr(self.panel, "is_popped") and self.panel.is_popped())}
+                "fullscreen": bool(self.panel and self.panel.is_full()), "has_next": False}
 
     def _osc_send(self, sess, name, data):
         """script-message-to the overlay, on a short-lived thread (the IPC reader / the UI never wait for the pipe)."""
@@ -844,18 +856,11 @@ class StreamManager:
                 self.set_fullscreen(False)
                 self.emit("player-action", {"sid": sess.id, "action": "fullscreen", "on": False})
             self.emit("player-action", {"sid": sess.id, "action": "mini"})
-        elif action == "popout":
-            # moving the panel waits for the UI thread: on the send queue, not here
-            def pop():
-                panel = self.panel
-                cur = bool(panel and hasattr(panel, "is_popped") and panel.is_popped())
-                on = (not cur) if arg in ("", "toggle") else arg == "on"
-                if on and full:
-                    self.set_fullscreen(False)
-                    self.emit("player-action", {"sid": sess.id, "action": "fullscreen", "on": False})
-                popped = self.set_popout(on)
-                self.emit("player-action", {"sid": sess.id, "action": "popout", "on": popped})
-            self._async(pop)
+        elif action == "popout":                      # the right-click menu's "Pop out": the normal mpv window
+            if full:
+                self.set_fullscreen(False)
+                self.emit("player-action", {"sid": sess.id, "action": "fullscreen", "on": False})
+            self._async(lambda: self.pop_to_window(sess.id))      # closes this mpv: never on its own reader thread
         elif action in ("theater", "next", "open"):         # open = the right-click menu's "Open on YouTube"
             self.emit("player-action", {"sid": sess.id, "action": action})
         elif action == "quality" and arg in QUALITY_BY_ID and arg != normalize_quality(sess.quality)                 and arg != getattr(sess, "_quality_asked", None):
@@ -883,25 +888,14 @@ class StreamManager:
                 return sess
         return None
 
-    def _hide_panel(self, sid=None, pop_in=True):
-        """The in-app session went away: hide the panel; popped out -> back into the app (on the send queue: the
-        move waits for the UI thread, and this can run under the launch lock), then the page is told."""
+    def _hide_panel(self):
+        """The in-app session went away: hide the panel (the page shows its own box again)."""
         panel = self.panel
         try:
             if panel:
                 panel.hide()
         except Exception:
             pass
-        try:
-            popped = bool(pop_in and panel and hasattr(panel, "is_popped") and panel.is_popped())
-        except Exception:
-            popped = False
-        if popped:
-            def pop_in_now():
-                if self.embedded() is None and panel.is_popped():      # a new in-app video may have taken it
-                    panel.popout(False)
-                    self.emit("player-action", {"sid": sid, "action": "popout", "on": False})
-            self._async(pop_in_now)
 
     def wants_embed(self, stream):
         """2.9.0: every single stream plays in the app's watch page - YouTube (live + videos) and Twitch; other
@@ -950,7 +944,7 @@ class StreamManager:
         if wid:
             for sid, old in list(self.sessions.items()):     # one embedded player at a time
                 if getattr(old, "embed", False):
-                    self.close(sid, pop_in=False)            # the new one takes over the panel (popped out or not)
+                    self.close(sid)                          # the new one takes over the panel
             sess.embed = True
             if getattr(sess, "vod", False):
                 sess.wid = wid
@@ -964,12 +958,12 @@ class StreamManager:
         self.changed(sess)
         return sess
 
-    def close(self, sid, pop_in=True):
+    def close(self, sid):
         sess = self.sessions.pop(sid, None)
         if sess:
             sess.abort()
             if getattr(sess, "embed", False):
-                self._hide_panel(sid, pop_in)
+                self._hide_panel()
             self._on_change({"id": sid, "removed": True})
             self._player_hook()
         return True
@@ -980,9 +974,11 @@ class StreamManager:
             return None
         sess.abort()
         if getattr(sess, "embed", False):
-            self._hide_panel(sid, pop_in=False)
+            self._hide_panel()
         self._on_change({"id": sid, "removed": True})
-        return self.launch(sess.stream, sess.quality, 0 if from_start else None, embed=bool(getattr(sess, "embed", False)))
+        # the quality it had: no second "confirm quality" question (Try again / Replay / Restart)
+        return self.launch(sess.stream, sess.quality, 0 if from_start else None,
+                           setup=lambda s: setattr(s, "skip_choose", True), embed=bool(getattr(sess, "embed", False)))
 
     def confirm(self, sid, quality, make_default=False, open_chat=None):
         """Launch dialog: start the stream in the chosen quality (and with or without chat)."""

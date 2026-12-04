@@ -1032,7 +1032,7 @@ code += `
 		const chatOk = { key: "youtube:vdvid1", state: "ok", url: "https://www.youtube.com/live_chat_replay?v=vdvid1&dark_theme=1&embed_domain=127.0.0.1", nonce: 1 };
 		const fresh = (extra) => Object.assign({ sid: "vd1", vid: "vdvid1", seen: {}, auto: {}, acct: { signed_in: true, configured: true, error: "" }, acctAsked: true,
 			info: { ok: true, title: "Castle <i>walls</i> (details)", description: "Walls done at 22:40 and 1:02:15!\\nSee https://example.com/a?b=1, <b>ok</b> 99:99", published: now - 2 * 86400, views: 412000, likes: 48000, comments: 1284, channel: "Pekora <b>Ch.</b>", subscribers: 2600000, rating: "like" },
-			infoState: "ok", cm: { order: "relevance", items: [], next: null, loading: false, err: "", done: true }, rep: {}, draft: {}, descOpen: false, popped: false, chat: chatOk, tab: "", fs: false, reply: null, posting: false, rating: "like", likeBusy: false, err: "" }, extra || {});
+			infoState: "ok", cm: { order: "relevance", items: [], next: null, loading: false, err: "", done: true }, rep: {}, draft: {}, descOpen: false, stream: null, quality: null, lastSid: null, chat: chatOk, tab: "", fs: false, reply: null, posting: false, rating: "like", likeBusy: false, err: "" }, extra || {});
 		const cm = (id, extra) => Object.assign({ id, author: "<b>Mallory</b>", author_avatar: "", text: "at 1:02:15 <script>x()</script> wow", likes: 2100, published: now - 86400, reply_count: 2 }, extra || {});
 		const page = (tab) => { if (tab) S.video.tab = tab; S.route = { name: "video", params: { sid: "vd1" } }; return drawPage("video", S.route.params); };
 		S.oshi = { [A]: 3 };
@@ -1068,12 +1068,43 @@ code += `
 		ok("video page B: chat still loading -> spinner, no iframe box", !page().includes('id="vd-chat-body"') && page().includes("vd-chat-msg"));
 		{ const c = { state: "loading", url: "" };
 			ok("video chat answer: a URL -> ok, null / empty / error -> none", vdChatApply(c, "https://x/y") === "ok" && c.url === "https://x/y" && vdChatApply(c, null) === "none" && vdChatApply(c, { ok: false, message: "x" }) === "none" && vdChatApply(c, "") === "none"); }
-		S.video.chat = chatOk; S.video.popped = true;
-		const hp = page();
-		ok("video page B: popped out -> placeholder with Back into the app, class, button toggles", hp.includes("Playing in the pop-out window") && hp.includes("Back into the app") && hp.includes("vd-popped") && hp.includes('id="vd-box"') && !hd.includes("Playing in the pop-out window"));
-		ok("video rect: hidden while popped out (the payload's covered flag)", vdPayload({ left: 100, top: 80, right: 740, bottom: 440, width: 640, height: 360 }, { left: 60, top: 40, right: 1260, bottom: 700 }, S.video.popped, 1).visible === false);
-		ok("player-action popout: on / off switches the placeholder", vdPlayerAction({ sid: "vd1", action: "popout", on: false }) === "popout" && S.video.popped === false && (vdPlayerAction({ sid: "vd1", action: "popout", on: true }), S.video.popped === true));
-		S.video.popped = false;
+		S.video.chat = chatOk;
+		// 2.10.1: popped out = the normal mpv window (a non-embedded session of this stream); the chat stays on the page
+		{ const keep = S.sessions; S.sessions = { vd1: sess({ embed: false }) };
+			const hw = page();
+			ok("video page: playing in the mpv window -> message + Play here instead (box + channel row), chat still there, no Pop out",
+				hw.includes("Playing in the mpv window") && hw.includes('data-action="vd-popin" data-session="vd1"') && hw.includes("Play here instead")
+				&& hw.includes('id="vd-chat-body"') && !hw.includes('data-action="vd-popout"'));
+			S.sessions = { vd1: sess({ embed: false, state: "ended" }) };
+			ok("video page: the mpv window was closed -> Play here (not Finished / Replay)", page().includes("The mpv window was closed") && page().includes('data-action="vd-popin"') && !page().includes('data-action="vd-replay"'));
+			S.sessions = { vd1: sess({ state: "choosing" }) };
+			ok("video page: no Pop out before the player runs (it would skip the quality question)", page().includes('data-action="vd-popout" disabled'));
+			S.sessions = keep; }
+		ok("native panel only while the video plays: preparing / choosing / launching / error / windowed -> hidden",
+			vdPanelReady(sess()) && !vdPanelReady(sess({ state: "launching" })) && !vdPanelReady(sess({ state: "choosing" })) && !vdPanelReady(sess({ state: "preparing" }))
+			&& !vdPanelReady(sess({ state: "error" })) && !vdPanelReady(sess({ embed: false })) && !vdPanelReady(null));
+		{ const keepR = S.route, keepS = S.sessions; S.route = { name: "myday", params: {} }; S.sessions = { vd1: sess() };
+			S.video.sid = "vd1"; S.video.lastSid = null;
+			const nw = sess({ id: "w2", embed: false });
+			ok("reopened: the page follows the new session (old sid -> new), marks it seen", vdPlayerAction({ sid: "vd1", action: "reopened", session: nw }) === "reopened" && S.video.sid === "w2" && S.sessions.w2 === nw && S.video.seen.w2 === true);
+			ok("reopened: twice (button answer + event) is harmless", vdAdopt("vd1", nw) === true && S.video.sid === "w2");
+			S.video.sid = "other"; S.video.lastSid = "x";
+			ok("reopened for a session this page no longer shows: ignored", vdAdopt("vd1", sess({ id: "w3" })) === false && S.video.sid === "other");
+			S.video.sid = null; S.video.lastSid = "vd1";
+			ok("reopened after the old session's removed event (sid cleared): still followed", vdAdopt("vd1", sess({ id: "w4" })) === true && S.video.sid === "w4");
+			{ const keepGo = go; let went = 0; go = () => { went++; };
+				S.video.adopting = true; vdOpenFor(sess({ id: "w5" }));
+				ok("Play here: the new in-app session doesn't open a 2nd page while the page adopts it", went === 0 && S.video.seen.w5 === true);
+				S.video.adopting = false; go = keepGo; }
+			S.route = keepR; S.sessions = keepS; S.video.sid = "vd1"; S.video.lastSid = null; }
+		{ const keepS = S.sessions; S.sessions = {}; S.video.stream = stream({ key: "youtube:LIVE9", status: "live", video_id: "LIVE9" });
+			S.video.lastSid = "gone";
+			const r = vdStreamFor({ sid: "gone" });
+			ok("player closed on a {sid} route: the page still knows its stream (Play again starts that one)", !r.sess && r.st.key === "youtube:LIVE9" && r.st.status === "live");
+			ok("...an older {sid} route (another stream's) doesn't get it", vdStreamFor({ sid: "older" }).st.key !== "youtube:LIVE9");
+			S.video.lastSid = null;
+			ok("...a key route for another stream doesn't get the remembered one", vdStreamFor({ key: "youtube:zzz" }).st.key === "youtube:zzz");
+			S.video.stream = null; S.sessions = keepS; }
 		{ const f = vdChatPlace(true, "https://x/chat", 1, { left: 700, top: 100, right: 1040, bottom: 460, width: 340, height: 360 }, { top: 40, bottom: 700 });
 			ok("chat iframe: one fixed iframe gets the URL and the column's rect, never over the video", !!f && f.src === "https://x/chat" && f.style.display === "block" && f.style.left === "700px" && f.style.width === "340px" && f.style.height === "360px" && f.style.clipPath === "none");
 			vdChatPlace(true, "https://x/chat", 1, { left: 700, top: 20, right: 1040, bottom: 380, width: 340, height: 360 }, { top: 40, bottom: 700 });

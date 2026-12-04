@@ -9,8 +9,8 @@ so tests can hand in a fake host.
 Airspace: HTML can't be drawn over the panel; the page hides it (visible=False) while a modal / menu would overlap.
 mpv's own fullscreen doesn't apply with --wid, so "fullscreen" = the panel covers the whole client area.
 
-Pop-out (2.9.0): the same panel moves into a small always-on-top window of its own and back - mpv keeps playing
-(same window handle, no reload). While popped out, the page's rect / hide calls are remembered but not applied.
+Pop out (2.10.1): the stream / video re-opens in the normal mpv window (core/playback/streaming.py pop_to_window);
+2.9.0's always-on-top box that the panel moved into is gone.
 """
 import math
 import os
@@ -21,9 +21,6 @@ from urllib.parse import quote
 from core.desktop.settings import APP_DIR
 
 MIN_INTERVAL = 1 / 60           # at most this many rect updates per second reach the window
-POPOUT_SIZE = (480, 270)        # the pop-out window's default size (at 96 dpi; scaled with the screen)
-POPOUT_MIN = (192, 108)
-POPOUT_MARGIN = 16              # from the work area's bottom-right corner
 
 
 def osc_dir():
@@ -74,31 +71,6 @@ def mpv_args(hwnd, vod=False, mpv_path=None):
         args += ["--ytdl-raw-options-append=write-subs=", "--ytdl-raw-options-append=write-auto-subs=",
                  "--ytdl-raw-options-append=sub-langs=en.*,ja.*"]
     return args
-
-
-def popout_bounds(saved, areas, scale=1.0):
-    """Where the pop-out window goes: the saved {x, y, w, h} when it's still mostly on one of the screens' work areas
-    (x, y, w, h tuples; the first = the app's screen), else the default size in that screen's bottom-right corner."""
-    try:
-        k = float(scale) if float(scale) > 0 else 1.0
-    except (TypeError, ValueError):
-        k = 1.0
-    min_w, min_h = int(POPOUT_MIN[0] * k), int(POPOUT_MIN[1] * k)
-    if isinstance(saved, dict):
-        try:
-            x, y, w, h = (int(saved[n]) for n in ("x", "y", "w", "h"))
-        except (KeyError, TypeError, ValueError):
-            x = y = w = h = None
-        if w is not None and w >= min_w and h >= min_h:
-            for ax, ay, aw, ah in areas or ():
-                ix = min(x + w, ax + aw) - max(x, ax)
-                iy = min(y + h, ay + ah) - max(y, ay)
-                if ix >= min(w, aw) // 2 and iy >= min(h, ah) // 2:      # at least half of it visible
-                    return x, y, min(w, aw), min(h, ah)
-    ax, ay, aw, ah = (list(areas or ()) or [(0, 0, 1280, 720)])[0]
-    w, h = min(aw, int(POPOUT_SIZE[0] * k)), min(ah, int(POPOUT_SIZE[1] * k))
-    m = int(POPOUT_MARGIN * k)
-    return ax + aw - w - m, ay + ah - h - m, w, h
 
 
 def _host_of(host):
@@ -204,68 +176,6 @@ class _WinFormsHost:
         if visible:
             panel.BringToFront()
 
-    # ---- pop-out window (2.9.0)
-    def make_popout(self, form, saved, on_close):
-        """A small always-on-top, resizable window (no owner: it stays when the app is minimized). on_close() runs
-        (on the UI thread) when you close it; the close itself is cancelled - the window is only hidden."""
-        from System.Drawing import Color, Rectangle, Size
-        from System.Windows.Forms import Form, FormBorderStyle, FormStartPosition, Screen
-        scale = 1.0
-        try:
-            scale = float(form.DeviceDpi) / 96.0
-        except Exception:
-            pass
-        areas = []
-        try:
-            wa = Screen.FromControl(form).WorkingArea
-            areas.append((wa.X, wa.Y, wa.Width, wa.Height))
-            for sc in Screen.AllScreens:
-                a = sc.WorkingArea
-                areas.append((a.X, a.Y, a.Width, a.Height))
-        except Exception:
-            pass
-        x, y, w, h = popout_bounds(saved, areas, scale)
-        f = Form()
-        f.Text = form.Text or "Oshi Deck"
-        f.FormBorderStyle = FormBorderStyle.SizableToolWindow
-        f.StartPosition = FormStartPosition.Manual
-        f.TopMost = True
-        f.ShowInTaskbar = False
-        f.BackColor = Color.Black
-        f.MinimumSize = Size(int(POPOUT_MIN[0] * scale), int(POPOUT_MIN[1] * scale))
-        f.Bounds = Rectangle(x, y, w, h)
-
-        def closing(sender, e):
-            from System.Windows.Forms import CloseReason
-            if e.CloseReason != CloseReason.UserClosing:
-                return                          # Windows shutting down / the app quitting: let it close (never block)
-            e.Cancel = True                     # only hidden: the window is made once and reused
-            on_close()
-        f.FormClosing += closing
-        return f
-
-    def popout_geometry(self, pf):
-        b = pf.Bounds
-        return {"x": int(b.X), "y": int(b.Y), "w": int(b.Width), "h": int(b.Height)}
-
-    def move_panel(self, panel, target, popped):
-        """Re-parent the panel (mpv keeps playing in it): into the pop-out window (filling it) or back to the form."""
-        from System.Windows.Forms import DockStyle
-        if popped:
-            target.Controls.Add(panel)
-            panel.Dock = DockStyle.Fill
-            panel.Visible = True
-        else:
-            panel.Dock = getattr(DockStyle, "None")
-            target.Controls.Add(panel)
-        panel.BringToFront()
-
-    def show_popout(self, pf, visible):
-        if visible:
-            pf.Show()
-        else:
-            pf.Hide()
-
     def enable_children(self, panel, focus=False):
         """mpv disables its own window when embedded (w32_common.c: `if (w32->parent) EnableWindow(w32->window, 0)`) -
         a disabled window gets no real mouse / keyboard input, so the overlay never saw a click. Turn mpv's window(s)
@@ -318,11 +228,7 @@ class VideoPanel:
         self._dirty = False
         self._busy = False
         self._worker = None
-        self._settings = settings             # core.desktop.settings.Settings: the pop-out's size / position
-        self._popped = False
-        self._popout = None                   # the pop-out window (made once)
-        self._pop_lock = threading.Lock()     # one pop-out move at a time
-        self.on_popped_in = None              # fn() when you close the pop-out window (it popped back in); own thread
+        self._settings = settings             # core.desktop.settings.Settings (unused since 2.10.1's pop-out = mpv's window)
 
     # ---- the page's side (cheap, never wait for the UI thread)
     def show(self, x, y, w, h, dpr=1.0):
@@ -351,8 +257,6 @@ class VideoPanel:
         """The panel covers the whole client area; off -> back to the last page rect."""
         on = bool(on)
         with self._lock:
-            if on and self._popped:
-                return False                      # popped out: you resize the pop-out window instead
             if on == self._full:
                 return False
             self._full = on
@@ -379,96 +283,6 @@ class VideoPanel:
         except Exception as e:
             self._log("app", "warning", f"Video panel input: {e}")
         return box["n"]
-
-    # ---- pop-out
-    def is_popped(self):
-        with self._lock:
-            return self._popped
-
-    def popout(self, on):
-        """Move the panel (and mpv in it) into the pop-out window (on) or back into the app. Waits for the UI thread:
-        not on the IPC reader / UI thread. -> the popped state afterwards (unchanged when it failed)."""
-        on = bool(on)
-        with self._pop_lock:
-            with self._lock:
-                if on == self._popped:
-                    return on
-                panel = self._panel
-            form = self._form_getter()
-            if panel is None or form is None:
-                return self.is_popped()
-            try:
-                self._host.invoke(form, lambda: self._move(form, panel, on))
-            except Exception as e:
-                self._log("app", "warning", f"Video pop-out: {e}")
-                return self.is_popped()
-            with self._lock:
-                self._popped = on
-                if on:
-                    self._full = False            # the panel's fullscreen doesn't follow it out
-                else:
-                    self._applied = None          # back in: the page's rect applies again
-                    self._poke()
-            return on
-
-    def _move(self, form, panel, on):
-        """On the UI thread."""
-        host = self._host
-        before = getattr(self, "_popped_ui", False)
-        self._popped_ui = on                      # read by _apply's UI-thread part: a rect queued before is dropped
-        try:
-            self._move_now(host, form, panel, on)
-        except Exception:
-            self._popped_ui = before              # the move failed: rects aren't dropped for a pop-out that isn't there
-            raise
-
-    def _move_now(self, host, form, panel, on):
-        if on:
-            if self._popout is None:
-                self._popout = host.make_popout(form, self._saved_geometry(), self._closed_by_user)
-            host.move_panel(panel, self._popout, True)
-            host.show_popout(self._popout, True)
-        else:
-            self._remember_geometry()
-            host.move_panel(panel, form, False)
-            host.set_visible(panel, False)        # the next page rect shows it again
-            if self._popout is not None:
-                host.show_popout(self._popout, False)
-
-    def _closed_by_user(self):
-        """The pop-out window's close button (UI thread): back into the app on another thread (popout waits for the
-        UI thread), then tell whoever listens - outside every lock."""
-        def run():
-            if not self.is_popped():
-                return
-            if self.popout(False):
-                return                            # couldn't move it back
-            cb = self.on_popped_in
-            if cb:
-                try:
-                    cb()
-                except Exception as e:
-                    self._log("app", "warning", f"Video pop-out: {e}")
-        threading.Thread(target=run, name="video-popin", daemon=True).start()
-
-    def _saved_geometry(self):
-        try:
-            return self._settings.get("popout_window") if self._settings else None
-        except Exception:
-            return None
-
-    def _remember_geometry(self):
-        """On the UI thread: read the window's bounds; saved on another thread (a settings write = a file write)."""
-        if self._popout is None or self._settings is None or not hasattr(self._host, "popout_geometry"):
-            return
-        try:
-            geo = self._host.popout_geometry(self._popout)
-        except Exception:
-            return
-        if geo and geo != self._saved_geometry():
-            st = self._settings
-            threading.Thread(target=lambda: st.update({"popout_window": geo}), name="popout-save",
-                             daemon=True).start()
 
     def is_full(self):
         with self._lock:
@@ -507,8 +321,6 @@ class VideoPanel:
         self._cv.notify_all()
 
     def _want(self):
-        if self._popped:
-            return ("popped",)                   # the pop-out window owns the panel: page rects wait
         if not self._visible:
             return ("hidden",)
         if self._full:
@@ -547,7 +359,7 @@ class VideoPanel:
                 time.sleep(self._min_interval)
 
     def _apply(self, want):
-        if want == self._applied or want[0] == "popped":
+        if want == self._applied:
             return
         form = self._form_getter()
         if form is None:
@@ -555,8 +367,6 @@ class VideoPanel:
         host = self._host
 
         def run():
-            if getattr(self, "_popped_ui", False):
-                return                            # moved into the pop-out window meanwhile
             if want[0] == "hidden":
                 if self._panel is not None:
                     host.set_visible(self._panel, False)

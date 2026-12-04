@@ -6,7 +6,7 @@
 "use strict";
 
 function vdLoadTheater() { try { return localStorage.getItem("vd-theater") === "1"; } catch (e) { return false; } }
-S.video = { theater: vdLoadTheater(), theaterFor: "", sid: null, vid: null, seen: {}, auto: {}, acct: null, acctAsked: false, info: null, infoState: "", cm: null, rep: {}, draft: {}, descOpen: false, popped: false, chat: null,
+S.video = { theater: vdLoadTheater(), theaterFor: "", sid: null, vid: null, seen: {}, auto: {}, acct: null, acctAsked: false, info: null, infoState: "", cm: null, rep: {}, draft: {}, descOpen: false, stream: null, quality: null, lastSid: null, chat: null,
 	tab: "", fs: false, reply: null, posting: false, rating: "", likeBusy: false, err: "" };
 
 /* ---------------------------------------------------------------- api (a missing method = an error state, never a throw) */
@@ -76,7 +76,7 @@ function vdAvatar(url, name, cls) {
 /* ---------------------------------------------------------------- loading: account, details, comments, more from the talent */
 function vdReset(vid) {
 	const V = S.video;
-	Object.assign(V, { vid, info: null, infoState: "", cm: null, rep: {}, descOpen: false, popped: false, tab: "", reply: null, rating: "", likeBusy: false, err: "" });
+	Object.assign(V, { vid, info: null, infoState: "", cm: null, rep: {}, descOpen: false, tab: "", reply: null, rating: "", likeBusy: false, err: "" });
 }
 function vdAlsoRedraw(fn) {
 	return (...a) => { const r = fn(...a); vdRedraw(); return r; };
@@ -154,13 +154,18 @@ function vdStreamFor(p) {
 	const sess = p.sid && S.sessions[p.sid] ? S.sessions[p.sid]
 		: Object.values(S.sessions).find(s => s.embed && (!p.key || (s.stream && s.stream.key === p.key)));
 	if (sess) return { sess, st: sess.stream || {} };
+	// the player closed: the stream this page showed (S.video.stream) - "Play again" starts that one, not a guess
+	// only for this page's own route (its key, its last sid) - an older {sid} route mustn't show the latest stream
+	const V = S.video, mine = p.key ? !!V.stream && V.stream.key === p.key : !p.sid || p.sid === V.lastSid || p.sid === V.sid;
+	const mem = V.stream && mine ? V.stream : null;
+	if (mem) return { sess: null, st: mem };
 	const st = (p.key && (S.monitor.streams.find(s => s.key === p.key) || S.itemIndex[p.key])) || (p.key ? { key: p.key, provider: "youtube", video_id: String(p.key).replace(/^youtube:/, ""), status: "video" } : {});
 	return { sess: null, st };
 }
 function renderVideo(p) {
 	p = p || {};
 	const { sess, st } = vdStreamFor(p), V = S.video;
-	if (sess) V.sid = sess.id;
+	if (sess) { V.sid = sess.id; V.stream = sess.stream || V.stream; V.quality = sess.quality || V.quality; }
 	if (!sess && p.key && st.video_id && !V.auto[p.key]) {          // a link to a video with no player yet: start it once
 		V.auto[p.key] = true;
 		vcall("video_open", st, null, null).then(r => {
@@ -175,7 +180,7 @@ function renderVideo(p) {
 	const title = vdPick(info, "title") || st.title || "";
 	const tab = ["desc", "comments", "more"].includes(V.tab) ? V.tab : "desc";
 	// layout B (Twitch-style): the video and the chat column side by side on top, everything else below
-	return `<div class="vd ${live ? "vd-live" : ""} ${V.theater ? "vd-theater" : ""} ${V.popped ? "vd-popped" : ""}"><div class="vd-top">
+	return `<div class="vd ${live ? "vd-live" : ""} ${V.theater ? "vd-theater" : ""}"><div class="vd-top">
 		<div class="vd-vbox">${vdBox(sess, st)}</div>
 		${vdChatCol(sess, st, live)}
 	</div><div class="vd-col">
@@ -195,10 +200,12 @@ function vdBox(sess, st) {
 			<span><button type="button" class="btn btn-success icon-and-text small" data-action="vd-retry" data-session="${esc(sess.id)}"><i class="fa fa-repeat"></i>Try again</button>
 			<button type="button" class="btn btn-default icon-and-text small" data-action="vd-window"><i class="fa fa-window-maximize"></i>Play in a separate window</button>
 			<button type="button" class="btn btn-default icon-and-text small" data-action="vd-yt"><i class="fa fa-external-link"></i>Open on YouTube</button></span></div>`;
+	} else if (sess && !sess.embed) {
+		// 2.10.1: popped out = the normal mpv window; the chat stays here
+		const open = vdAlive(sess);
+		inner = `<div class="vd-msg"><i class="fa fa-window-restore"></i><b>${open ? "Playing in the mpv window" : "The mpv window was closed"}</b><span><button type="button" class="btn btn-success icon-and-text small" data-action="vd-popin" data-session="${esc(sess.id)}"><i class="fa fa-compress"></i>${open ? "Play here instead" : "Play here"}</button></span></div>`;
 	} else if (state === "ended") {
 		inner = `<div class="vd-msg"><i class="fa fa-check-circle-o"></i><b>Finished</b><span><button type="button" class="btn btn-success icon-and-text small" data-action="vd-replay" data-session="${esc(sess.id)}"><i class="fa fa-repeat"></i>Replay</button></span></div>`;
-	} else if (V.popped && sess) {
-		inner = `<div class="vd-msg"><i class="fa fa-clone"></i><b>Playing in the pop-out window</b><span><button type="button" class="btn btn-success icon-and-text small" data-action="vd-popout"><i class="fa fa-compress"></i>Back into the app</button></span></div>`;
 	} else if (state === "choosing" && (sess.available || []).length) {
 		inner = vdQualityPick(sess);                // "confirm quality" is on: pick it here (the dialog isn't used on this page)
 	} else if (!sess || state === "none") {
@@ -236,11 +243,12 @@ function vdChannelRow(sess, st, info, live) {
 	let g = null;
 	try { g = typeof channelGroup === "function" && typeof tpGroupLinks === "function" ? channelGroup(typeof ytIdOf === "function" ? ytIdOf(st) : cid) : null; } catch (e) { g = null; }
 	const org = g ? `<span class="tp-chip tp-group vd-org">${tpGroupLinks(g)}</span>` : "";
-	const V = S.video, alive = vdAlive(sess), popped = V.popped && alive;
+	const alive = !!sess && ["launching", "watching"].includes(sess.state), windowed = !!sess && !sess.embed;      // pop out once a player runs (keeps the picked quality)
 	return `<div class="vd-row">${vdAvatar(av, name, "lg")}
 		<div class="vd-who"><div class="vd-name">${nameHtml}${tk && typeof oshiStarsHtml === "function" ? oshiStarsHtml(tk) : ""}${org}</div><div class="vd-sub">${bits.map(x => `<span>${x}</span>`).join(" &middot; ")}</div></div>
 		<span class="vd-grow"></span>${like}
-		<button type="button" class="btn btn-default icon-and-text small vd-pop ${popped ? "on" : ""}" data-action="vd-popout" ${alive ? "" : "disabled"} title="${popped ? "Move the video back into the app" : "Play the video in its own small window"}"><i class="fa ${popped ? "fa-compress" : "fa-clone"}"></i>${popped ? "Back into the app" : "Pop out"}</button>
+		${windowed ? `<button type="button" class="btn btn-default icon-and-text small vd-pop on" data-action="vd-popin" data-session="${esc(sess.id)}" title="Close the mpv window and play it here"><i class="fa fa-compress"></i>Play here</button>`
+			: `<button type="button" class="btn btn-default icon-and-text small vd-pop" data-action="vd-popout" ${alive ? "" : "disabled"} title="Open it in the normal mpv window (videos continue at the same spot)"><i class="fa fa-clone"></i>Pop out</button>`}
 		<button type="button" class="btn btn-default icon-and-text small" data-action="vd-yt"><i class="fa fa-youtube-play"></i>Open on YouTube</button>
 		<button type="button" class="btn btn-default icon-and-text small" data-action="vd-share" title="Copy the link"><i class="fa fa-share"></i>Share</button></div>`;
 }
@@ -392,6 +400,8 @@ function vdPayload(box, area, covered, dpr) {
 	const q = v => Math.round(v * 100) / 100;
 	return { x: q(r.left), y: q(r.top), w: q(r.width), h: q(r.height), dpr: dpr || 1, visible: !!fits && !covered };
 }
+// the native panel is shown only while the video plays (it's opaque: a spinner / the quality buttons under it would be hidden)
+function vdPanelReady(sess) { return !!sess && !!sess.embed && sess.state === "watching"; }
 function vdCovered(box) {
 	if (typeof document === "undefined") return false;
 	const svc = document.getElementById("modal-service"), sd = document.getElementById("search-dropdown");
@@ -446,7 +456,8 @@ function vdReport() {
 		box = hole.getBoundingClientRect();
 		area = { left: 0, top: 0, right: window.innerWidth || 1280, bottom: window.innerHeight || 720 };
 	}
-	const pl = vdPayload(box, area, vdCovered(box) || V.popped || (onPage && ["error", "none"].includes(sess.state)), dpr), key = JSON.stringify(pl);
+	// the native panel only once the video plays: before that the page's box (spinner, quality buttons) must be seen + clickable
+	const pl = vdPayload(box, area, vdCovered(box) || !vdPanelReady(sess), dpr), key = JSON.stringify(pl);
 	if (key === _vdLast) return;
 	_vdLast = key; _vdWasOn = pl.visible || _vdWasOn;
 	vcall("video_rect", pl.x, pl.y, pl.w, pl.h, pl.dpr, pl.visible);
@@ -491,6 +502,7 @@ setInterval(() => { if (vdSession()) vdScheduleReport(); }, 400);               
 /* ---------------------------------------------------------------- opening the page + session events */
 function vdOpenFor(sess) {
 	if (!sess || !sess.embed || S.video.seen[sess.id] || ["error", "ended"].includes(sess.state)) return;
+	if (S.video.adopting) { S.video.seen[sess.id] = true; return; }      // "Play here": this page adopts it (vdAdopt), no 2nd page
 	S.video.seen[sess.id] = true;
 	S.video.sid = sess.id;
 	if (S.modalSession === sess.id) closeModal();             // the streaming dialog would sit over the native video
@@ -508,7 +520,7 @@ onEvt(["session", "open-session"], (data, name) => {
 	if (data.patch) return;
 	if (data.removed) {
 		if (S.video.sid === data.id) {
-			S.video.sid = null; S.video.fs = false; S.video.popped = false; _vdLast = "";
+			S.video.lastSid = data.id; S.video.sid = null; S.video.fs = false; _vdLast = "";
 			if (S.route.name === "video") vdRedraw(); else vdScheduleReport();
 		}
 		return;
@@ -518,6 +530,8 @@ onEvt(["session", "open-session"], (data, name) => {
 		const first = !S.video.seen[data.id];
 		vdOpenFor(data);
 		if (!first && S.route.name === "video" && S.video.sid === data.id) vdRedraw();       // state changed (error / ended)
+	} else if (S.route.name === "video" && S.video.sid === data.id) {
+		vdRedraw();                                     // the mpv window's session (popped out): playing / closed
 	}
 	vdTellTheater(data);
 });
@@ -529,7 +543,7 @@ function vdPlayerAction(d) {
 	if (!d || (d.sid && V.sid && d.sid !== V.sid)) return "";
 	if (d.action === "theater") { vdSetTheater(!V.theater); return "theater"; }
 	if (d.action === "mini") { if (S.route.name === "video") vdGoBackFromPage(); return "mini"; }
-	if (d.action === "popout") { V.popped = !!d.on; _vdLast = ""; vdRedraw(); vdScheduleReport(); return "popout"; }
+	if (d.action === "reopened") { vdAdopt(d.sid, d.session); return "reopened"; }
 	if (d.action === "fullscreen") { V.fs = !!d.on; _vdLast = ""; vdScheduleReport(); return "fullscreen"; }
 	if (d.action === "open") {                           // the right-click menu's "Open on YouTube"
 		const sess = S.sessions[d.sid || V.sid], url = sess && sess.stream && sess.stream.url;
@@ -552,6 +566,19 @@ function vdTellTheater(sess) {
 }
 
 /* ---------------------------------------------------------------- actions */
+// a session re-opened as another one (pop out to the mpv window / play here again): the page shows the new one.
+// Idempotent - both the button's answer and the "reopened" event call it.
+function vdAdopt(oldSid, sess) {
+	const V = S.video;
+	if (!sess || !sess.id) return false;
+	S.sessions[sess.id] = sess;
+	V.seen[sess.id] = true;                             // already on its page: vdOpenFor mustn't navigate again
+	if (V.sid !== oldSid && V.lastSid !== oldSid && V.sid !== sess.id) return false;      // the page moved on meanwhile
+	V.sid = sess.id; V.stream = sess.stream || V.stream; _vdLast = "";
+	if (S.route.name === "video") { S.route.params = Object.assign({}, S.route.params, { sid: sess.id }); vdRedraw(); }
+	vdScheduleReport();
+	return true;
+}
 function vdGoBackFromPage() {
 	const prev = [...S.back].reverse().find(r => r.name !== "video");
 	if (prev) go(prev.name, prev.params || {}); else go("myday");
@@ -568,11 +595,22 @@ Object.assign(ACTIONS, {
 	"choose-quality": vdAlsoRedraw(ACTIONS["choose-quality"]),      // the quality pick in the video box (vdQualityPick)
 	"choose-default": vdAlsoRedraw(ACTIONS["choose-default"]),
 	"vd-desc": () => { S.video.descOpen = !S.video.descOpen; render(false); },
-	"vd-popout": async () => {
-		const V = S.video, want = !V.popped, r = await vcall("video_popout", want);
-		if (r.ok === false) { toast(r.message || "Couldn't move the video"); return; }
-		V.popped = r.popped != null ? !!r.popped : want; _vdLast = "";
-		vdRedraw(); vdScheduleReport();
+	"vd-popout": async () => {                          // 2.10.1: the normal mpv window (the page follows via vdAdopt)
+		const old = S.video.sid;
+		if (!old) return;
+		const r = await vcall("video_popout", old);
+		if (!r || r.ok === false) { if (S.video.sid === old) toast((r && r.message) || "Couldn't open the mpv window"); return; }   // a double click: the 1st one worked
+		vdAdopt(old, r);
+	},
+	"vd-popin": async el => {
+		const old = el.dataset.session || S.video.sid;
+		if (S.video.adopting) return;
+		S.video.adopting = true;
+		let r;
+		try { r = await vcall("video_popin", old); } finally { S.video.adopting = false; }
+		if (r && r.session) vdAdopt(old, r.session);      // it opened in a window again (the app couldn't take it)
+		if (!r || r.ok === false) { toast((r && r.message) || "Couldn't play it here"); return; }
+		vdAdopt(old, r);
 	},
 	"vd-share": () => { const { st } = vdStreamFor(S.route.params || {}); const u = st.url || (st.video_id ? "https://www.youtube.com/watch?v=" + st.video_id : ""); if (u) { api().copy(u); toast("Link copied"); } },
 	"vd-chat": () => { const { st } = vdStreamFor(S.route.params || {}); vcall("open_chat", st); },
@@ -639,25 +677,27 @@ Object.assign(ACTIONS, {
 	},
 	"vd-mini": () => vdGoBackFromPage(),
 	"vd-return": el => { const sid = el.dataset.session || S.video.sid; go("video", sid ? { sid } : {}); },
-	"vd-close": async () => { const id = S.video.sid; S.video.fs = false; await vcall("video_close"); if (id) { delete S.sessions[id]; } S.video.sid = null; S.video.popped = false; _vdLast = ""; updateChrome(); if (S.route.name === "video") vdRedraw(); else vdScheduleReport(); },
-	"vd-retry": async el => { await ACTIONS["vd-replay"](el); },
+	"vd-close": async () => { const id = S.video.sid; S.video.fs = false; await vcall("video_close"); if (id) { delete S.sessions[id]; } S.video.sid = null; _vdLast = ""; updateChrome(); if (S.route.name === "video") vdRedraw(); else vdScheduleReport(); },
+	"vd-retry": async el => { await vdRestart(el, false); },           // after an error: where it was (Replay = from the start)
 	// the fallback when the in-app player can't be used: the old separate mpv window
 	"vd-window": async () => { const { st } = vdStreamFor(S.route.params || {}); if (st && (st.key || st.video_id)) { await vcall("video_close"); await vcall("launch", st, null, null, false); } },
-	"vd-replay": async el => {
-		const id = el.dataset.session || S.video.sid;
-		const s = await vcall("restart_stream", id, true);
-		delete S.sessions[id];
-		if (s && s.id) { S.sessions[s.id] = s; S.video.seen[s.id] = true; S.video.sid = s.id; S.route.params = Object.assign({}, S.route.params, { sid: s.id }); }
-		vdRedraw();
-	},
+	"vd-replay": async el => { await vdRestart(el, true); },
 	"vd-reopen": async () => {
 		const { st } = vdStreamFor(S.route.params || {});
-		const s = await vcall("video_open", st, null, null);
+		const s = await vcall("video_open", st, S.video.quality || null, null);       // the quality it had: not asked again
 		if (s && s.id) { S.sessions[s.id] = s; S.video.seen[s.id] = true; S.video.sid = s.id; S.route.params = Object.assign({}, S.route.params, { sid: s.id }); }
 		else toast((s && s.message) || "This one can't play in the app - try 'Open on YouTube'.");
 		vdRedraw();
 	},
 });
+// Try again (where it was) / Replay (from the start): the same quality, not asked again (StreamManager.restart)
+async function vdRestart(el, fromStart) {
+	const id = el.dataset.session || S.video.sid;
+	const s = await vcall("restart_stream", id, !!fromStart);
+	delete S.sessions[id];
+	if (s && s.id) { S.sessions[s.id] = s; S.video.seen[s.id] = true; S.video.sid = s.id; S.route.params = Object.assign({}, S.route.params, { sid: s.id }); }
+	vdRedraw();
+}
 function vdLeaveFullscreen() { if (!S.video.fs) return false; S.video.fs = false; _vdLast = ""; vcall("video_fullscreen", false); vdScheduleReport(); return true; }
 if (typeof document !== "undefined" && document.addEventListener) {
 	document.addEventListener("keydown", e => { if (e.key === "Escape") vdLeaveFullscreen(); });

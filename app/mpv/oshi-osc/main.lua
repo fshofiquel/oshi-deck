@@ -1,8 +1,8 @@
 -- Oshi Deck player overlay (YouTube-style controls drawn by mpv itself).
 -- Loaded only into the app's embedded player. Talks to the app with script-messages:
 --   script -> app : script-message oshideck <action> <arg>
---                   actions: fullscreen (toggle|on|off), escape, mini, popout (toggle), theater (toggle), quality (<id>), next
---   app -> script : script-message oshi-osc-setup <json>   {title, qualities:[{id,label}], quality, accent, theater, fullscreen, has_next, popped}
+--                   actions: fullscreen (toggle|on|off), escape, mini, popout (re-opens it in the normal mpv window), theater (toggle), quality (<id>), next
+--   app -> script : script-message oshi-osc-setup <json>   {title, qualities:[{id,label}], quality, accent, theater, fullscreen, has_next}
 --                   script-message oshi-osc-state <json>   (same keys, partial update)
 local mp = require 'mp'
 local utils = require 'mp.utils'
@@ -17,7 +17,7 @@ local clamp, round = U.clamp, U.round
 local HIDE_AFTER = 2.5
 local S = {
 	title = nil, qualities = {}, quality = nil, accent = U.ass_color("#ff0033"),
-	theater = false, fullscreen = false, has_next = false, popped = false,
+	theater = false, fullscreen = false, has_next = false,
 	w = 1280, h = 720, scale = 1, hidpi = 1,
 	pos = 0, dur = nil, pause = false, vol = 100, mute = false, speed = 1, seekable = true,
 	chapters = {}, ranges = {}, tracks = {}, sid = false, idle = true, mtitle = "", cursor_mode = nil,
@@ -227,7 +227,7 @@ local function menu_items()
 			act(yt and "Open on YouTube" or "Open in the browser", function() send("open") end)
 		end
 		act("Mini player", function() send("mini") end)
-		act(S.popped and "Back into the app" or "Pop out", function() send("popout", "toggle") end)
+		act("Pop out (mpv window)", function() send("popout") end)
 		act("Theater mode", function() send("theater", "toggle") end, { checked = S.theater })
 		act("Fullscreen", function() send("fullscreen", "toggle") end, { checked = S.fullscreen })
 		items[#items + 1] = { label = "Clip", go = "clip" }
@@ -760,7 +760,6 @@ local function apply_state(json)
 	if t.theater ~= nil then S.theater = t.theater and true or false end
 	if t.fullscreen ~= nil then S.fullscreen = t.fullscreen and true or false end
 	if t.has_next ~= nil then S.has_next = t.has_next and true or false end
-	if t.popped ~= nil then S.popped = t.popped and true or false end
 	dirty()
 end
 

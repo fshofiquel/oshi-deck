@@ -8,7 +8,7 @@ from core.playback.streaming import CREATE_NO_WINDOW
 
 
 # kept up to date by the app itself (window spots it remembers): the page's copy is old, saving it must not put them back
-APP_OWNED = ("mini_strip_pos", "popout_window")
+APP_OWNED = ("mini_strip_pos",)
 
 
 class SettingsApi:

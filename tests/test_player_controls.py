@@ -206,6 +206,7 @@ check(not t.is_alive(), "no pipe ever: the observer gives up")
 # manager message shape
 got = []
 m = streaming.StreamManager(Settings(), got.append, lambda *a: None, None, None, None, None)
+m.sessions[s2.id] = s2          # only a listed session's updates are sent (a closed one's late ones aren't)
 m.player_changed(s2)
 check(got and got[0]["id"] == s2.id and "patch" in got[0] and "log" not in got[0]["patch"], "player_changed sends a slim patch (no log)")
 check({"ipc", "controls", "paused", "pos", "duration"} <= set(s2.to_dict()), "session dicts carry ipc / controls / paused / pos / duration")

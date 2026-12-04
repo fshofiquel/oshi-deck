@@ -4,7 +4,7 @@ windows). Like foobar2000's foo_strip: play-pause, LIVE or back / forward, talen
 
 A plain WinForms window painted with GDI+ (no second browser): it never takes the focus (WS_EX_NOACTIVATE), checks
 the state once a second, and only animates (the title scrolling) while the mouse is over it. Hidden while the app
-is in front, while the video is popped out (that window has its own controls), and while another app is fullscreen
+is in front and while another app is fullscreen
 (games, presentations). Drag it to move (snaps to the screen edges, the spot is remembered); double-click opens the
 app. Settings > Gui "Mini player" and the tray menu switch it on / off (setting mini_strip).
 
@@ -41,14 +41,14 @@ def fmt_time(sec):
     return f"{h}:{m:02d}:{s:02d}" if h else f"{m}:{s:02d}"
 
 
-def video_view(sess, popped=False):
+def video_view(sess):
     """The in-app session (StreamManager.embedded()) -> the strip's view, or None while nothing plays."""
     if sess is None or getattr(sess, "state", "") not in ("launching", "watching"):
         return None
     st = getattr(sess, "stream", None) or {}
     vod = bool(getattr(sess, "vod", False))
     return {"kind": "video", "sid": getattr(sess, "id", None), "live": not vod,
-            "paused": bool(getattr(sess, "paused", False)), "popped": bool(popped),
+            "paused": bool(getattr(sess, "paused", False)),
             "name": st.get("channel") or st.get("handle") or "", "title": st.get("title") or "",
             "pos": getattr(sess, "pos", None) if vod else None, "dur": getattr(sess, "duration", None) if vod else None}
 
@@ -59,7 +59,7 @@ def music_view(state):
         return None
     song = state["song"]
     return {"kind": "music", "live": False, "paused": state.get("state") == "paused" or bool(state.get("paused")),
-            "popped": False, "name": song.get("channel") or "", "title": song.get("name") or song.get("stream_title") or "",
+            "name": song.get("channel") or "", "title": song.get("name") or song.get("stream_title") or "",
             "pos": state.get("pos"), "dur": state.get("duration")}
 
 
@@ -80,7 +80,7 @@ def time_text(view):
 
 def controls(view):
     """(left buttons, right buttons): [(action, icon)]. Live: play-pause; videos: back / play-pause / forward
-    (10 s); music: previous / play-pause / next song. Right: pop out (videos only), stop."""
+    (10 s); music: previous / play-pause / next song. Right: pop out (videos only: the normal mpv window), stop."""
     pp = ("playpause", "play" if view["paused"] else "pause")
     if view["kind"] == "music":
         left = [("prev", "prev"), pp, ("next", "next")]
@@ -93,7 +93,7 @@ def controls(view):
 
 
 def should_show(enabled, view, app_front, fullscreen):
-    return bool(enabled and view and not view.get("popped") and not app_front and not fullscreen)
+    return bool(enabled and view and not app_front and not fullscreen)
 
 
 def layout(view, w, h, scale, time_w=0, badge_w=0):
@@ -210,7 +210,7 @@ def run_action(action, view, streams, music):
     if action in ("playpause", "back", "forward"):
         return streams.taskbar_action(action)
     if action == "popout":
-        return streams.set_popout(True)
+        return streams.pop_to_window(view.get("sid"))
     if action == "stop" and view.get("sid"):
         return streams.close(view["sid"])
     return False
@@ -253,7 +253,7 @@ def _fullscreen_busy():
 
 
 def _app_in_front():
-    """The foreground window is one of ours (the app, its pop-out / chat windows)."""
+    """The foreground window is one of ours (the app, its chat windows)."""
     try:
         u = ctypes.windll.user32
         fg = u.GetForegroundWindow()

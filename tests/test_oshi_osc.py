@@ -234,20 +234,20 @@ step(function()
 end, 0.3)
 step(function()
 	local lab = D.menu_labels or {}
-	check("rclick_popout_item", lab[9] == "Mini player" and lab[10] == "Pop out", tostring(lab[9]) .. "/" .. tostring(lab[10]))
+	check("rclick_popout_item", lab[9] == "Mini player" and lab[10] == "Pop out (mpv window)", tostring(lab[9]) .. "/" .. tostring(lab[10]))
 	local g = D.menu_geom
 	-- row 10 = Pop out
 	mp.commandv("script-message", "oshi-osc-test-click", tostring(g.x0 + 40), tostring(g.first_y + g.rowh * 9.5))
 end, 0.3)
 step(function()
-	check("rclick_popout_sends", last() == "popout:toggle", last())
+	check("rclick_popout_sends", last() == "popout:", last())
 	mp.commandv("script-message-to", "oshi_osc", "oshi-osc-state", '{"popped":true}')
 	mp.commandv("script-message", "oshi-osc-test-rclick", "300", "200")
 	mp.commandv("script-message", "oshi-osc-dump")
 end, 0.3)
 step(function()
 	local lab = D.menu_labels or {}
-	check("rclick_popout_back_label", lab[10] == "Back into the app", tostring(lab[10]))
+	check("rclick_popout_no_popped_state", lab[10] == "Pop out (mpv window)", tostring(lab[10]))     -- 2.10.1: no "Back into the app" any more
 	mp.commandv("script-message-to", "oshi_osc", "oshi-osc-state", '{"popped":false}')
 	mp.commandv("script-message", "oshi-osc-test-rclick", "300", "200")       -- closes it
 end, 0.3)

@@ -173,7 +173,6 @@ class App(AccountsMixin, EventsMixin, NotifyMixin, TalentDataMixin, WindowMixin)
         from core.playback.embed import VideoPanel
         self.video_panel = VideoPanel(lambda: getattr(self.window, "native", None) if self.window else None, self.log,
                                       settings=self.settings)
-        self.video_panel.on_popped_in = self.streams.popout_closed      # you closed the pop-out window
         self.streams.panel = self.video_panel
         self.taskbar = None           # core.desktop.taskbar.Taskbar (made once the window is shown)
         self.strip = None             # core.desktop.strip.MiniStrip (the mini player above the tray)
@@ -381,9 +380,7 @@ def main():
                     from core.desktop import strip
 
                     def views():
-                        panel = app.streams.panel
-                        popped = bool(panel and hasattr(panel, "is_popped") and panel.is_popped())
-                        return strip.video_view(app.streams.embedded(), popped), strip.music_view(app.music.state())
+                        return strip.video_view(app.streams.embedded()), strip.music_view(app.music.state())
 
                     app.strip = strip.MiniStrip(app.settings, views,
                                                 lambda action, view: strip.run_action(action, view, app.streams, app.music),

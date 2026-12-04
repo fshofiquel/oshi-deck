@@ -29,9 +29,9 @@ live = NS(id="s1", state="watching", stream=stream, vod=False, paused=False, pos
 vod = NS(id="s2", state="watching", stream=stream, vod=True, paused=True, pos=61.0, duration=3600.0)
 v = st.video_view(live)
 check(v["kind"] == "video" and v["live"] and v["sid"] == "s1" and v["name"] == "Hoshimachi Suisei" and v["title"] == "Karaoke"
-      and v["pos"] is None and not v["popped"], f"live session -> live view, no time: {v}")
-v2 = st.video_view(vod, popped=True)
-check(not v2["live"] and v2["paused"] and v2["pos"] == 61.0 and v2["dur"] == 3600.0 and v2["popped"], "VOD session -> time + popped")
+      and v["pos"] is None and "popped" not in v, f"live session -> live view, no time: {v}")
+v2 = st.video_view(vod)
+check(not v2["live"] and v2["paused"] and v2["pos"] == 61.0 and v2["dur"] == 3600.0, "VOD session -> time")
 check(st.video_view(None) is None and st.video_view(NS(id="x", state="choosing", stream={})) is None
       and st.video_view(NS(id="x", state="ended", stream={})) is None, "no session / choosing / ended -> nothing")
 check(st.video_view(NS(id="x", state="launching", stream={"handle": "@h"}))["name"] == "@h", "no channel name -> the handle")
@@ -69,7 +69,7 @@ check([a for a, _ in left] == ["prev", "playpause", "next"] and [a for a, _ in r
 check(st.should_show(True, v, False, False), "on + something plays + app not in front -> shown")
 check(not st.should_show(False, v, False, False) and not st.should_show(True, None, False, False)
       and not st.should_show(True, v, True, False) and not st.should_show(True, v, False, True)
-      and not st.should_show(True, v2, False, False), "off / nothing / app in front / fullscreen app / popped out -> hidden")
+      , "off / nothing / app in front / fullscreen app -> hidden")
 check(st.should_show(True, m, False, False), "music -> shown")
 
 # ---- layout + hits
@@ -113,13 +113,13 @@ check(st.colors({"theme": "grey", "accent": "red"})["bg"] == st.THEMES["grey"]["
 
 # ---- actions
 calls = []
-streams = NS(taskbar_action=lambda a: calls.append(("tb", a)) or True, set_popout=lambda on: calls.append(("pop", on)) or True,
+streams = NS(taskbar_action=lambda a: calls.append(("tb", a)) or True, pop_to_window=lambda sid: calls.append(("pop", sid)) or True,
              close=lambda sid: calls.append(("close", sid)) or True)
 music = NS(toggle_pause=lambda: calls.append("m-pp"), prev=lambda: calls.append("m-prev"), next=lambda: calls.append("m-next"),
            stop=lambda: calls.append("m-stop"))
 for a in ("playpause", "back", "forward", "popout", "stop"):
     st.run_action(a, v2, streams, music)
-check(calls == [("tb", "playpause"), ("tb", "back"), ("tb", "forward"), ("pop", True), ("close", "s2")], f"video buttons -> the player: {calls}")
+check(calls == [("tb", "playpause"), ("tb", "back"), ("tb", "forward"), ("pop", "s2"), ("close", "s2")], f"video buttons -> the player: {calls}")
 calls.clear()
 for a in ("playpause", "prev", "next", "stop", "popout"):
     st.run_action(a, m, streams, music)
@@ -132,7 +132,7 @@ saved = {}
 fake_app = NS(settings=NS(get=lambda k, d=None: None, update=lambda v: saved.update(v) or dict(saved)),
               monitor=NS(refresh=lambda: None), tweets=NS(poke=lambda: None), log=lambda *a: None)
 api = SettingsApi(); api._app = fake_app
-api.save_settings({"mini_strip": False, "mini_strip_pos": {"x": 1, "y": 2}, "popout_window": {"x": 5}})
+api.save_settings({"mini_strip": False, "mini_strip_pos": {"x": 1, "y": 2}})
 check(saved == {"mini_strip": False}, f"save_settings drops the app-owned spots: {saved}")
 
 print("ALL OK" if ok else "SOME FAILED")

@@ -4,6 +4,12 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.10.1 - 2026-12-03
+- **Pop out = the normal mpv window**: "Pop out" (under the video, in the player's right-click menu and on the mini player strip) now opens the stream / video in your normal mpv window - videos continue at the same second, live streams rejoin live, same quality, no quality question. The watch page keeps the chat and offers **Play here instead**. The always-on-top pop-out box from 2.9.0 is gone.
+- **No more blank player**: the video area no longer turns black while a stream is still starting - the spinner and the quality buttons stay visible and clickable until the video actually plays.
+- **Play again works** after the player closed (it restarts the stream the page showed, in the quality it had); Try again continues where it stopped (Replay starts over); restarts never ask for the quality again.
+- Popping out no longer opens a second chat window next to mpv (the page keeps the chat); a closed player no longer comes back as a "Finished" leftover on the watch page; "Play here instead" no longer adds an extra Back step; Pop out waits until the player runs (so the picked quality is kept).
+
 ## 2.10.0 - 2026-12-03
 - **Mini player strip**: a thin line just above the tray for whatever plays in the app - the video, the stream or the music - while the app itself isn't in front (minimized, in the tray or behind other windows). Play-pause, a LIVE badge or back / forward 10 s (music: previous / next song), the talent and the title (scrolls when you hover it), the time, pop out and stop. Drag it anywhere (it snaps to the screen edges and remembers the spot); double-click opens the app. It hides while the video is popped out and while a game or other app is fullscreen, and follows the theme. Switch it off in Settings > Gui (Integration) or the tray icon's menu.
 

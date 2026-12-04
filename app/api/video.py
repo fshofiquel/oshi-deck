@@ -48,11 +48,20 @@ class VideoApi:
         return True
 
 
-    def video_popout(self, on):
-        """Move the playing video into its own small always-on-top window (on) or back into the page - mpv keeps
-        playing (no reload). -> {"ok": the state asked for was reached, "popped": the state now}"""
-        popped = self._app.streams.set_popout(bool(on))
-        return {"ok": popped == bool(on), "popped": popped}
+    def video_popout(self, sid=None):
+        """Pop out: the in-app video / stream re-opens in the normal mpv window (videos at the same second).
+        -> the new session dict, or {"ok": False, "message"}."""
+        new = self._app.streams.pop_to_window(sid)
+        return new or {"ok": False, "message": "Nothing is playing in the app"}
+
+
+    def video_popin(self, sid):
+        """"Play here instead": a separate-window session of this stream -> back into the watch page."""
+        new = self._app.streams.pop_to_app(sid)
+        if new and not new.get("embed"):
+            # the app couldn't take it (mpv isn't the player / no video panel): it opened in a window again - say so
+            return {"ok": False, "message": "Couldn't play it in the app - it opened in the mpv window again", "session": new}
+        return new or {"ok": False, "message": "That player isn't running any more"}
 
 
     def chat_embed_url(self, stream, host):
