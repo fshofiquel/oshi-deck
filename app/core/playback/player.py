@@ -21,6 +21,35 @@ from core.desktop.settings import DATA_DIR, TMP_DIR
 
 CREATE_NO_WINDOW = 0x08000000
 PROGRESS_FILE = os.path.join(DATA_DIR, "progress.json")
+# a stream that just ended and YouTube is still processing ("post_live", manifestless): mpv's ytdl hook chews ~80 s on
+# its thousands of pieces and fails. A video that hasn't loaded after this long gets one quick yt-dlp look.
+PROCESSING_AFTER = 12
+PROCESSING_MSG = ("YouTube is still processing this stream (it ended a short while ago), so it can't be played yet - "
+                  "usually it's ready within a few hours. Open it on YouTube meanwhile.")
+
+
+def ytdlp_exe(settings, mpv=None):
+    """The yt-dlp the player uses: Settings > yt-dlp, else the one next to mpv, else on PATH; None if there's none."""
+    p = settings.get("ytdlp_path")
+    if p and os.path.isfile(p):
+        return p
+    if mpv:
+        near = os.path.join(os.path.dirname(mpv), "yt-dlp.exe")
+        if os.path.isfile(near):
+            return near
+    return shutil.which("yt-dlp")
+
+
+def live_status(ytdlp, url, timeout=40):
+    """yt-dlp's live_status of a video ("post_live", "was_live", "not_live", ...) or None when it can't tell."""
+    try:
+        r = subprocess.run([ytdlp, "--no-update", "--no-warnings", "--skip-download", "--no-playlist",
+                            "--print", "live_status", url], capture_output=True, timeout=timeout,
+                           stdin=subprocess.DEVNULL, creationflags=CREATE_NO_WINDOW)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    out = r.stdout.decode("utf-8", "replace").strip().splitlines()
+    return out[-1].strip() if out else None
 
 def vod_format(quality):
     """Quality preset / stream name ("1080p", "720p60", "best", ...) -> yt-dlp format selector."""
@@ -160,6 +189,9 @@ class VodSession:
         self.controls = False
         self.embed = False             # plays inside the app's video page (panel handle in wid)
         self.wid = None
+        self.start_muted = False       # the pop-out switch: silent until it takes over
+        self._started_muted = False
+        self._processing = False       # YouTube is still processing it (post_live): the player was stopped
 
     @property
     def ipc_name(self):
@@ -245,6 +277,9 @@ class VodSession:
             cmd.append(f"--force-media-title={title}")
         if start:
             cmd.append(f"--start={int(start)}")
+        if self.start_muted:                   # the pop-out switch: silent until it takes over (also after a restart)
+            cmd.append("--mute=yes")
+            self._started_muted = True
         if ytdlp and os.path.isfile(ytdlp):
             cmd.append(f"--script-opts-append=ytdl_hook-ytdl_path={ytdlp}")
         tmp_cookies = None
@@ -267,6 +302,7 @@ class VodSession:
             self._set("error", {"kind": "player", "message": str(e)})
             return
         threading.Thread(target=self._read_output, daemon=True).start()
+        threading.Thread(target=self._check_processing, args=(self._proc, mpv), daemon=True).start()
         sync = WatchTime(self.manager.innertube, vid, self.manager.log)
         self._ipc(pipe, sync)
         self._proc.wait()
@@ -281,11 +317,35 @@ class VodSession:
             sync.report(self.pos, self.duration, "paused")
         if self._restart_quality and not self._aborted:
             return
+        if self._processing and not self._aborted:
+            self._set("error", {"kind": "processing", "message": PROCESSING_MSG})
+            return
         if self.state == "watching" or self._aborted:
             self._set("ended")
         else:
             errs = [l["line"] for l in self.log if l["level"] == "error"]
             self._set("error", {"kind": "player", "message": errs[-1] if errs else "mpv exited before playback started."})
+
+    def _check_processing(self, proc, mpv, wait=None):
+        """Still not loaded after PROCESSING_AFTER s: is it a stream YouTube is still processing? Then stop mpv (it would
+        only fail after ~80 s) - _play turns that into a clear message. Normal videos load before this ever runs."""
+        deadline = time.time() + (PROCESSING_AFTER if wait is None else wait)
+        while time.time() < deadline:
+            if proc.poll() is not None or self.state != "launching" or self._aborted:
+                return False
+            time.sleep(0.25)
+        if self.state != "launching" or self._aborted:
+            return False
+        exe = ytdlp_exe(self.manager.settings, mpv)
+        if not exe or live_status(exe, self.stream.get("url") or "") != "post_live":
+            return False
+        if self.state != "launching" or self._aborted or proc.poll() is not None:
+            return False
+        self._log("YouTube is still processing this stream (post_live) - stopping the player", "warning")
+        self._processing = True
+        subprocess.run(["taskkill", "/PID", str(proc.pid), "/T", "/F"],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=CREATE_NO_WINDOW)
+        return True
 
     def _read_output(self):
         for raw in iter(self._proc.stdout.readline, b""):

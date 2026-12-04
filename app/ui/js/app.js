@@ -262,6 +262,7 @@ document.addEventListener("contextmenu", e => {
 		const followed = S.follows.some(f => `${f.provider}:${f.id}` === stream.channel_key);
 		const items = [
 			{ icon: "fa-play", label: stream.status === "upcoming" ? "Scheduled " + fmtDate(stream.scheduled_at) : "Launch stream", run: () => launch(stream) },
+			...(stream.status !== "upcoming" && typeof vdPlayInWindow === "function" ? [{ icon: "fa-window-restore", label: "Launch in mpv window", run: () => vdPlayInWindow(stream) }] : []),
 			...(stream.status !== "upcoming" ? ["1080p60", "1080p", "720p60", "720p", "480p"].map(q => ({ icon: "fa-eye", label: "Launch in " + qualityLabel(q), run: () => launch(stream, q) })) : []),
 			"-",
 			{ icon: "fa-comments", label: "Open chat", run: () => api().open_chat(stream) },

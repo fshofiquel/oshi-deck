@@ -89,7 +89,7 @@ check(controls.with_ipc_arg(col, "ytslgui-a") == col, "collab's own IPC flag is 
 check(controls.with_ipc_arg("--mute=yes", "x") == "--mute=yes --input-ipc-server=x", "other collab arguments are merged")
 
 
-def spawn_cmd(player, extra=None, player_args=""):
+def spawn_cmd(player, extra=None, player_args="", muted=False):
     """The streamlink command a session builds (Popen is faked to fail right after)."""
     cmds = []
 
@@ -99,6 +99,7 @@ def spawn_cmd(player, extra=None, player_args=""):
     st = Settings(streamlink_path=os.path.abspath(__file__), player_path=player, player_args=player_args)
     sess = streaming.Session(Manager(st), {"url": "https://example.com/x", "key": "k"}, "best")
     sess.extra_player_args = extra
+    sess.start_muted = muted
     real = streaming.subprocess.Popen
     streaming.subprocess.Popen = fake_popen
     try:
@@ -119,6 +120,11 @@ check("--window-minimized=yes" in player_args(cmd) and "--volume=50" in player_a
 sess, cmd = spawn_cmd(r"C:\mpv\mpv.exe", extra=f"--input-ipc-server=ytslgui-zz --mute=yes", player_args="--window-minimized=yes")
 check(player_args(cmd).count("--input-ipc-server") == 1 and "--mute=yes" in player_args(cmd) and "--window-minimized" not in player_args(cmd),
       "collab args: IPC not duplicated, mute kept, minimized stripped (as before)")
+sess, cmd = spawn_cmd(r"C:\mpv\mpv.exe", muted=True, player_args="--volume=50")
+check("--mute=yes" in player_args(cmd) and "--volume=50" in player_args(cmd) and sess._started_muted and sess.start_muted,
+      "the pop-out switch: the new live player starts muted (the user's args kept)")
+sess, cmd = spawn_cmd(r"C:\VLC\vlc.exe", muted=True)
+check("--mute=yes" not in " ".join(cmd), "...not with another player (it couldn't be unmuted over the pipe)")
 sess, cmd = spawn_cmd(r"C:\VLC\vlc.exe")
 check(not sess.ipc and "--input-ipc-server" not in " ".join(cmd), "another player: no IPC argument, no controls")
 

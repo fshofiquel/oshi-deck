@@ -302,8 +302,55 @@ try:
             check(not any(x.startswith("--wid") or x in ("--keep-open=yes", "--osc=no") for x in c),
                   "non-embedded VOD: command unchanged")
         check(any(x.startswith("--input-ipc-server=") for x in c), "IPC pipe stays (controls keep working)")
+    v = player.VodSession(mgr, vid("z"), "best")
+    v.start_muted = True
+    v._play()
+    check("--mute=yes" in seen["cmd"] and v._started_muted, "the pop-out switch: the new VOD player starts muted")
+    v._play()
+    check("--mute=yes" in seen["cmd"], "...also when it restarts before taking over (quality change)")
+    v.start_muted = False                        # (the takeover turns it off)
+    v._play()
+    check("--mute=yes" not in seen["cmd"], "...not after the takeover")
 finally:
     player.subprocess.Popen, player.find_mpv = real_popen, real_find
+
+# ---- a stream YouTube is still processing (post_live): stopped with a clear message instead of ~80 s and a failure
+
+
+class FakeProc:
+    pid = 1
+
+    def __init__(self):
+        self.done = False
+
+    def poll(self):
+        return 0 if self.done else None
+
+
+killed = []
+real_run, real_ls, real_exe = player.subprocess.run, player.live_status, player.ytdlp_exe
+player.subprocess.run = lambda cmd, **k: killed.append(cmd)
+player.ytdlp_exe = lambda s, m=None: "yt-dlp.exe"
+try:
+    for status, want in (("post_live", True), ("was_live", False), (None, False)):
+        player.live_status = lambda exe, url, timeout=40, _s=status: _s
+        v = player.VodSession(mgr, vid("pl"), "best")
+        v.state = "launching"
+        killed.clear()
+        got = v._check_processing(FakeProc(), "mpv.exe", wait=0)
+        check(got is want and v._processing is want and bool(killed) is want, f"live_status {status}: player stopped = {want}")
+    player.live_status = lambda *a, **k: "post_live"
+    v = player.VodSession(mgr, vid("pl"), "best")
+    v.state = "watching"
+    check(v._check_processing(FakeProc(), "mpv.exe", wait=0) is False, "already playing: never checked / stopped")
+    v.state = "launching"
+    pr = FakeProc(); pr.done = True
+    check(v._check_processing(pr, "mpv.exe", wait=0) is False, "mpv already gone: nothing")
+    v._aborted = True
+    check(v._check_processing(FakeProc(), "mpv.exe", wait=0) is False, "closed meanwhile: nothing")
+finally:
+    player.subprocess.run, player.live_status, player.ytdlp_exe = real_run, real_ls, real_exe
+check(player.PROCESSING_AFTER >= 10, "the check only runs for a video that hasn't loaded after ~12 s (normal ones load sooner)")
 
 # ---- the overlay's messages (mpv -> app) and setup (app -> script), with fakes
 import json  # noqa: E402
@@ -500,52 +547,131 @@ fin = threading.Event()
 m3._queue_send(fin.set)
 check(fin.wait(3) and qs.calls == ["720p60"], f"a quality double click restarts once ({qs.calls})")
 
-# ---- 2.10.1: pop out = the normal mpv window (the same stream re-opened there, videos at the same second), and back
+# ---- 2.10.1 / 2.10.2: pop out = the normal mpv window. No gap: the new player starts muted BESIDE the old one and takes
+# over once it plays (videos at the old one's second, the sound moves over), then the old one closes.
 FORM = object()
-pevs = []
+pevs, cmds = [], []
 mgr4 = streaming.StreamManager(Settings(quality="best", player_path="C:/fake/mpv.exe"), lambda d: None,
                                lambda *a, **k: None, lambda s: None, lambda: None, None, FakeProgress())
 mgr4._async = lambda fn: fn()
 mgr4._claim_start = lambda fn: None
 mgr4.emit = lambda name, data: pevs.append((name, data))
+mgr4.player_command = lambda sid, *c: cmds.append((sid,) + c) or True
 p4 = embed.VideoPanel(lambda: FORM, None, host=FakeHost(), min_interval=0, settings=Settings())
 mgr4.panel = p4
 check(mgr4.pop_to_window() is None, "pop out with nothing playing in the app: nothing")
 check(not hasattr(p4, "popout") and not hasattr(embed, "popout_bounds"), "2.9.0's pop-out box is gone")
 s4 = mgr4.sessions[mgr4.launch(vid("p"), "720p")["id"]]
-s4.pos = 125.0
+s4.state, s4.pos, s4.volume, s4.controls = "watching", 125.0, 60, True
 p4.show(0, 0, 320, 180)
 p4.wait_idle()
 mgr4.set_fullscreen(True)
 pevs.clear()
 mgr4.player_message(s4, ["oshideck", "popout"])
-w4 = list(mgr4.sessions.values())[0] if mgr4.sessions else None
-check(len(mgr4.sessions) == 1 and s4.id not in mgr4.sessions and w4 and not w4.embed and w4.stream["key"] == "youtube:p",
-      "overlay Pop out: the in-app video closed, the same video in the separate mpv window")
-check(w4.quality == s4.quality and w4.start_at == 125.0 and getattr(w4, "skip_choose", False),
-      f"...same quality, at the same second, no quality question ({w4.quality}, {w4.start_at})")
-check(not p4.is_full() and not p4._visible, "...fullscreen left + the panel hidden")
-check([e[1]["action"] for e in pevs] == ["fullscreen", "reopened"] and pevs[1][1]["sid"] == s4.id
-      and pevs[1][1]["session"]["id"] == w4.id and pevs[1][1]["session"]["embed"] is False,
-      f"...the page is told: fullscreen off, then reopened (old sid -> the new session): {pevs}")
-check(mgr4.pop_to_window(w4.id) is None, "pop out a window session again: nothing")
+w4 = [x for x in mgr4.sessions.values() if x is not s4]
+w4 = w4[0] if w4 else None
+check(s4.id in mgr4.sessions and w4 and not w4.embed and w4.stream["key"] == "youtube:p" and len(mgr4.sessions) == 2,
+      "overlay Pop out: the in-app video keeps playing while the same video starts in the mpv window")
+check(w4.quality == s4.quality and w4.start_at == 125.0 and w4.skip_choose and w4.start_muted and w4.open_chat is False,
+      f"...same quality, from the same second, no quality question, muted, no chat window ({w4.quality}, {w4.start_at})")
+check(pevs and pevs[-1][1] == {"sid": s4.id, "action": "reopening", "to": w4.id, "embed": False}, f"...the page is told it's on its way: {pevs[-1:]}")
+check(("player-action", {"sid": s4.id, "action": "fullscreen", "on": False}) in pevs and not p4.is_full(), "...the overlay's Pop out leaves fullscreen at once")
+check(mgr4.pop_to_window(s4.id) is None and len(mgr4.sessions) == 2, "a double click while switching: no 3rd player")
+w4.state = "watching"
+mgr4.changed(w4)
+check(s4.id in mgr4.sessions, "the window says 'watching' but mpv has no position yet: the old one still plays")
 pevs.clear()
-w4.pos = 200.0
+s4.pos = 131.0                                   # the old one went on meanwhile
+w4.pos = 125.5
+mgr4.player_changed(w4)
+check(s4.id not in mgr4.sessions and w4.id in mgr4.sessions and len(mgr4.sessions) == 1, "the window plays -> it takes over, the in-app one closes")
+check((w4.id, "seek", 131.0, "absolute") in cmds and (w4.id, "set_property", "volume", 60) in cmds
+      and (w4.id, "set_property", "mute", False) in cmds, f"...at the old one's second, its volume, sound on: {cmds}")
+check(not p4.is_full() and not p4._visible, "...fullscreen left + the panel hidden")
+acts = [e[1]["action"] for e in pevs if e[0] == "player-action"]
+check(acts == ["reopened"] and pevs[-1][1]["session"]["id"] == w4.id, f"...the page follows: {acts}")
+check(getattr(w4, "_takeover", None) is None, "...done once")
+cmds.clear(); pevs.clear()
+mgr4.player_changed(w4)
+check(cmds == [] and pevs == [], "later updates don't take over again")
+check(mgr4.pop_to_window(w4.id) is None, "pop out a window session again: nothing")
+# back into the app
+w4.pos, w4.muted = 200.0, True
 back = mgr4.pop_to_app(w4.id)
 e5 = mgr4.sessions.get(back["id"]) if back else None
-check(e5 is not None and e5.embed and e5.start_at == 200.0 and w4.id not in mgr4.sessions and len(mgr4.sessions) == 1
-      and getattr(e5, "skip_choose", False), "Play here instead: the window session closed, back in the app at its position")
-check(pevs and pevs[-1] == ("player-action", {"sid": w4.id, "action": "reopened", "session": back}), "...the page follows it")
+check(e5 is not None and e5.embed and e5.start_at == 200.0 and w4.id in mgr4.sessions and e5.skip_choose,
+      "Play here instead: starts in the app at the window's second, the window plays on meanwhile")
+e5.state, e5.pos = "watching", 200.2
+mgr4.player_changed(e5)
+check(w4.id not in mgr4.sessions and (e5.id, "set_property", "mute", True) in cmds, "...takes over (the mute the window had stays)")
 check(mgr4.pop_to_app(e5.id) is None and mgr4.pop_to_app("nope") is None, "Play here for an in-app / unknown session: nothing")
 check("popped" not in mgr4._osc_payload(e5), "the overlay isn't told about a pop-out state any more")
-# a live stream: the window gets Streamlink with the normal player (no --wid), quality kept, not asked again
+# the new player fails: the old one plays on, the page is told
+pevs.clear()
+e5.state, e5.pos = "watching", 10.0
+nw = mgr4.sessions[mgr4.pop_to_window(e5.id)["id"]]
+nw.state, nw.error = "error", {"kind": "player", "message": "mpv exited"}
+mgr4.changed(nw)
+check(e5.id in mgr4.sessions and nw.id not in mgr4.sessions and getattr(e5, "_reopening", None) is None,
+      "the window failed: it's removed, the in-app video plays on")
+check(pevs[-1] == ("player-action", {"sid": e5.id, "action": "reopen-failed", "to": nw.id, "message": "mpv exited"}), f"...the page is told: {pevs[-1]}")
+# timed out
+nw2 = mgr4.sessions[mgr4.pop_to_window(e5.id)["id"]]
+mgr4._takeover_timeout(nw2.id)
+check(nw2.id not in mgr4.sessions and e5.id in mgr4.sessions and pevs[-1][1]["action"] == "reopen-failed", "a window that never plays: given up")
+# the new one is closed some other way before it took over: the page is told, the old one can switch again later
+pevs.clear()
+nw4 = mgr4.sessions[mgr4.pop_to_window(e5.id)["id"]]
+mgr4.close(nw4.id)
+check(pevs[-1][1]["action"] == "reopen-failed" and getattr(e5, "_reopening", None) is None, f"the new player closed early: reopen-failed, old free again: {pevs[-1]}")
+# a pop out clicked on the switch's new player: no 2nd switch
+nw5 = mgr4.sessions[mgr4.pop_to_window(e5.id)["id"]]
+check(mgr4.pop_to_app(nw5.id) is None and len(mgr4.sessions) == 2, "the switch's new player can't start another switch")
+check(mgr4.embedded() is e5, "the strip / taskbar keep the player you hear (not the silent new one)")
+# the takeover was claimed but the old one gets stopped before it runs: no ghost adopted
+queued = []
+mgr4._async = queued.append
+nw5.state, nw5.pos = "watching", 1.0
+mgr4.player_changed(nw5)
+pevs.clear()
 mgr4.close(e5.id)
+for job in queued:
+    job()
+mgr4._async = lambda fn: fn()
+check(not mgr4.sessions and not any(e[1].get("action") == "reopened" for e in pevs), f"stopped right as it took over: nothing adopted: {pevs}")
+# stopped while switching: the new one goes too (no window turning up after you pressed stop)
+e5 = mgr4.sessions[mgr4.launch(vid("p2"), "720p")["id"]]
+e5.state, e5.pos = "watching", 10.0
+nw3 = mgr4.sessions[mgr4.pop_to_window(e5.id)["id"]]
+pevs.clear()
+mgr4.close(e5.id)
+check(nw3.id not in mgr4.sessions and not mgr4.sessions and not any(e[1].get("action") == "reopen-failed" for e in pevs),
+      "stopped while switching: the new player is closed too (no failure message - you stopped it)")
+# a paused video stays paused in the new player; restart while switching drops the switch
+e5 = mgr4.sessions[mgr4.launch(vid("p3"), "720p")["id"]]
+e5.state, e5.pos, e5.paused = "watching", 10.0, True
+nw6 = mgr4.sessions[mgr4.pop_to_window(e5.id)["id"]]
+cmds.clear()
+nw6.state, nw6.pos = "watching", 10.0
+mgr4.player_changed(nw6)
+check((nw6.id, "set_property", "pause", True) in cmds and not nw6.start_muted, f"paused before -> paused after; later restarts have sound: {cmds}")
+mgr4.close(nw6.id)
+e5 = mgr4.sessions[mgr4.launch(vid("p4"), "720p")["id"]]
+e5.state, e5.pos = "watching", 10.0
+nw7 = mgr4.sessions[mgr4.pop_to_window(e5.id)["id"]]
+r8 = mgr4.restart(e5.id)
+check(nw7.id not in mgr4.sessions and list(mgr4.sessions) == [r8["id"]], "restart while switching: the switch is dropped")
+mgr4.close(r8["id"])
+# a live stream: the window gets Streamlink with the normal player (no --wid), quality kept, not asked again, muted
 l6 = mgr4.sessions[mgr4.launch(dict(live, key="youtube:L6"), "480p")["id"]]
 check(l6.embed and "--wid" in (l6.extra_player_args or ""), "live stream: in the app (--wid)")
 lw = mgr4.sessions[mgr4.pop_to_window(l6.id)["id"]]
-check(not lw.embed and "--wid" not in (lw.extra_player_args or "") and lw.quality == l6.quality and lw.skip_choose,
-      f"...popped out: the normal player, same quality, no question ({lw.quality}, {lw.extra_player_args})")
+check(not lw.embed and "--wid" not in (lw.extra_player_args or "") and lw.quality == l6.quality and lw.skip_choose and lw.start_muted,
+      f"...popped out: the normal player, same quality, no question, muted ({lw.quality}, {lw.extra_player_args})")
 check(lw.open_chat is False, "...no extra chat window next to mpv (the watch page keeps showing the chat)")
+lw.state, lw.pos = "watching", 3.0
+mgr4.player_changed(lw)
+check(l6.id not in mgr4.sessions and not any(c[1] == "seek" for c in cmds if c[0] == lw.id), "live: takes over, no seek (it's at the live edge)")
 # the closed session's late "ended" (after its "removed") isn't sent: the page would list it again as a ghost
 sent = []
 mgr4._on_change = sent.append
@@ -559,6 +685,11 @@ r7 = mgr4.restart(lw.id)
 r7s = mgr4.sessions[r7["id"]]
 check(r7s.skip_choose and r7s.quality == lw.quality and not r7s.embed, "restart: same quality, not asked again, still in the window")
 mgr4.close(r7s.id)
+check(mgr4.can_embed(vid("z")) and mgr4.can_embed(live), "can play in the app: videos; live with mpv as the player")
+mgr4.settings.data["player_path"] = "C:/x/vlc.exe"
+check(mgr4.can_embed(vid("z")) and not mgr4.can_embed(live), "...live with another player: no")
+mgr4.settings.data["player_path"] = "C:/fake/mpv.exe"
+del mgr4.player_command                          # the real one again for the tests below
 
 # ---- the taskbar hook / actions
 seen_states = []

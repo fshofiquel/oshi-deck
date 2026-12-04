@@ -537,6 +537,9 @@ class Session:
         if self.ipc:
             strip = bool(extra)               # collab windows must be visible; a plain stream keeps the user's args
             extra = with_ipc_arg(extra, self.ipc_name)
+            if getattr(self, "start_muted", False):
+                extra += " --mute=yes"        # the pop-out switch: silent until it takes over (unmuted over the pipe)
+                self._started_muted = True    # (start_muted stays until the takeover: a quality restart is muted too)
         cmd = build_command(s, target, self.quality, extra, strip)
         if target.startswith("hls://"):
             # generic HLS has no metadata, so {author}/{title} from your config would be empty
@@ -668,6 +671,7 @@ class StreamManager:
         except Exception:
             pass
         self._player_hook()
+        self._check_takeover(session)
 
     def player_changed(self, session):
         """A light update (no log) for the bar's controls."""
@@ -678,13 +682,14 @@ class StreamManager:
         except Exception:
             pass
         self._player_hook()
+        self._check_takeover(session)
 
     # ---- the in-app session for the taskbar buttons (core/desktop/taskbar.py)
     def embedded(self):
         """The in-app (embedded) session that is still running, or None (an ended / failed one stays listed until
         it's closed, but nothing plays)."""
         for sess in list(self.sessions.values()):
-            if getattr(sess, "embed", False) and getattr(sess, "state", "") not in ("ended", "error"):
+            if getattr(sess, "embed", False) and getattr(sess, "state", "") not in ("ended", "error")                     and not getattr(sess, "_takeover", None):       # a switch's silent new player isn't the one you hear yet
                 return sess
         return None
 
@@ -729,6 +734,14 @@ class StreamManager:
             return None
         return self._reopen(sess, embed=False)
 
+    def can_embed(self, stream):
+        """Can this stream play in the app's watch page? (a video panel; live streams need mpv as Streamlink's player)"""
+        if self.panel is None:
+            return False
+        if stream.get("status") == "video" and stream.get("provider", "youtube") == "youtube":
+            return True
+        return player_is_mpv(self.settings)
+
     def pop_to_app(self, sid):
         """The reverse: a separate-window session -> back into the app's watch page. -> the new session dict or None."""
         sess = self.sessions.get(sid)
@@ -736,21 +749,103 @@ class StreamManager:
             return None
         return self._reopen(sess, embed=True)
 
+    # 2.10.2: no gap - the old player keeps playing while the new one starts (muted, beside it); once the new one
+    # plays (mpv reports a position) it takes over: videos jump to the old one's second, the sound moves, the old closes
+    REOPEN_TIMEOUT = 90                     # s: a new player that never plays is given up (the old one plays on)
+
     def _reopen(self, sess, embed):
         stream, quality, old_id = sess.stream, sess.quality, sess.id
+        if getattr(sess, "_reopening", None) or getattr(sess, "_takeover", None):
+            return None                     # a double click / the new player of a switch: the first one is on its way
         pos = getattr(sess, "pos", None) if getattr(sess, "vod", False) else None
-        if getattr(sess, "embed", False) and self.panel and self.panel.is_full():
-            self.set_fullscreen(False)
-            self.emit("player-action", {"sid": old_id, "action": "fullscreen", "on": False})
-        self.close(old_id)
 
         def setup(s):
             s.skip_choose = True            # the quality it had: no second question
             s.open_chat = False             # the watch page keeps showing the chat: no extra chat window
-        new = self.launch(stream, quality, pos, setup=setup, embed=embed)
-        # the page follows (whoever asked: its button, the overlay's menu, the mini player strip)
-        self.emit("player-action", {"sid": old_id, "action": "reopened", "session": new})
+            s.start_muted = True            # beside the old one: silent until it takes over
+            s._takeover = old_id
+            sess._reopening = s.id
+            # before the new session's first event: the page knows it's the switch, not a new stream to open
+            self.emit("player-action", {"sid": old_id, "action": "reopening", "to": s.id, "embed": bool(embed)})
+        try:
+            new = self.launch(stream, quality, pos, setup=setup, embed=embed, twin=True)
+        except Exception:
+            sess._reopening = None
+            raise
+        if new and new.get("id") != getattr(sess, "_reopening", None):
+            sess._reopening = None          # launch gave back something else (shouldn't happen): nothing to wait for
+            return new
+        nid = new and new.get("id")
+        timer = threading.Timer(self.REOPEN_TIMEOUT, lambda: self._takeover_timeout(nid))
+        timer.daemon = True
+        timer.start()
         return new
+
+    def _check_takeover(self, new):
+        """After every update of a switching-in session: plays now -> take over; failed -> give up."""
+        old_id = getattr(new, "_takeover", None)
+        if not old_id:
+            return
+        failed = new.state in ("error", "ended")
+        # playing = mpv reported a position; a player without the pipe can't say -> once it's "watching"
+        ready = new.state == "watching" and (getattr(new, "pos", None) is not None or not getattr(new, "ipc", False))
+        if not (failed or ready):
+            return
+        with self._launch_lock:
+            if getattr(new, "_takeover", None) != old_id:
+                return                      # already handled (two updates at once)
+            new._takeover = None
+        if failed:
+            self._async(lambda: self._reopen_failed(new, old_id))
+        else:
+            self._async(lambda: self._take_over(new, old_id))
+
+    def _takeover_timeout(self, nid):
+        new = self.sessions.get(nid)
+        if new is None:
+            return
+        with self._launch_lock:
+            old_id = getattr(new, "_takeover", None)
+            if not old_id:
+                return
+            new._takeover = None
+        self._async(lambda: self._reopen_failed(new, old_id, "The player didn't start in time"))
+
+    def _take_over(self, new, old_id):
+        if self.sessions.get(new.id) is not new:
+            return                          # closed meanwhile (the old one was stopped): nothing to take over
+        old = self.sessions.get(old_id)
+        if old is not None:
+            if getattr(old, "paused", False):
+                self.player_command(new.id, "set_property", "pause", True)          # it was paused: stays paused
+            if getattr(old, "vod", False) and getattr(new, "vod", False) and getattr(old, "pos", None) is not None:
+                self.player_command(new.id, "seek", float(old.pos), "absolute")      # the second the old one is at now
+            if getattr(old, "ipc", False) and getattr(old, "controls", False):
+                self.player_command(new.id, "set_property", "volume", int(getattr(old, "volume", 100) or 0))
+            if getattr(old, "embed", False) and self.panel and self.panel.is_full():
+                self.set_fullscreen(False)
+                self.emit("player-action", {"sid": old_id, "action": "fullscreen", "on": False})
+        if getattr(new, "start_muted", False) or getattr(new, "_started_muted", False):
+            new.start_muted = False         # a later restart (quality change) starts with sound
+            self.player_command(new.id, "set_property", "mute", bool(old is not None and getattr(old, "muted", False)))
+        # the page follows first (whoever asked: its button, the overlay's menu, the mini player strip), then the old
+        # one closes - the page never shows "the player is closed" in between
+        self.emit("player-action", {"sid": old_id, "action": "reopened", "session": new.to_dict()})
+        if old is not None:
+            old._reopening = None
+            self.close(old_id)
+
+    def _reopen_failed(self, new, old_id, message=None):
+        if self.sessions.get(new.id) is not new:
+            return
+        err = getattr(new, "error", None) or {}
+        msg = message or err.get("message") or "The player didn't start"
+        old = self.sessions.get(old_id)
+        if old is not None:
+            old._reopening = None
+        self.close(new.id)
+        self.log("app", "warning", f"Switching the player failed: {msg}")
+        self.emit("player-action", {"sid": old_id, "action": "reopen-failed", "to": new.id, "message": msg})
 
     # ---- the in-app overlay (app/mpv/oshi-osc): mpv -> app messages, app -> script setup / state
     def _osc_payload(self, sess):
@@ -908,8 +1003,9 @@ class StreamManager:
             return True                     # VodSession always plays in mpv
         return bool(player_is_mpv(self.settings))
 
-    def launch(self, stream, quality=None, start_at=None, setup=None, embed=None):
-        """embed: True / False, or None = what the settings say (collab / multiview pass False)."""
+    def launch(self, stream, quality=None, start_at=None, setup=None, embed=None, twin=False):
+        """embed: True / False, or None = what the settings say (collab / multiview pass False).
+        twin: a second player of a stream that already plays (the pop-out switch: both run for a moment)."""
         if embed is None:
             embed = self.wants_embed(stream)
         elif embed and not (stream.get("status") == "video" and stream.get("provider", "youtube") == "youtube")                 and not player_is_mpv(self.settings):
@@ -922,7 +1018,7 @@ class StreamManager:
             except Exception:
                 wid = None
         with self._launch_lock:
-            existing = self.find(stream.get("key"))
+            existing = None if twin else self.find(stream.get("key"))
             if existing:
                 return existing.to_dict()
             sess = self._new_session(stream, quality, start_at, wid, setup)
@@ -961,6 +1057,17 @@ class StreamManager:
     def close(self, sid):
         sess = self.sessions.pop(sid, None)
         if sess:
+            pending = getattr(sess, "_reopening", None)
+            if pending:
+                sess._reopening = None
+                self.close(pending)           # stopped while switching: the new player goes too (no surprise window)
+            from_id = getattr(sess, "_takeover", None)
+            if from_id:                       # a switch's new player closed before it took over (another launch, ...)
+                sess._takeover = None
+                old = self.sessions.get(from_id)
+                if old is not None:           # (not when the old one was stopped: then nothing is left to switch)
+                    old._reopening = None
+                    self.emit("player-action", {"sid": from_id, "action": "reopen-failed", "to": sid, "message": "it was closed"})
             sess.abort()
             if getattr(sess, "embed", False):
                 self._hide_panel()
@@ -972,6 +1079,10 @@ class StreamManager:
         sess = self.sessions.pop(sid, None)
         if not sess:
             return None
+        pending = getattr(sess, "_reopening", None)
+        if pending:
+            sess._reopening = None
+            self.close(pending)                 # a switch on its way: dropped (the restarted one is the player now)
         sess.abort()
         if getattr(sess, "embed", False):
             self._hide_panel()

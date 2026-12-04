@@ -17,8 +17,11 @@ class StreamsApi:
         if a.opens_in_browser(stream):
             webbrowser.open(stream["url"])
             return None
-        # a quality picked in the right-click menu: start in it, don't ask again
-        setup = (lambda sess: setattr(sess, "skip_choose", True)) if quality else None
+        def setup(sess):
+            if quality:
+                sess.skip_choose = True     # a quality picked in the right-click menu: start in it, don't ask again
+            if embed is False:
+                sess.open_chat = False      # the mpv window from the watch page (right-click / fallback): the page has the chat
         return a.streams.launch(stream, quality, start_at, setup=setup, embed=embed)
 
 

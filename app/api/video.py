@@ -52,15 +52,17 @@ class VideoApi:
         """Pop out: the in-app video / stream re-opens in the normal mpv window (videos at the same second).
         -> the new session dict, or {"ok": False, "message"}."""
         new = self._app.streams.pop_to_window(sid)
+        # the switch finishes later (the page follows the "reopened" / "reopen-failed" player-action events)
         return new or {"ok": False, "message": "Nothing is playing in the app"}
 
 
     def video_popin(self, sid):
         """"Play here instead": a separate-window session of this stream -> back into the watch page."""
-        new = self._app.streams.pop_to_app(sid)
-        if new and not new.get("embed"):
-            # the app couldn't take it (mpv isn't the player / no video panel): it opened in a window again - say so
-            return {"ok": False, "message": "Couldn't play it in the app - it opened in the mpv window again", "session": new}
+        streams = self._app.streams
+        sess = streams.sessions.get(sid)
+        if sess is not None and not streams.can_embed(sess.stream):
+            return {"ok": False, "message": "Playing live streams in the app needs mpv as the player (Settings > Player)"}
+        new = streams.pop_to_app(sid)
         return new or {"ok": False, "message": "That player isn't running any more"}
 
 

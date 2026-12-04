@@ -4,6 +4,12 @@ Versions: the last number = fixes and small tweaks, the middle number = a batch 
 the first number = a milestone (2.0 when we call it). Versions 1.2.0 - 1.14.0 were released without
 numbers at the time and numbered afterwards from the project history.
 
+## 2.10.2 - 2026-12-03
+- **Pop out without a gap**: the video keeps playing in the app while your mpv window loads; the moment the window plays, it takes over (videos at the exact second, same volume) and the app's player closes. The same for "Play here instead". If the window doesn't start, the video here just keeps playing and you get a message.
+- **The chat stays on the watch page when you pop out** (it disappeared).
+- **Launch in mpv window**: new in a stream's right-click menu - plays in your normal mpv window with the watch page (chat, description, "Play here instead") in the app.
+- **Streams that just ended**: while YouTube is still processing a stream, nothing can play it yet (mpv's loader worked ~80 s and failed). The watch page now says so after a few seconds, with Open on YouTube.
+
 ## 2.10.1 - 2026-12-03
 - **Pop out = the normal mpv window**: "Pop out" (under the video, in the player's right-click menu and on the mini player strip) now opens the stream / video in your normal mpv window - videos continue at the same second, live streams rejoin live, same quality, no quality question. The watch page keeps the chat and offers **Play here instead**. The always-on-top pop-out box from 2.9.0 is gone.
 - **No more blank player**: the video area no longer turns black while a stream is still starting - the spinner and the quality buttons stay visible and clickable until the video actually plays.

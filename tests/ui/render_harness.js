@@ -1092,10 +1092,34 @@ code += `
 			ok("reopened for a session this page no longer shows: ignored", vdAdopt("vd1", sess({ id: "w3" })) === false && S.video.sid === "other");
 			S.video.sid = null; S.video.lastSid = "vd1";
 			ok("reopened after the old session's removed event (sid cleared): still followed", vdAdopt("vd1", sess({ id: "w4" })) === true && S.video.sid === "w4");
-			{ const keepGo = go; let went = 0; go = () => { went++; };
-				S.video.adopting = true; vdOpenFor(sess({ id: "w5" }));
-				ok("Play here: the new in-app session doesn't open a 2nd page while the page adopts it", went === 0 && S.video.seen.w5 === true);
-				S.video.adopting = false; go = keepGo; }
+			{ const keepGo = go, keepToast = toast; let went = 0, toasted = ""; go = () => { went++; }; toast = m => { toasted = m; };
+				const vp = id => { S.route = { name: "video", params: { sid: id } }; return drawPage("video", S.route.params); };
+				S.video.sid = "w4"; S.sessions = { w4: sess({ id: "w4", embed: false }) };
+				ok("switch on its way: remembered, its new session marked as this page's", vdPlayerAction({ sid: "w4", action: "reopening", to: "w5", embed: true }) === "reopening"
+					&& S.video.switching && S.video.switching.to === "w5" && S.video.seen.w5 === true);
+				vdOpenFor(sess({ id: "w5" }));
+				ok("Play here: the new in-app session doesn't open a 2nd page", went === 0);
+				S.route = { name: "video", params: { sid: "w4" } };
+				const sw = vp("w4");
+				ok("...the page shows it's moving (spinner, no 2nd click)", sw.includes("Moving it into the app...") && sw.includes("Moving it here...") && !sw.includes('data-action="vd-popin"'));
+				ok("...failed: the old one plays on, a message, the buttons back", vdPlayerAction({ sid: "w4", action: "reopen-failed", to: "w5", message: "mpv exited" }) === "reopen-failed"
+					&& S.video.switching === null && toasted.includes("mpv exited") && vp("w4").includes('data-action="vd-popin"'));
+				vdPlayerAction({ sid: "w4", action: "reopening", to: "w6", embed: true });
+				ok("...done: the page follows the new session, the switch is over", vdPlayerAction({ sid: "w4", action: "reopened", session: sess({ id: "w6" }) }) === "reopened" && S.video.sid === "w6" && S.video.switching === null);
+				S.sessions = { w7: sess({ id: "w7", embed: false, state: "launching" }) }; S.video.sid = "w7"; S.route = { name: "video", params: { sid: "w7" } };
+				ok("launched into the mpv window: 'Opening the mpv window...' while it starts", vp("w7").includes("Opening the mpv window..."));
+				S.sessions = { w7: sess({ id: "w7", embed: false, state: "choosing", available: ["720p60", "480p"] }) };
+				ok("...with confirm-quality on: the quality pick in the box", vp("w7").includes('data-action="confirm-launch"'));
+				S.sessions = { w7: sess({ id: "w7", embed: false }) };
+				ok("the chat follows the page's session in the mpv window too", vdPageSession() === S.sessions.w7 && vdSession() === null);
+				S.sessions = { w8: sess({ id: "w8", state: "error", error: { kind: "processing", message: "YouTube is still processing this stream..." } }) }; S.video.sid = "w8"; S.route = { name: "video", params: { sid: "w8" } };
+				const pe = vp("w8");
+				ok("a stream YouTube is still processing: its own message + Open on YouTube, no 'separate window'", pe.includes("YouTube is still processing this stream") && pe.includes('data-action="vd-yt"') && !pe.includes('data-action="vd-window"'));
+				S.video.switching = { from: "w8", to: "w9", embed: false };
+				ok("a switch whose player was removed is forgotten (buttons back)", ((EVT.session || []).forEach(fn => fn({ id: "w9", removed: true }, "session")), S.video.switching === null));
+				S.video.switching = { from: "zz", to: "w9", embed: false }; S.video.sid = "w8";
+				ok("a switch that ends while another stream is shown: forgotten too", vdPlayerAction({ sid: "zz", action: "reopen-failed" }) === "" && S.video.switching === null);
+				go = keepGo; toast = keepToast; S.video.switching = null; }
 			S.route = keepR; S.sessions = keepS; S.video.sid = "vd1"; S.video.lastSid = null; }
 		{ const keepS = S.sessions; S.sessions = {}; S.video.stream = stream({ key: "youtube:LIVE9", status: "live", video_id: "LIVE9" });
 			S.video.lastSid = "gone";
