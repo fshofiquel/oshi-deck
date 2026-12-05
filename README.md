@@ -117,14 +117,14 @@ app/mpv/oshi-osc/    the in-app player overlay (mpv Lua script)
 app/extpatch/        this project's additions to the downloaded browser extensions
 tests/               tests (tests/ui: the render harness and its fixtures)
 tools/               fetch_extensions.py
-docs/                plans and design mock-ups (docs/README.md)
+docs/screenshots/    the pictures above
 ```
 
 ## How it was made
 
 Oshi Deck was built through **AI-assisted development** with [Claude Code](https://claude.com/claude-code): I
 directed the project - features, priorities, design choices, testing in daily use and bug reports - and the AI
-wrote the code. It was run like a software project: a written plan per feature (`docs/`), full-screen mock-ups to
+wrote the code. It was run like a software project: a written plan per feature, full-screen mock-ups to
 choose from before visual changes, separate review passes on every change, automated tests, and a version number +
 changelog entry for every build (`app/ui/CHANGELOG.md`, 100+ versions).
 

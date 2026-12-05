@@ -35,3 +35,7 @@ __pycache__/
 !/app/ui/img/groups/README.md
 /app/ui/img/platforms/*
 !/app/ui/img/platforms/README.md
+
+# working notes (plans, mock-ups, backlog) stay local; only the README's screenshots are public
+/docs/*
+!/docs/screenshots/
